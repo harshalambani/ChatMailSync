@@ -1,17 +1,17 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// Android-free Kotlin/JVM module — the first slice of the long-term Kotlin
-// port of the Python core described in
-// 2026-09-17-kotlin-core-fdroid-plan-and-windows-audit.md (sections D/E).
+// Android-free Kotlin/JVM module: the sync engine (parser, state database, MIME and
+// HTML rendering, IMAP transport), ported from the frozen Python reference in src/ and
+// described in 2026-09-17-kotlin-core-fdroid-plan-and-windows-audit.md (sections D/E).
 //
-// Deliberately plain kotlin("jvm"): no Android plugin, no Chaquopy, no
-// android.* imports anywhere under src/. That is the point of this module —
-// it has to build and test on a bare JVM so it can eventually ship inside an
-// F-Droid build that never touches Chaquopy. JUnit tests here run as normal
-// JVM unit tests (no Robolectric, no instrumentation).
+// Deliberately plain kotlin("jvm"): no Android plugin and no android.* imports anywhere
+// under src/. That is the point of this module: it has to build and test on a bare JVM,
+// so the F-Droid build never needs anything beyond the Kotlin toolchain. JUnit tests here
+// run as normal JVM unit tests (no Robolectric, no instrumentation).
 //
-// NOT wired into :app yet — see the PR body for why (Phase 1 is a spike;
-// :app keeps using the Python/Chaquopy path until a later phase cuts over).
+// :app depends on this module (implementation(project(":core"))). The app embeds no
+// Python runtime; the golden fixtures under src/test/resources are what tie this module
+// to the Python reference.
 plugins {
     kotlin("jvm")
 }

@@ -1,4 +1,4 @@
-# Chaquopy, AndroidX, and Play Services all ship their own consumer R8 rules
+# AndroidX and the other libraries all ship their own consumer R8 rules
 # bundled in their AARs, so no manual keep rules should be needed here in the
 # common case. Add project-specific rules below only if a release build
 # crashes with a stripped/missing-class error that debug builds don't show.
