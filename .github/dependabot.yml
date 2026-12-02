@@ -10,6 +10,11 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 2
+    ignore:
+      # src/ is the frozen Python reference (D38) and tzdata is not in the hash lock,
+      # so a python-dateutil major is not taken. Minor and patch updates still come.
+      - dependency-name: "python-dateutil"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
