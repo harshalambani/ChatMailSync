@@ -39,3 +39,16 @@ RunApp.bat
 # Store-console scratch: vendor-supplied APKs and the signed artifacts we
 # hand back to them. Not source, and regenerable from the release keystore.
 /Xiaomi/
+
+# Local-only paths: never commit these (PRIV-05).
+# /device-work/, /Claude outputs/ and /handover/ are anchored to the repo root,
+# so a docs/ folder with the same name is still tracked normally.
+/device-work/
+/Claude outputs/
+/handover/
+
+# Signing material, anywhere in the tree. android/.gitignore has the same
+# patterns for the android/ folder; these cover a copy placed anywhere else.
+*.jks
+*.keystore
+keystore.properties
