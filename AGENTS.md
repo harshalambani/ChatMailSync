@@ -57,8 +57,8 @@ python -m pip check
 python -m pytest tests -q -rs --strict-markers
 
 # Golden fixtures must be current (this regenerates them into a temp dir and compares)
-PYTHONPATH=. python tools/generate_kotlin_core_golden_fixtures.py --out "$TMPDIR/golden"
-python tools/check_golden_fixtures.py "$TMPDIR/golden" android/core/src/test/resources/golden
+PYTHONPATH=. python tools/generate_kotlin_core_golden_fixtures.py --out "${TMPDIR:-/tmp}/golden"
+python tools/check_golden_fixtures.py "${TMPDIR:-/tmp}/golden" android/core/src/test/resources/golden
 
 # Kotlin unit tests
 cd android
@@ -88,8 +88,9 @@ Notes:
 
 - Run pytest on `tests/` explicitly. A bare `pytest` can collect vendored test
   files from build output.
-- pytest exit codes 2, 3, 4 and 5 (collection error, interrupted, internal error,
-  no tests collected) are failures, not passes.
+- pytest exit codes: 1 means tests failed; 2 means the run was interrupted (this
+  includes collection errors); 3 is an internal error; 4 is a usage error; 5
+  means no tests were collected. Codes 2 to 5 are failures, never passes.
 - CI also fails if JUnit reaches a shipped classpath (see
   `JunitTestOnlyGuardTest` below).
 - A release APK builds with `./gradlew :app:assembleRelease` (from `android/`).
@@ -119,7 +120,11 @@ Notes:
    and store listings: the application id `com.chatmailsync.app`, the
    SharedPreferences file `chatmailsync_prefs`, the key alias
    `chatmailsync_imap_key`, the WorkManager unique work names and worker class
-   names, and the CI job and check names. `FrozenIdentifiersTest` lists them.
+   names, and the CI job and check names. `FrozenIdentifiersTest` pins only the
+   app-side identifiers (application id, prefs file, key alias, Python root
+   directory name, WorkManager names, worker classes, notification channel id and
+   the `AppPrefs` keys). Nothing tests the CI job and check names, so keep them
+   unchanged by hand.
 10. **The IMAP app password never goes into logs, exception messages,
     WorkManager `Data`, `rememberSaveable` or navigation arguments.** It lives
     only in `SecretStore` (Android KeyStore ciphertext) and is passed to the

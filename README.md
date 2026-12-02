@@ -9,7 +9,7 @@ provider: Gmail, Yahoo, iCloud, Fastmail and more.
 Currently supports WhatsApp chat exports. The name does not box the app in:
 other chat sources can be added without another rename.
 
-Chat Mail Sync is an **Android app** (version 3.0.7), written in Kotlin with a
+Chat Mail Sync is an **Android app**, written in Kotlin with a
 Compose interface. It needs Android 11 or newer on a 64-bit ARM phone
 (`arm64-v8a`). The sync engine is Kotlin and the app contains no Python.
 
@@ -157,8 +157,8 @@ public and it takes about a minute to verify.
 
 IMAP connections use TLS with certificate and hostname verification and carry
 socket timeouts; a failed verification refuses to send credentials rather than
-falling back to an unverified session. Credentials are persisted only after a
-login and a real `LIST` call succeed.
+falling back to an unverified session. Settings and password are saved only
+after the app has signed in and created (or found) its WhatsApp folder.
 
 ### Why Google sign-in was removed
 

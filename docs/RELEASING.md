@@ -15,7 +15,7 @@ Read these before anything else. Neither is recoverable.
    package name to that key. Lose the keystore and the app cannot be updated
    anywhere. The only way forward would be a new `applicationId`, a new listing
    and zero users. The keystore (`android/app/release.jks`) and
-   `android/app/keystore.properties` are git-ignored; keep an offline backup
+   `android/keystore.properties` are git-ignored; keep an offline backup
    somewhere other than the build machine. Never commit either, and never print
    their contents.
 2. **`versionCode` only ever goes up.** Stores reject an upload whose
@@ -62,9 +62,12 @@ All three must be done before the tag is pushed.
 
       ```
       git diff <last-tag>..main
+      git log <last-tag>..main
       ```
 
-      Check the diff itself, and the new files in it. Fix anything found in a
+      Check the diff itself, and the new files in it. Also review the commit
+      messages from `git log`, and the descriptions of the pull requests merged
+      since the last tag. Fix anything found in a
       pull request that is merged before the release.
 - [ ] **F-Droid readiness, before the release.** The app must still build the way
       F-Droid builds it: from a fresh clone, with no keystore, on Linux. That is
@@ -97,7 +100,7 @@ from the `.sha256` file beside it on Google Maven (`dl.google.com`).
 
 ## 2. Build the signed release
 
-With `android/app/keystore.properties` and the keystore in place:
+With `android/keystore.properties` and the keystore in place:
 
 ```
 cd android
@@ -180,7 +183,7 @@ original filename.
 
 - [ ] Upload the signed APK in the developer console.
 - [ ] The store needs a privacy-policy link reachable inside the app, not only on
-      the listing; the app has one. Its update form has no "What's new" box.
+      the listing; the app has one. Use the same "What's new" text as for GetApps.
 - [ ] A build can be held pending review. Check the review state before assuming
       a replacement can go up.
 
