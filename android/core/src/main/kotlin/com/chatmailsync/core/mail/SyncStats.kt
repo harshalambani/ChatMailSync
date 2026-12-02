@@ -71,8 +71,8 @@ class SyncStats {
 
     /**
      * The same keys `dataclasses.asdict(SyncStats)` gives the Python caller
-     * (`android_api.sync` returns `{**asdict(stats), "stopped": ...}`), so a
-     * later cut-over can hand this map to the code that reads that dict.
+     * (`android_api.sync` returned `{**asdict(stats), "stopped": ...}`), so
+     * [CoreApi.sync] can hand this map to the code that reads that dict.
      */
     fun asMap(): Map<String, Any?> = linkedMapOf(
         "files_found" to filesFound,

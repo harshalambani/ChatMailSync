@@ -77,7 +77,7 @@ data class SyncRunLogEntry(
     val completedAt: String?,
     val lastSyncedTs: String?,
     /** Finished cleanly and uploaded nothing. Computed in the shared core
-     * (state.is_uneventful_run, stamped on by android_api.sync_log) rather
+     * (state.is_uneventful_run, stamped on by CoreApi.syncLog) rather
      * than restated here, so the fold-away logic stays in one place. */
     val uneventful: Boolean,
 )

@@ -18,7 +18,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 /**
- * The three things `src.android_api.get_self_sender()["source"]` can say, as
+ * The three things `CoreApi.getSelfSender()["source"]` can say, as
  * a type instead of a string compared in three places. Mirrors
  * `src/self_sender.py::describe()` — see that docstring for what puts the
  * app in each state.
@@ -88,7 +88,7 @@ val SelfSenderSource.color: Color
 
 /**
  * Builds the full [SelfSenderDisplay] from the raw fields
- * `get_self_sender()`/`android_api.get_self_sender()` returns.
+ * `CoreApi.getSelfSender()` returns.
  *
  * The "Me: " prefix is deliberately only on the unknown state: once a name is
  * known (learned or overridden) it is confident enough to stand alone, and

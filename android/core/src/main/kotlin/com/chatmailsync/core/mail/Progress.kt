@@ -10,7 +10,7 @@ package com.chatmailsync.core.mail
  * The app reads [ProgressTracker.state]`.asDict()` from here directly.
  *
  * Android watches the event stream that `ProgressSyncManager` in
- * `src/sync_manager.py` emits (not yet ported — that is a later Phase 2 PR).
+ * `src/sync_manager.py` emits (ported as `SyncManager.kt`).
  * The interpretation of that stream lives here once, in the shared core, so
  * a wording change reaches every consumer in the same commit. The vocabulary
  * stays small on purpose: phase, the chat being worked on, how far along,
@@ -42,8 +42,8 @@ const val MAX_MILESTONES = 50
  * dictionaries `ProgressSyncManager` puts on its queue (`{"type": ..., ...}`)
  * — kept as a loosely-typed `Map<String, Any?>` rather than a sealed class
  * hierarchy for the same reason `Config.kt`'s `isLegacyOauthUser`/
- * `resolveMailBackend` take `Map<String, Any?>`: the Python side is a plain
- * dict crossing (eventually) a bridge, and a sealed hierarchy per event type
+ * `resolveMailBackend` take `Map<String, Any?>`: the Python side was a plain
+ * dict that crossed a bridge, and a sealed hierarchy per event type
  * would be a Kotlin-only invention this port is not supposed to make.
  */
 typealias ProgressEvent = Map<String, Any?>

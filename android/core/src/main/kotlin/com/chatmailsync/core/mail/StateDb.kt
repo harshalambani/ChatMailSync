@@ -17,9 +17,9 @@ package com.chatmailsync.core.mail
  *    dependency, never shipped in the app) so `StateRepository` can be
  *    exercised against a real `.db` file, including one Python actually
  *    wrote.
- *  - Android (Phase 4, not part of this PR) will implement it with
- *    `android.database.sqlite.SQLiteDatabase`/`SQLiteOpenHelper`, per the
- *    plan document's recommendation (section D: "raw `SQLiteOpenHelper`")
+ *  - Android implements it with `android.database.sqlite.SQLiteDatabase`
+ *    (`AndroidStateDb` in `:app`, following the plan document's section D
+ *    recommendation of raw SQLite)
  *    -- `:core` stays Android-free (see `build.gradle.kts`'s module
  *    comment), so that implementation lives in `:app`, not here.
  *

@@ -162,17 +162,35 @@
     <p>
       The app is published on the
       project's <a href="https://github.com/harshalambani/ChatMailSync/releases/latest">releases page</a>,
-      signed by the developer, and also has a store listing.
+      signed by the developer, and is also in several app stores.
     </p>
     <h3>Android</h3>
+    <p>Where to get it, as of today:</p>
+    <ul>
+      <li>
+        <strong><a href="https://github.com/harshalambani/ChatMailSync/releases">GitHub releases</a></strong>
+        &mdash; the signed APK. Use Obtainium (below) to be told about updates.
+      </li>
+      <li>
+        <strong><a href="https://global.app.mi.com/details?id=com.chatmailsync.app">Xiaomi GetApps</a></strong>
+        &mdash; install and update like any store app, on a Xiaomi, Redmi or POCO phone
+        or any phone with GetApps.
+      </li>
+      <li>
+        <strong>PhonePe Appstore</strong>
+        &mdash; available there; search for Chat Mail Sync.
+      </li>
+      <li>
+        <strong>Google Play</strong>
+        &mdash; closed test for now, not yet open to everyone.
+      </li>
+      <li>
+        <strong>F-Droid</strong>
+        &mdash; inclusion is in review. It is <strong>not</strong> on F-Droid yet.
+      </li>
+    </ul>
     <p>
-      On a Xiaomi, Redmi or POCO phone &mdash; or anywhere else GetApps is
-      installed &mdash; the app is on
-      <a href="https://global.app.mi.com/details?id=com.chatmailsync.app">Xiaomi GetApps</a>, and updates arrive through the store
-      like any other app.
-    </p>
-    <p>
-      Everywhere else, the recommended route is
+      From GitHub, the recommended route is
       <a href="https://github.com/ImranR98/Obtainium">Obtainium</a>, a free
       open-source installer that watches this repository and tells you when a
       new version is out. A bare APK never does that.
@@ -190,16 +208,20 @@
       file manager. You will then need to check for updates yourself.
     </p>
     <p>
-      The app is 64-bit ARM only, and is signed with the developer's own key:
-      updates install cleanly over each other, but an APK from anywhere else
-      will refuse to install over this one. That is deliberate.
+      The app is 64-bit ARM only. Every build from the GitHub release, GetApps,
+      PhonePe Appstore and Google Play is signed with the project's own release
+      key, which never changes, so updates install cleanly over each other. An
+      APK signed with a different key, such as the F-Droid build once it
+      exists, cannot be installed over one of these, and moving between them
+      means uninstalling first, so save a backup first (see
+      <a href="switching-to-fdroid.html">switching to F-Droid</a>). That is deliberate.
     </p>
   </div>
 
   <footer>
     <nav>
       <a href="privacy.html">Privacy Policy</a>
-      <a href="user-guide.md">User Guide</a>
+      <a href="user-guide.html">User Guide</a>
       <a href="https://github.com/harshalambani/ChatMailSync">Source on GitHub</a>
     </nav>
   </footer>

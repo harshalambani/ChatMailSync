@@ -355,7 +355,8 @@ internal val FAQ = listOf(
         "On Android 13 or newer you may be asked to allow notifications; if you decline, syncing " +
         "still works but you will not see these.",
     "I am switching to the F-Droid build. What do I do?" to
-        "F-Droid signs the app with its own key, so Android will not install it over the GitHub " +
+        "The F-Droid build is not available yet: inclusion is in review. These are the steps for " +
+        "when it is. F-Droid signs the app with its own key, so Android will not install it over the GitHub " +
         "or store build: you must uninstall the old app first, which deletes the record of what " +
         "has already been sent. Without that record the new app mails every chat a second time. " +
         "So: (1) in the old app, Settings -> Backup & restore -> \"Save a backup\", and choose " +

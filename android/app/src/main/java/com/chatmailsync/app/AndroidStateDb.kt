@@ -11,7 +11,7 @@ import java.io.File
 
 /**
  * CUT-02: the Android [StateDb], backed by [SQLiteDatabase]. It opens the SAME `sync_state.db`
- * file the Python engine wrote, in place, with no copy.
+ * file the former Python engine (release 2.2.0) wrote, in place, with no copy.
  *
  * The contract is the one `:core` documents on [StateDb] and tests against its JDBC double
  * (`StateDoubleContractTest`); [AndroidStateDbContractTest] runs those cases against this class:
@@ -26,7 +26,7 @@ import java.io.File
 class AndroidStateDb(path: File) : StateDb {
     private val db: SQLiteDatabase = try {
         // WAL is asked for on EVERY open, not only in configure(): on Android a connection opened
-        // without it puts a WAL file back to a rollback journal, which the Python engine never did.
+        // without it puts a WAL file back to a rollback journal, which the former Python engine never did.
         SQLiteDatabase.openDatabase(
             path.absolutePath,
             null,

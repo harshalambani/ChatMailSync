@@ -172,7 +172,7 @@ object AppPrefs {
      *
      * "" rather than null so it matches what src/state.py's normalise_cutoff
      * already treats as "no floor", and so the value can be handed straight to
-     * Python without a null check inventing a second spelling of nothing. */
+     * the core without a null check inventing a second spelling of nothing. */
     fun getCutoffDate(context: Context): String =
         prefs(context).getString(KEY_CUTOFF_DATE, "") ?: ""
 
