@@ -602,7 +602,7 @@ fun ChatMailApp(
     }
 
     // Every sender name ever seen across every export, most active first --
-    // the Me screen's pick list. android_api.list_chat_senders() returns one
+    // the Me screen's pick list. CoreApi.listChatSenders() returns one
     // row per (chat_id, sender), because that is how the counts are stored;
     // collapsed here to one row per name, summed across chats, since the
     // picker is choosing a name to be, not a chat to be it in.

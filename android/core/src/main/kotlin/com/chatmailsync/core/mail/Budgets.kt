@@ -6,8 +6,7 @@ import kotlin.math.max
  * Kotlin port of the size-budget helpers `effective_budget` / `media_budget`
  * (`src/mail_client.py`) and the small piece of `src/html_renderer.py` they
  * depend on (`max_raw_bytes_for`, and the three constants it uses). The rest
- * of html_renderer.py (HTML chunk rendering) is out of scope for Phase 1 --
- * see the PR body.
+ * of html_renderer.py (HTML chunk rendering) is ported as `HtmlRenderer.kt`.
  */
 
 /** Mirrors `config.MESSAGE_SIZE_SAFETY_FACTOR`. */

@@ -24,8 +24,8 @@ import java.time.format.DateTimeFormatter
  * operation and closed before returning -- the same shape as `state.py`'s
  * `_connect()` context manager (fresh `sqlite3.connect()` per call, commit
  * on success, rollback and re-raise on exception, always close). This is
- * *not* a connection pool or a persistent handle; callers (the eventual
- * `CoreApi` in Phase 4) are expected to pass a factory that knows how to
+ * *not* a connection pool or a persistent handle; callers (`CoreApi`)
+ * pass a factory that knows how to
  * open the one on-device database, the same way every `state.py` function
  * defaults to `config.STATE_DB_PATH`.
  */

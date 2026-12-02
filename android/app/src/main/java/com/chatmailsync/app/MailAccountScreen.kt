@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.dp
 import java.net.URLEncoder
 import java.util.Calendar
 
-/** Mirrors android_api.imap_providers(), itself a mirror of
+/** Mirrors CoreApi.imapProviders(), itself a mirror of
  * src/config.py's IMAP_PROVIDERS — [host] is "" for "custom" (no preset).
  * Kept top-level here (not private) because MainActivity.kt also
  * instantiates/populates it when loading the provider list from the core. */

@@ -243,11 +243,11 @@ const val DATE_ORDER_SCAN_MESSAGES = 50
  * groups: (date_part, time_part).
  *
  * Kept as raw pattern strings rather than compiled `Regex`/`Pattern` values
- * here deliberately — the Phase 2 "parser" port (not this PR) is where
+ * here deliberately — the parser port (`Parser.kt`) is where
  * `pyPattern` (RegexClasses.kt) gets applied, per the plan document's
  * note that Java's `\s`/`\d` do not match the same character classes as
  * Python's without it. Compiling here with the wrong flags would bake in a
- * silent behavioural drift before the parser even exists.
+ * silent behavioural drift before the parser ever applies them.
  */
 data class TimestampPattern(val key: String, val pattern: String)
 

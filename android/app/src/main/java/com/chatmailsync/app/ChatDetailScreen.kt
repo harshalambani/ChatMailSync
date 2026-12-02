@@ -216,11 +216,10 @@ fun ChatDetailScreen(
 
                     DetailSection("Actions")
 
-                    // android_api.sync()'s chat_filter param already existed but
-                    // nothing on Android called it with one — every sync always
-                    // covered the whole inbox. This is the CLI's `--chat` filter,
-                    // surfaced here for "just re-sync this one chat" without
-                    // waiting on everything else queued up.
+                    // A sync normally covers the whole inbox. This one passes
+                    // CoreApi.sync a chat filter (the CLI's `--chat` filter), for
+                    // "just re-sync this one chat" without waiting on everything
+                    // else queued up.
                     OutlinedButton(
                         onClick = onSyncThisChat,
                         modifier = Modifier.fillMaxWidth(),
@@ -316,9 +315,9 @@ fun ChatDetailScreen(
                 DialogRule()
                 DialogBody("Have you already deleted that mail?", emphasis = true)
             } else {
-                // android_api.reset() restores the export from processed/
-                // back to inbox/ when it finds it (see file_restored), so
-                // the common case needs no manual re-import.
+                // CoreApi.reset clears this chat's sync state only. Since PRIV-03
+                // it no longer puts the export back in the inbox (the export is
+                // deleted once its sync completes), so the user shares a fresh one.
                 DialogBody(
                     "This clears what the app remembers about this chat. Nothing has " +
                         "been archived for it yet, so no duplicate mail can result."
