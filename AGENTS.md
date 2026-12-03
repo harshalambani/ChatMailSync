@@ -24,7 +24,7 @@ files exported WhatsApp chats into the user's own mailbox over IMAP APPEND.
 
 | Part | Version | Where it is set |
 |---|---|---|
-| Gradle | 9.9.1 (use the wrapper, `android/gradlew` or `android/gradlew.bat`) | `android/gradle/wrapper/gradle-wrapper.properties` |
+| Gradle | 9.9.3 (use the wrapper, `android/gradlew` or `android/gradlew.bat`) | `android/gradle/wrapper/gradle-wrapper.properties` |
 | Android Gradle Plugin | 9.5.3 | `android/build.gradle.kts` |
 | Kotlin | 2.4.21 (also the Compose compiler plugin and `kotlin("jvm")` for `:core`) | `android/build.gradle.kts` |
 | JDK | 17 (Temurin in CI); `jvmTarget` and source/target compatibility are 17 | `android/app/build.gradle.kts`, `android/core/build.gradle.kts` |
