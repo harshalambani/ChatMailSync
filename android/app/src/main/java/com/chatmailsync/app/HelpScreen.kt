@@ -80,11 +80,14 @@ internal val FAQ = listOf(
     "What stops it reading or deleting my mail?" to
         "Inside the mailbox, the app's own code — and it is worth being plain about that. No " +
         "provider can give out a limited password: any credential that can add mail can " +
-        "technically read and remove it too. What the app does with it is use four commands and " +
-        "no others — list folders, create a folder, subscribe to it, and add a message. None " +
-        "of them can open or remove a message, the app never puts a folder into the state where " +
-        "that would even be possible, and the source is public for anyone who wants to check " +
-        "at github.com/harshalambani/ChatMailSync.",
+        "technically read and remove it too. What the app does with it is use ten commands and " +
+        "no others: CAPABILITY, LOGIN, LIST, CREATE, SUBSCRIBE, RENAME, EXAMINE, UID SEARCH, " +
+        "APPEND and LOGOUT. In plain words it signs in, reads the names of the mailbox's " +
+        "folders, creates, renames and subscribes " +
+        "to its own folders, adds a message, and, to avoid filing an email twice, opens its own " +
+        "folder read-only and asks whether an email with a given Message-ID is there (the " +
+        "answer is only a number). It never downloads, changes or removes a message, and the " +
+        "source is public for anyone who wants to check at github.com/harshalambani/ChatMailSync.",
     "Where is my email app password kept?" to
         "Encrypted on this device, with a key held in the Android Keystore that never leaves the " +
         "phone's secure hardware. It's never written into the app's settings, never shown in the " +

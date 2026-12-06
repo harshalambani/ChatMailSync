@@ -14,8 +14,9 @@ import java.util.Locale
  * Production [ImapConnection]: a small hand-written IMAP4 client over
  * `javax.net.ssl`, since `:core` deliberately carries no dependency beyond
  * the JDK (see the PR body). It implements exactly the commands
- * [ImapTransport] issues -- LOGIN, LIST, CREATE, SUBSCRIBE, APPEND, LOGOUT --
- * not a general-purpose IMAP library.
+ * [ImapTransport] issues -- CAPABILITY, LOGIN, LIST, CREATE, SUBSCRIBE, RENAME,
+ * EXAMINE, UID SEARCH, APPEND, LOGOUT -- not a general-purpose IMAP library.
+ * tests/test_imap_command_surface.py pins this list to the privacy text.
  *
  * TLS is pinned the same way `imap_tls_context()` pins it on the Python
  * side: TLS 1.2 floor, and hostname verification turned on explicitly

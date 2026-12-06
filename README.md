@@ -140,20 +140,25 @@ mail service rather than your whole account, and it can be revoked at the
 provider without changing anything else. It is not scoped to a subset of mail
 operations, which is why the next section matters.
 
-### How the write-only guarantee is enforced
+### What the app can do in your mailbox, and what enforces it
 
-The app only ever adds mail: it does not read, delete, move or send. An
-app-specific password is a *bearer* credential, and no provider lets you restrict
-one to "append only", so the guarantee is a promise the app's own code keeps,
-backed by a command surface small enough to audit by eye.
+The app only ever adds mail: it does not download, change, delete, move or send
+any message. An app-specific password is a *bearer* credential, and no provider
+lets you restrict one to "append only", so the guarantee is a promise the app's
+own code keeps, backed by a command surface small enough to audit by eye.
 
-`ImapTransport` in `android/core/src/main/kotlin/com/chatmailsync/core/mail/`
-issues exactly four mailbox commands over its whole lifetime: `LIST`, `CREATE`,
-`SUBSCRIBE`, `APPEND`, plus `LOGIN` and `LOGOUT` around them. There is no
-`SELECT`, `FETCH`, `STORE`, `SEARCH`, `EXPUNGE`, `COPY` or `MOVE` anywhere in
-that package's IMAP code, and without `SELECT` the connection never enters the
-IMAP state in which a message can be read or flagged at all. The source is
-public and it takes about a minute to verify.
+`JvmImapConnection` in `android/core/src/main/kotlin/com/chatmailsync/core/mail/`
+(driven by `ImapTransport`) sends exactly ten commands over its whole lifetime:
+`CAPABILITY`, `LOGIN`, `LIST`, `CREATE`, `SUBSCRIBE`, `RENAME`, `EXAMINE`,
+`UID SEARCH`, `APPEND` and `LOGOUT`. `RENAME` only renames a folder the app
+made. `EXAMINE` opens one of the app's own folders read-only, and `UID SEARCH`
+asks it whether an email with a given Message-ID is already there, so an upload
+whose result was never learned is not filed twice; only the matching number
+comes back. There is no `SELECT`, `FETCH`, `STORE`, `EXPUNGE`, `COPY` or `MOVE`
+anywhere in that package's IMAP code, so a message is never read, flagged or
+removed. A test pins this list to the wording here, in the privacy policy, in the
+help and in `AGENTS.md`. The source is public and it takes about a minute to
+verify.
 
 IMAP connections use TLS with certificate and hostname verification and carry
 socket timeouts; a failed verification refuses to send credentials rather than

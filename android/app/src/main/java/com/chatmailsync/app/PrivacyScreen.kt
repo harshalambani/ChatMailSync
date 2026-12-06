@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.dp
 // behaviour, and the two platforms must not say different things about it.
 
 internal const val PRIVACY_LAST_UPDATED =
-    "Last updated: November 18, 2026 - revised for version 3.0.6."
+    "Last updated: December 7, 2026 - corrected to list every mail command the app sends (the same ten since version 3.0.6)."
 
 internal val PRIVACY_POLICY: List<Pair<String, List<String>>> = listOf(
     "Summary" to listOf(
@@ -64,12 +64,17 @@ internal val PRIVACY_POLICY: List<Pair<String, List<String>>> = listOf(
             "leaves the phone it was made on, so the copy cannot be read anywhere else and you " +
             "enter the password again on the new phone.",
         "\u2022 The app uses the IMAP APPEND command, which adds a message to a folder. It " +
-            "creates the folders it needs and lists folder names to check whether they already " +
-            "exist. It does not fetch, search, modify or delete any message already in your " +
-            "mailbox, and it never sends mail. To be exact about what enforces this: an app " +
+            "also creates, renames and subscribes to the folders it needs, and lists folder " +
+            "names to check whether they already exist. To avoid filing the same email twice " +
+            "after an upload whose result was never learned, it opens the app's own chat " +
+            "folder read-only (EXAMINE) and asks whether an email with a given Message-ID " +
+            "is there (UID SEARCH); the answer is only a number. It never downloads the " +
+            "content of any message, never changes or deletes a message already in your " +
+            "mailbox, and never sends mail. To be exact about what enforces this: an app " +
             "password is not something your provider can restrict to a subset of operations, so " +
-            "the limit is the app's own code, whose entire mail command surface is the four " +
-            "commands just described. The source is public and the check takes about a minute.",
+            "the limit is the app's own code, whose entire mail command surface is the ten " +
+            "commands CAPABILITY, LOGIN, LIST, CREATE, SUBSCRIBE, RENAME, EXAMINE, UID SEARCH, " +
+            "APPEND and LOGOUT. The source is public and the check takes about a minute.",
         "Your mail provider necessarily sees the messages you archive, because they are stored " +
             "in the mailbox they host for you. That relationship is governed by your provider's " +
             "own privacy policy, not this one.",
