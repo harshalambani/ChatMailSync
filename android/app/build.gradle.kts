@@ -117,6 +117,23 @@ android {
         includeInApk = false
         includeInBundle = false
     }
+
+    // QA-06: lint against a committed baseline. Today's findings are in lint-baseline.xml; a NEW
+    // warning or error fails the build (abortOnError, warningsAsErrors). The checks switched off
+    // below depend on what is newest upstream or on today's date, so a lint run could go red with
+    // no code change; they are Dependabot's and the store's job, not this gate's.
+    lint {
+        baseline = file("lint-baseline.xml")
+        abortOnError = true
+        warningsAsErrors = true
+        disable += setOf(
+            "GradleDependency",
+            "NewerVersionAvailable",
+            "AndroidGradlePluginVersion",
+            "OldTargetApi",
+            "ExpiredTargetSdkVersion",
+        )
+    }
 }
 
 // ---------------------------------------------------------------------------

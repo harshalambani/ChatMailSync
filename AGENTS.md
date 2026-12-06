@@ -44,7 +44,7 @@ Python dependencies are installed from the hash-pinned `requirements-lock.txt`.
 ## Build and test (matches CI)
 
 CI is `.github/workflows/tests.yml` (Python tests, golden fixtures, Kotlin unit
-tests) and `.github/workflows/emulator-tests.yml` (instrumented tests on API 30
+tests, Android lint, the unsigned release build) and `.github/workflows/emulator-tests.yml` (instrumented tests on API 30
 and API 34). Run the first set locally before every push.
 
 Linux or macOS:
@@ -64,6 +64,12 @@ python tools/check_golden_fixtures.py "${TMPDIR:-/tmp}/golden" android/core/src/
 cd android
 ./gradlew :app:testDebugUnitTest :core:test --no-daemon --stacktrace
 
+# Android lint against the baseline (a NEW warning or error fails)
+./gradlew :app:lintDebug --no-daemon --stacktrace
+
+# The release variant builds unsigned with R8 (no keystore needed)
+./gradlew :app:assembleRelease --no-daemon --stacktrace
+
 # Instrumented tests (needs a running emulator; CI uses x86_64)
 ./gradlew :app:connectedDebugAndroidTest -PciEmulatorAbi=x86_64 --console=plain
 ```
@@ -82,6 +88,8 @@ python tools\check_golden_fixtures.py "$env:TEMP\golden" android\core\src\test\r
 
 cd android
 .\gradlew.bat :app:testDebugUnitTest :core:test --no-daemon --stacktrace
+.\gradlew.bat :app:lintDebug --no-daemon --stacktrace
+.\gradlew.bat :app:assembleRelease --no-daemon --stacktrace
 ```
 
 Notes:
