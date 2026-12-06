@@ -155,6 +155,13 @@ Kotlin, `:app` (`android/app/src/test/java/com/chatmailsync/app/`):
   formulas and clears old exports.
 - `JvmTmpDirGuardTest.kt`: the test JVM's temp directory is inside the module's
   build folder, so test runs leave nothing in the OS temp folder.
+- `AppSourceHygieneTest.kt`: the `:core` hygiene rules for `:app`: no raw
+  invisible or control character in `main`, `test`, `androidTest` or the Gradle
+  `.kts` files, and no `%d` format without a Locale in `main`.
+- `LogLinesSecretGuardTest.kt`: no log message is built from a secret-named
+  identifier (every `Log` call and callback producer; a new forwarding `Log`
+  call needs review), and a marker password never reaches a connection-check,
+  cleanup or link-answer log line.
 
 Kotlin, `:core` (`android/core/src/test/kotlin/com/chatmailsync/core/`):
 
@@ -162,6 +169,9 @@ Kotlin, `:core` (`android/core/src/test/kotlin/com/chatmailsync/core/`):
   literally in Kotlin sources; use `\uXXXX` escapes.
 - `mail/SecretScrubTest.kt`: the password never survives in an error message,
   raw or IMAP-quoted.
+- `mail/DiagLogSecretTest.kt`: a marker password that the server echoes in
+  every reply (login, append, the duplicate lookup) never reaches a diagnostic
+  line or an error message.
 - `mail/ExportStreamsGuardTest.kt`: the backup export streams the database into
   the zip and never reads a whole database file into memory.
 - `JvmTmpDirGuardTest.kt`: the same temp-directory rule for `:core` tests.
@@ -171,7 +181,12 @@ Kotlin, `:core` (`android/core/src/test/kotlin/com/chatmailsync/core/`):
 Python (`tests/`):
 
 - `test_no_owner_surname.py`: the maintainer's real surname must not appear in
-  sample data (history files are excluded).
+  sample data (history files are excluded; `README.md` and `docs/RELEASING.md`
+  are scanned with a short allow list of repo URLs, the site domain and the
+  Obtainium link).
+- `test_src_py_frozen.py`: `src/*.py` is frozen (D38); the SHA-256 of each of
+  the 13 files is pinned, and a changed, added or removed file fails. Fixes go
+  in Kotlin.
 - `test_gitattributes_line_endings.py`: golden fixtures and `*.eml` stay exempt
   from line-ending conversion, so byte-for-byte comparisons hold.
 - `test_changelog_for_version_code.py`: every `versionCode` has a store

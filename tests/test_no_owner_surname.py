@@ -17,15 +17,16 @@ oversight:
   ``Completed/``) and fastlane changelogs are a historical record; rewriting
   them would falsify what actually happened. Same exclusion the scrub PR
   itself used.
-* ``README.md`` / ``CHANGELOG.md`` are being edited by a different PR.
+* ``CHANGELOG.md`` is a historical record and stays skipped.
+* ``README.md`` and ``docs/RELEASING.md`` are scanned, with a narrow allow list (see
+  ``_ALLOWED_FORMS``): the owner's GitHub handle inside a repo or site URL, and the real domain,
+  and nothing else. A bare handle or surname in prose still fails.
 * A short list of files that use the surname as part of two *real*, still-live
   identifiers rather than as sample personal data: the owner's actual GitHub
   username (as it appears in repo URLs), and the owner's actual domain name.
-  Renaming those would break real links, not scrub test data.
-  ``docs/RELEASING.md`` also names the actual legal entity registered with
-  the app-store account, which is factual release-process documentation, not
-  sample data. These are listed explicitly below so the exclusion is visible
-  and reviewable, rather than a silent blanket skip.
+  Renaming those would break real links, not scrub test data. They are
+  listed explicitly below so the exclusion is visible and reviewable,
+  rather than a silent blanket skip.
 """
 
 from __future__ import annotations
@@ -47,15 +48,32 @@ _HISTORY_DIR_PREFIXES = ("Completed/",)
 _FASTLANE_CHANGELOG_PREFIX = "fastlane/metadata/"
 _FASTLANE_CHANGELOG_SEGMENT = "/changelogs/"
 
-# Being edited by a separate PR.
-_UNTOUCHED_BY_THIS_PR = {"README.md", "CHANGELOG.md"}
+# A historical record, never rewritten.
+_UNTOUCHED_BY_THIS_PR = {"CHANGELOG.md"}
+
+# QA-05: files that ARE scanned, but with the allow rules below applied first. Anything left over
+# after the allowed forms are removed is a hit.
+_HANDLE = "harshal" + _SURNAME.lower()
+_DOMAIN = "chatmailsync." + _SURNAME.lower() + ".tech"
+_ALLOW_RULE_FILES = {"README.md", "docs/RELEASING.md"}
+# name -> pattern (matched against the lower-cased line). Each rule says why it is safe.
+_ALLOWED_FORMS = {
+    # A repo URL, plain or percent-encoded inside an Obtainium redirect link.
+    "repo-url": re.compile(r"github\.com(?:/|%2f)" + re.escape(_HANDLE) + r"(?:/|%2f)"),
+    # A GitHub Pages site URL.
+    "site-url": re.compile(re.escape(_HANDLE) + r"\.github\.io"),
+    # The real, live domain of the project site.
+    "real-domain": re.compile(re.escape(_DOMAIN)),
+    # The Obtainium import link carries the repo owner as a JSON "author" field (percent-encoded).
+    # It is the handle but not inside a URL; allowed because the link is a real, working one.
+    "obtainium-author-field": re.compile(r"%22author%22%3a%22" + re.escape(_HANDLE) + r"%22"),
+}
 
 # Files where the surname is part of a real, live identifier (GitHub
 # username in a repo URL, or the owner's real domain) or of real
 # app-store-account documentation -- not sample/test data.
 _REAL_IDENTIFIER_FILES = {
     "docs/CNAME",
-    "docs/RELEASING.md",
     "docs/index.html",
     "docs/privacy.html",
     "docs/user-guide.md",
@@ -106,8 +124,17 @@ def _tracked_files() -> list[str]:
     return [line for line in out.stdout.splitlines() if line]
 
 
-def _scan(paths: list[Path], base: Path) -> list[str]:
-    """Return "relpath:lineno-or-<binary>" for every hit, case-insensitive."""
+def _strip_allowed(line_lower: str) -> str:
+    for pattern in _ALLOWED_FORMS.values():
+        line_lower = pattern.sub("", line_lower)
+    return line_lower
+
+
+def _scan(paths: list[Path], base: Path, allow_rule_files: frozenset = frozenset()) -> list[str]:
+    """Return "relpath:lineno-or-<binary>" for every hit, case-insensitive.
+
+    In a file listed in ``allow_rule_files`` the ``_ALLOWED_FORMS`` are removed from a line first.
+    """
     hits = []
     needle = _SURNAME.lower()
     for path in paths:
@@ -123,7 +150,10 @@ def _scan(paths: list[Path], base: Path) -> list[str]:
                 hits.append(f"{rel}:<binary>")
             continue
         for lineno, line in enumerate(text.splitlines(), start=1):
-            if needle in line.lower():
+            lowered = line.lower()
+            if rel in allow_rule_files:
+                lowered = _strip_allowed(lowered)
+            if needle in lowered:
                 hits.append(f"{rel}:{lineno}")
     return hits
 
@@ -133,7 +163,7 @@ def test_owner_surname_is_absent_from_tracked_files():
     candidates = [
         REPO_ROOT / rel for rel in tracked if not _is_excluded(rel)
     ]
-    hits = _scan(candidates, REPO_ROOT)
+    hits = _scan(candidates, REPO_ROOT, frozenset(_ALLOW_RULE_FILES))
     assert not hits, (
         "the owner's real surname was found in tracked files that are not "
         "on the historical/real-identifier exclusion list "
@@ -154,6 +184,51 @@ def test_guard_passes_on_clean_content(tmp_path):
     clean.write_text("WhatsApp Chat with Rohan Mehta\n", encoding="utf-8")
     hits = _scan([clean], tmp_path)
     assert hits == []
+
+
+def test_readme_and_releasing_are_under_the_guard():
+    """QA-05: both files are scanned (not excluded), and CHANGELOG.md is the only skipped one."""
+    for rel in _ALLOW_RULE_FILES:
+        assert not _is_excluded(rel), f"{rel} must be scanned"
+        assert (REPO_ROOT / rel).exists()
+    assert _is_excluded("CHANGELOG.md")
+
+
+def _planted(tmp_path, text):
+    f = tmp_path / "README.md"
+    f.write_text(text + "\n", encoding="utf-8")
+    return _scan([f], tmp_path, frozenset({"README.md"}))
+
+
+@pytest.mark.parametrize(
+    "rule, allowed_text",
+    [
+        ("repo-url", f"see https://github.com/{_HANDLE}/Repo/releases"),
+        ("repo-url", f"link %22url%22%3A%22https%3A%2F%2Fgithub.com%2F{_HANDLE}%2FRepo%22"),
+        ("site-url", f"https://{_HANDLE}.github.io/Repo/"),
+        ("real-domain", f"https://{_DOMAIN}/privacy"),
+        ("obtainium-author-field", f"x%22author%22%3A%22{_HANDLE}%22y"),
+    ],
+)
+def test_each_allow_rule_passes_its_form_and_only_its_form(tmp_path, rule, allowed_text):
+    """Planted violation per rule: the allowed form passes; the same line plus a bare surname fails."""
+    assert _ALLOWED_FORMS[rule].search(allowed_text.lower()), "the sample must match its rule"
+    assert _planted(tmp_path, allowed_text) == []
+    assert _planted(tmp_path, allowed_text + f" and Rohan {_SURNAME}") == ["README.md:1"]
+
+
+def test_a_bare_handle_or_surname_in_prose_still_fails(tmp_path):
+    assert _planted(tmp_path, f"written by {_HANDLE}") == ["README.md:1"]
+    assert _planted(tmp_path, f"Meera {_SURNAME}") == ["README.md:1"]
+    assert _planted(tmp_path, f"mail {_HANDLE}@example.com") == ["README.md:1"]
+    # the handle as a path segment elsewhere than github.com is not the repo-url form
+    assert _planted(tmp_path, f"https://example.com/{_HANDLE}/x") == ["README.md:1"]
+
+
+def test_the_allow_rules_apply_only_to_the_listed_files(tmp_path):
+    f = tmp_path / "notes.md"
+    f.write_text(f"https://github.com/{_HANDLE}/Repo\n", encoding="utf-8")
+    assert _scan([f], tmp_path, frozenset({"README.md"})) == ["notes.md:1"]
 
 
 @pytest.mark.parametrize("rel", sorted(_REAL_IDENTIFIER_FILES | _UNTOUCHED_BY_THIS_PR))
