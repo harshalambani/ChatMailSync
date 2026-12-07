@@ -106,7 +106,10 @@ Notes:
   rule that reports an unchanged line because of a change next to it (for
   example the indentation of the following line, or a trailing comma after an
   appended argument). Settings are in `.editorconfig`; `tools/ktlint_changed_lines.py`
-  is the filter and `tests/test_ktlint_changed_lines.py` tests it.
+  is the filter and `tests/test_ktlint_changed_lines.py` tests it. Every CI run
+  also executes `tools/ktlint_selftest.sh`, which proves with the real jar that an
+  unchanged-line finding passes and a changed-line finding fails, so the job is
+  never green over nothing.
 - Run pytest on `tests/` explicitly. A bare `pytest` can collect vendored test
   files from build output.
 - pytest exit codes: 1 means tests failed; 2 means the run was interrupted (this

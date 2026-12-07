@@ -258,6 +258,12 @@ jobs:
           curl -fsSL -o "$RUNNER_TEMP/ktlint" https://github.com/ktlint/ktlint/releases/download/1.8.0/ktlint
           echo "$KTLINT_SHA256  $RUNNER_TEMP/ktlint" | sha256sum -c -
 
+      # Proves, on every run, that the real jar plus the filter pass a finding on an unchanged line and
+      # fail one on a changed line, so this job cannot go green over nothing (a PR with no Kotlin
+      # changes never runs ktlint at all). Uses a throwaway git repo outside the checkout.
+      - name: Self-test ktlint and the filter
+        run: sh tools/ktlint_selftest.sh "$RUNNER_TEMP/ktlint" "$RUNNER_TEMP/selftest"
+
       - name: Check the changed Kotlin lines
         env:
           EVENT: ${{ github.event_name }}
