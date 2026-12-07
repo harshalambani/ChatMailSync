@@ -228,3 +228,41 @@ jobs:
               exit 1
             fi
           done
+
+  # QA-07: Kotlin format check on the lines a change touches (D259). ktlint 1.8.0 is downloaded
+  # and pinned by SHA-256; the check fails on a mismatch. There is no baseline file: a finding
+  # fails only when it sits on a line this PR (or this push) added or changed.
+  ktlint-changed-lines:
+    name: Kotlin format (changed lines)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Download ktlint 1.8.0 and check its SHA-256
+        env:
+          KTLINT_SHA256: a3fd620207d5c40da6ca789b95e7f823c54e854b7fade7f613e91096a3706d75
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/ktlint" https://github.com/ktlint/ktlint/releases/download/1.8.0/ktlint
+          echo "$KTLINT_SHA256  $RUNNER_TEMP/ktlint" | sha256sum -c -
+
+      - name: Check the changed Kotlin lines
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          python3 tools/ktlint_changed_lines.py --ktlint "$RUNNER_TEMP/ktlint" --event "$EVENT" \
+            --base-sha "$BASE_SHA" --before-sha "$BEFORE_SHA" --head-sha HEAD

@@ -43,7 +43,7 @@ Python dependencies are installed from the hash-pinned `requirements-lock.txt`.
 
 ## Build and test (matches CI)
 
-CI is `.github/workflows/tests.yml` (Python tests, golden fixtures, Kotlin unit
+CI is `.github/workflows/tests.yml` (Python tests, golden fixtures, Kotlin format on changed lines, Kotlin unit
 tests, Android lint, the unsigned release build) and `.github/workflows/emulator-tests.yml` (instrumented tests on API 30
 and API 34). Run the first set locally before every push.
 
@@ -59,6 +59,11 @@ python -m pytest tests -q -rs --strict-markers
 # Golden fixtures must be current (this regenerates them into a temp dir and compares)
 PYTHONPATH=. python tools/generate_kotlin_core_golden_fixtures.py --out "${TMPDIR:-/tmp}/golden"
 python tools/check_golden_fixtures.py "${TMPDIR:-/tmp}/golden" android/core/src/test/resources/golden
+
+# Kotlin format on the lines you changed (ktlint 1.8.0; commit first, it diffs against origin/main)
+# Download it once from https://github.com/ktlint/ktlint/releases/download/1.8.0/ktlint
+# and check its SHA-256 is a3fd620207d5c40da6ca789b95e7f823c54e854b7fade7f613e91096a3706d75
+python tools/ktlint_changed_lines.py --ktlint /path/to/ktlint --event local
 
 # Kotlin unit tests
 cd android
@@ -86,6 +91,8 @@ $env:PYTHONPATH = "."
 python tools\generate_kotlin_core_golden_fixtures.py --out "$env:TEMP\golden"
 python tools\check_golden_fixtures.py "$env:TEMP\golden" android\core\src\test\resources\golden
 
+python tools\ktlint_changed_lines.py --ktlint C:\path\to\ktlint --event local
+
 cd android
 .\gradlew.bat :app:testDebugUnitTest :core:test --no-daemon --stacktrace
 .\gradlew.bat :app:lintDebug --no-daemon --stacktrace
@@ -94,6 +101,12 @@ cd android
 
 Notes:
 
+- The ktlint check (job "Kotlin format (changed lines)") has no baseline: a
+  finding fails only on a line your change added or changed. It does not catch a
+  rule that reports an unchanged line because of a change next to it (for
+  example the indentation of the following line, or a trailing comma after an
+  appended argument). Settings are in `.editorconfig`; `tools/ktlint_changed_lines.py`
+  is the filter and `tests/test_ktlint_changed_lines.py` tests it.
 - Run pytest on `tests/` explicitly. A bare `pytest` can collect vendored test
   files from build output.
 - pytest exit codes: 1 means tests failed; 2 means the run was interrupted (this
@@ -211,6 +224,8 @@ Python (`tests/`):
   tools import.
 - `test_state_kotlin_fixture.py` and `test_migration_kotlin_bundle.py`: files
   written by the Kotlin code are readable by the Python reference.
+- `test_ktlint_changed_lines.py`: the ktlint filter fails on a changed line and
+  passes on an unchanged one (new file, rename, two hunks, CRLF, base choice).
 
 CI steps in `.github/workflows/`:
 

@@ -1,0 +1,6 @@
+# QA-07: ktlint settings only (the Kotlin format check in CI, ktlint 1.8.0). Nothing here changes
+# how an IDE formats a file today; it tells ktlint to follow the IntelliJ IDEA Kotlin style the
+# project already uses, and to accept Jetpack Compose function names (UpperCamelCase).
+[*.{kt,kts}]
+ktlint_code_style = intellij_idea
+ktlint_function_naming_ignore_when_annotated_with = Composable
