@@ -76,7 +76,7 @@
   <p class="eyebrow">Privacy Policy</p>
   <h1>Chat Mail Sync</h1>
   <p class="updated">
-    Last updated: November 18, 2026 &mdash; revised for version 3.0.6.
+    Last updated: December 7, 2026 &mdash; corrected to list every mail command the app sends (the same ten since version 3.0.6).
     Previously published as &ldquo;WhatsApp Chat Sync to Gmail&rdquo;; the app
     is the same, renamed because it is no longer Gmail-only.
   </p>
@@ -124,14 +124,20 @@
     </li>
     <li>
       The app uses the IMAP <code>APPEND</code> command, which adds a message to a
-      folder. It creates the folders it needs and lists folder names to check
-      whether they already exist. <strong>It does not fetch, search, modify or
-      delete any message already in your mailbox, and it never sends
+      folder. It also creates, renames and subscribes to the folders it needs,
+      and lists folder names to check whether they already exist. To avoid
+      filing the same email twice after an upload whose result was never
+      learned, it opens the app's own chat folder read-only
+      (<code>EXAMINE</code>) and asks whether an email with a given Message-ID
+      is there (<code>UID SEARCH</code>); the answer is only a number.
+      <strong>It never downloads the content of any message, never changes or
+      deletes a message already in your mailbox, and never sends
       mail.</strong> To be exact about
       what enforces this: an app password is not something your provider can
       restrict to a subset of operations, so the limit is the
-      app's own code, whose entire mail command surface is the four commands just
-      described. The
+      app's own code, whose entire mail command surface is the ten commands
+      CAPABILITY, LOGIN, LIST, CREATE, SUBSCRIBE, RENAME, EXAMINE, UID SEARCH,
+      APPEND and LOGOUT. The
       <a href="https://github.com/harshalambani/ChatMailSync">source is
       public</a> and the check takes about a minute.
     </li>

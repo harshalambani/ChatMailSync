@@ -329,11 +329,14 @@ else you use. What it can do *inside* the mailbox is the next question.
 **A.** Inside the mailbox, the app's own code — and it is worth being plain
 about that. No provider can issue a password limited to one mail operation: any
 credential that can add mail can technically read and remove it too. What the app
-does with it is use four commands and no others: list folders, create a folder,
-subscribe to it, and add a message. None of them can open or remove a message,
-and because the app never opens a folder for reading it never reaches the state
-where that would be possible. The source is public if you or anyone else wants to
-verify it: [github.com/harshalambani/ChatMailSync](https://github.com/harshalambani/ChatMailSync).
+does with it is use ten commands and no others: CAPABILITY, LOGIN, LIST, CREATE,
+SUBSCRIBE, RENAME, EXAMINE, UID SEARCH, APPEND and LOGOUT. In plain words it signs
+in, reads the names of the mailbox's folders, creates, renames and subscribes to its own
+folders, adds a message, and,
+to avoid filing an email twice, opens its own folder read-only and asks whether an
+email with a given Message-ID is there (the answer is only a number). It never
+downloads, changes or removes a message. The source is public if you or anyone
+else wants to verify it: [github.com/harshalambani/ChatMailSync](https://github.com/harshalambani/ChatMailSync).
 
 ---
 

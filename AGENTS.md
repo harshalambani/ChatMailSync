@@ -138,9 +138,13 @@ Notes:
     only in `SecretStore` (Android KeyStore ciphertext) and is passed to the
     sync engine at call time.
 11. **Branch off `origin/main` and open a pull request.** Never push to `main`.
-12. **Keep the app write-only toward the mailbox.** The IMAP transport issues
-    only `LIST`, `CREATE`, `SUBSCRIBE` and `APPEND` (plus `LOGIN`/`LOGOUT`).
-    Do not add `SELECT`, `FETCH`, `STORE`, `SEARCH`, `EXPUNGE`, `COPY` or `MOVE`.
+12. **Never let the app download, change or delete a message.** The IMAP connection sends
+    only these ten commands: `CAPABILITY`, `LOGIN`, `LIST`, `CREATE`,
+    `SUBSCRIBE`, `RENAME`, `EXAMINE`, `UID SEARCH`, `APPEND` and `LOGOUT`.
+    `EXAMINE` and `UID SEARCH` only look up the app's own Message-ID in the
+    app's own folder. Do not add `SELECT`, `FETCH`, `STORE`, `EXPUNGE`, `COPY`
+    or `MOVE`. A new command means changing `tests/test_imap_command_surface.py`
+    and every text it checks, in the same PR.
 
 ## Guard tests that enforce these rules today
 
@@ -207,6 +211,9 @@ Python (`tests/`):
 - `test_faq_parity.py`, `test_privacy_parity.py` and `test_help_docs_guard.py`:
   the in-app Help and privacy text, the user guide, the site and the README stay
   in step and free of statements already found to be wrong.
+- `test_imap_command_surface.py`: the IMAP commands the Kotlin code can send
+  equal the documented list of ten, and the privacy policy (app and site), the
+  help, the user guide, the README and rule 12 above list exactly those.
 - `test_dev_requirements.py`: `requirements-dev.txt` declares what the dev
   tools import.
 - `test_state_kotlin_fixture.py` and `test_migration_kotlin_bundle.py`: files

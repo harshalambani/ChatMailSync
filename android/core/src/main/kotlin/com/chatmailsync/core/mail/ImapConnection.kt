@@ -12,7 +12,7 @@ data class ImapResult(
 
 /**
  * The slice of `imaplib.IMAP4`'s surface `ImapTransport` actually calls
- * (`list`/`create`/`subscribe`/`append`/`logout`/`capabilities`), abstracted
+ * (`list`/`create`/`subscribe`/`rename`/`examine`/`uidSearchMessageId`/`append`/`logout`/`capabilities`), abstracted
  * so tests can inject an in-process fake (see `FakeImapConnection` under
  * `src/test`) instead of touching a real socket. [JvmImapConnection] is the
  * production implementation, built on `javax.net.ssl` only.
