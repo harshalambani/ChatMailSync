@@ -161,6 +161,76 @@ Notes:
     app's own folder. Do not add `SELECT`, `FETCH`, `STORE`, `EXPUNGE`, `COPY`
     or `MOVE`. A new command means changing `tests/test_imap_command_surface.py`
     and every text it checks, in the same PR.
+13. **A failing placeholder beats a plausible guess.** Where a value or a
+    wording is not known, write a marked TODO and a test that fails on it, never
+    a guessed value or text that passes. A guess that passes hides the fact that
+    nobody knew.
+14. **A change to how chat exports are parsed needs a real export specimen
+    first,** checked by the maintainer. Builders get made-up fixtures modelled
+    on it, never the specimen itself. An assumption about a file layout, written
+    down, gives a parser that passes its own tests and fails on the real file.
+15. **CI is never green over zero tests:** no `continue-on-error` on a test
+    step, and a run that collects no tests fails. Otherwise a test file that
+    breaks at collection can leave CI reporting success with nothing run. The
+    one exception is the first emulator attempt in `emulator-tests.yml`: it is
+    retried only when the emulator never booted, and a test failure after boot
+    still fails the job.
+16. **Test data is made up.** Chat exports, names, phone numbers, email
+    addresses and media in fixtures are written by hand or generated, never
+    copied or adapted from a real export. The repo is public and its history is
+    permanent, so whatever is in a fixture is published for good.
+17. **Tests leave nothing behind,** in the repo or the system temp folder.
+    pytest's own `tmp_path` folders are the exception; pytest prunes them
+    itself. A test that writes into the tree can change what ships.
+18. **CI jobs get read-only repo permission, and every action is pinned to a
+    full commit SHA** with its version in a comment. The one exception is the
+    job in `codeql.yml`, which grants `security-events: write` so CodeQL can
+    upload its results. A pinned action runs the code that was reviewed, not
+    whatever a moved tag points to later, and a test job cannot change the repo.
+    `test_workflow_actions_pinned.py` checks the SHA pins.
+19. **Everything the app ships is free software that GPL-3.0 can include:**
+    nothing proprietary, and nothing under a licence GPL-3.0 cannot take, such
+    as EPL-1.0. A tool or CI action that needs anyone to accept terms needs the
+    maintainer's word first. Test-only dependencies may use other free licences
+    (JUnit is EPL-1.0; `JunitTestOnlyGuardTest.kt` keeps it off shipped
+    classpaths). The app is GPL-3.0, and F-Droid takes free software only.
+20. **One small PR per tracker item, one commit, titled `ID: what changed`.**
+    The body says what changed, the tests, and any deviation from the brief. A
+    small PR is reviewed in one sitting and reverted cleanly, and one commit
+    gives one squash line per item.
+21. **Merges are squash merges, on the maintainer's go.** Each step runs alone
+    and is checked, never chained, and is pinned to the head SHA that was
+    reviewed. No `--auto` and no `--delete-branch`. Main's CI is watched to
+    green before the next merge. `main` has no required checks, so `--auto`
+    merges at once, and a chained step can merge a PR after an earlier step has
+    failed.
+22. **Never rewrite history, push or delete a tag, or delete a release, without
+    the maintainer's word.** History and tags are what a regression is traced
+    back to, and F-Droid's update check reads the tags: a tag newer than the
+    F-Droid recipe fails the checks on the app's F-Droid merge request.
+23. **Before proposing a new capability, check that it does not already exist,**
+    often inline somewhere else. A missing screen is not a missing feature.
+24. **Before raising a break risk, or claiming that something does not exist,
+    trace the data flow and count.** Say "checked: N affected" or "not checked:
+    needs X". A risk stated without evidence steers a decision as much as a real
+    one.
+25. **Never work around a permission denial;** stop and say what was refused. A
+    denial is the maintainer's decision at that moment, and a workaround
+    overrides it without their knowing.
+26. **A build brief has five parts:** the approval (the item, and what is not
+    approved), the rules that apply, numbered steps, constraints (worktree,
+    scratch folder, read-only areas, test data) and the hand-back format. A
+    hand-back gives each step with its proof, the negative tests failing on the
+    old code, CI by check name, every deviation, anything odd with red flags
+    first, what was not done, short commit SHAs and the PR link. A builder can
+    then start without the planning conversation, and a claim that comes with
+    its proof is not checked twice.
+27. **Public text says what the app really does.** A change to what the app
+    sends, stores or reads updates the privacy policy (app and site), the Help
+    and FAQ, the README and the site in the same PR, and a guard test ties the
+    text to the code where it can, as `test_imap_command_surface.py` does for
+    rule 12. The privacy policy once listed fewer mail commands than the app
+    sent.
 
 ## Guard tests that enforce these rules today
 
