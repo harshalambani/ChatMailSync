@@ -94,6 +94,69 @@ jobs:
           python tools/generate_kotlin_core_golden_fixtures.py --out "$RUNNER_TEMP/golden"
           python tools/check_golden_fixtures.py "$RUNNER_TEMP/golden" android/core/src/test/resources/golden
 
+  # QA-06: Android lint against a committed baseline (android/app/lint-baseline.xml). Today's
+  # findings sit in the baseline; any NEW warning or error fails the job. Checks that depend on
+  # what is newest upstream are switched off in app/build.gradle.kts, so this job cannot go red
+  # without a code change.
+  android-lint:
+    name: Android lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Accept SDK licences and install platform 37
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+
+      - name: Run Android lint
+        working-directory: android
+        run: ./gradlew :app:lintDebug --no-daemon --stacktrace
+
+  # QA-06: the release variant (R8 shrinking and resource shrinking on) must build. No keystore is
+  # present in CI, so the APK is unsigned; nothing is uploaded.
+  release-build:
+    name: Release build (unsigned, R8)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Accept SDK licences and install platform 37
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+
+      - name: Build the unsigned release APK
+        working-directory: android
+        run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Check the unsigned APK was produced
+        run: test -s android/app/build/outputs/apk/release/app-release-unsigned.apk
+
   # The Kotlin unit test suite (android/app/src/test/...). It exists as a
   # separate job rather than a step above because it needs the whole Android
   # toolchain -- JDK and SDK platform -- and
