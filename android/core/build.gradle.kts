@@ -76,7 +76,7 @@ dependencies {
     // StateRepository (State.kt) can be exercised against a real .db file,
     // including ones Python's state.py actually wrote. See StateDb.kt's doc
     // comment and the plan document, section H.6.
-    testImplementation("org.xerial:sqlite-jdbc:3.46.1.3")
+    testImplementation("org.xerial:sqlite-jdbc:3.54.1.0")
 }
 
 tasks.test {
