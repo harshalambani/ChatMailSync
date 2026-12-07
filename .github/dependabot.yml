@@ -24,3 +24,8 @@ updates:
       codeql-action:
         patterns:
           - "github/codeql-action*"
+    ignore:
+      # D258: setup-gradle v6 changed its licence terms, so the project stays on v5 (MIT).
+      # Minor and patch updates of v5 still come.
+      - dependency-name: "gradle/actions/setup-gradle"
+        versions: [">= 6"]
