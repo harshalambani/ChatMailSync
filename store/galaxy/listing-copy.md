@@ -18,15 +18,15 @@ Alternates, if the portal rejects the first for naming another app:
 - `Turn your exported chats into ordinary email in your own mailbox.` (65)
 - `File your chat exports as email you own, on your own mail server.` (65)
 
-## Long description — 2,552 chars
+## Long description — 2,691 chars
 
 > Chat Mail Sync files your exported WhatsApp conversations into your own mailbox as
 > ordinary email, so they live where the rest of your records already live: searchable,
 > backed up by your mail provider, and readable in fifty years by anything that can open
 > an email.
 >
-> It sends. It never reads, never replies, never deletes. The connection is one way by
-> design.
+> It sends. It never reads, replies to or deletes your emails. The connection is one way
+> by design.
 >
 > HOW IT WORKS
 >
