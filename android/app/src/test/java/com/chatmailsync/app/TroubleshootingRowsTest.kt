@@ -27,8 +27,13 @@ class TroubleshootingRowsTest {
     fun `advanced holds exactly its seven rows`() {
         assertEquals(
             listOf(
-                "watched_folder", "auto_import", "watch_interval", "after_import", "check_now",
-                "cutoff_date", "chunk_size",
+                "watched_folder",
+                "auto_import",
+                "watch_interval",
+                "after_import",
+                "check_now",
+                "cutoff_date",
+                "chunk_size",
             ),
             ADVANCED_SETTINGS_ROWS.map { it.id },
         )

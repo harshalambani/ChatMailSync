@@ -110,7 +110,9 @@ internal fun backLabelForRoute(route: String?): String = when {
     route == "home" -> "Home"
     route == "settings" -> "Settings"
     route == "advancedSettings" -> "Advanced"
+
     route == "troubleshooting" -> "Troubleshooting"
+
     route == "chats" -> "Chats"
     // A single chat thread, not the list -- "Chats" here would name the
     // wrong screen for anyone who opened a thread from a share or a
@@ -155,7 +157,6 @@ internal fun backLabelForRoute(route: String?): String = when {
 internal fun firstRunFinishTarget(cameFrom: String?): String =
     when (cameFrom) {
         "advancedSettings" -> "advancedSettings"
-        // UX-14: "Run setup again" now lives on Troubleshooting.
         "troubleshooting" -> "troubleshooting"
         else -> "home"
     }

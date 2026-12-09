@@ -1,2 +1,3 @@
 The privacy policy and Help now list all ten mail commands the app sends, in plain words.
-Settings is reordered: Advanced now sits right under Mail account, and Your messages moves down to just above Help.
+Fixed: a new export of a chat saved under the same name in the watched folder is now picked up, not skipped.
+Settings is reordered, with Advanced under Mail account. Troubleshooting is its own screen, and the Settings paths in Help are now taps.

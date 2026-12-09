@@ -121,7 +121,10 @@ internal fun NavGraphBuilder.settingsTabRoutes(
                 AppPrefs.setCutoffDate(context, it)
             },
             chunkSize = syncCfg.chunkSize,
-            onChunkSizeChange = { syncCfg.chunkSize = it; AppPrefs.setChunkSize(context, it) },
+            onChunkSizeChange = {
+                syncCfg.chunkSize = it
+                AppPrefs.setChunkSize(context, it)
+            },
         )
     }
     composable("troubleshooting") {
