@@ -1,2 +1,1 @@
 The privacy policy and Help now list all ten mail commands the app sends, in plain words.
-Help now says the F-Droid build is not available yet, so its steps are only for when it is.
