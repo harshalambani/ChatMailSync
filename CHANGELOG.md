@@ -4,6 +4,25 @@ This file was started with the 2.2.0 release. Earlier releases are described
 by their own commits and tags (`git log`, `git tag -l`) and by the per-release
 notes in `fastlane/metadata/android/en-US/changelogs/`.
 
+## 3.0.8
+
+Released 2026-12-09 (versionCode 54). The privacy policy and Help now list all ten mail commands the app sends; everything else is checks, documentation and toolchain updates.
+
+- PRIV-06: the privacy screen, the privacy page, the Help answer, the user guide, the README and the site front page said the app uses four mail commands (LIST, CREATE, SUBSCRIBE, APPEND). It sends ten: CAPABILITY, LOGIN, LIST, CREATE, SUBSCRIBE, RENAME, EXAMINE, UID SEARCH, APPEND and LOGOUT, the same ten since 3.0.6. All of them now say so, and a new test fails if the code and those texts disagree (#229).
+- PRIV-06: the store listing line now reads "It sends. It never reads, replies to or deletes your emails. The connection is one way by design." (#236).
+- DOC-06: the site and README name every install route (GitHub releases, Xiaomi GetApps, PhonePe Appstore, Google Play closed test, F-Droid in review). The Help and user-guide answer on switching to the F-Droid build now starts by saying that build is not available yet. Stale comments about the old Python engine were corrected; no code changed (#215).
+- SEC-20: Android Gradle Plugin 9.5.2, Kotlin 2.4.21 for all three Kotlin plugins, and androidx.documentfile 1.1.0. Nothing changes for users (#214).
+- SEC-21: CodeQL action 4.39.5 (init and analyze together), Android Gradle Plugin 9.5.3, and one Dependabot group for the toolchain. Nothing changes for users (#219).
+- SEC-22: WorkManager 2.12.0 and Gradle 9.9.3, with the checksum file regenerated. Nothing changes for users (#222).
+- SEC-23: setup-gradle 5.0.2, actions/cache 6.1.0, Robolectric 4.18.1 and sqlite-jdbc 3.54.1.0 for the build and tests; Dependabot skips setup-gradle 6. Nothing changes for users (#231).
+- Two CI action bumps merged directly from Dependabot: upload-artifact 7.0.2 and setup-java 6.3.0. Nothing changes for users (#191, #192).
+- QA-05: guard tests for hidden characters in the app sources, for any secret appearing in a log line, for the frozen src/*.py files, and for the owner's surname in the README and RELEASING. No production code changed. Nothing changes for users (#227).
+- QA-06: Android lint against a baseline, and an unsigned R8 release build, now run in CI. Nothing changes for users (#228).
+- QA-07: a Kotlin format check in CI that fails only on the lines a change touches, with no baseline file. Nothing changes for users (#230).
+- DOC-04: AGENTS.md, a CLAUDE.md pointer, a rewritten README and RELEASING so any coding agent can work in the repo. Nothing changes for users (#213).
+- DOC-05: AGENTS.md house rules 13 to 27. Nothing changes for users (#235).
+- PRIV-05: the root .gitignore keeps local-only working folders and signing files out of git. Nothing changes for users (#212).
+
 ## 3.0.7
 
 Released 2026-11-24 (versionCode 53). Three small fixes: a missing mail folder recovers, "Ask me later" survives a rotation, and a mid-minute export no longer drops a repeated message.
