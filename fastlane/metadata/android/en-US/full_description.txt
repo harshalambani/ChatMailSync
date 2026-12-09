@@ -1,6 +1,6 @@
 Chat Mail Sync files your exported WhatsApp conversations into your own mailbox as ordinary email, so they live where the rest of your records already live: searchable, backed up by your mail provider, and readable in fifty years by anything that can open an email.
 
-It sends. It never reads, never replies, never deletes. The connection is one way by design.
+It sends. It never reads, replies to or deletes your emails. The connection is one way by design.
 
 HOW IT WORKS
 
