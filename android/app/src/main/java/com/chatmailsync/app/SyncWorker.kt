@@ -61,6 +61,9 @@ class SyncWorker(appContext: Context, params: WorkerParameters) :
         const val KEY_RESULT_DRY_RUN = "result_dry_run"
         const val KEY_ERROR = "error"
         const val KEY_PROGRESS_TEXT = "progress_text"
+
+        /** UX-16: "Overall: 849 / 3434 messages, chat 1 of 4", or "" when unknown. */
+        const val KEY_PROGRESS_OVERALL = "progress_overall"
         const val KEY_PROGRESS_FRACTION = "progress_fraction"
         /** The same fraction as a whole number, or -1 when there is no honest
          * one yet. Rounded in the core's ProgressTracker rather than here so the
@@ -152,6 +155,7 @@ class SyncWorker(appContext: Context, params: WorkerParameters) :
             // first comparison is always unequal (NaN != NaN) without
             // colliding with a value an event could legitimately produce.
             var postedText: String? = null
+            var postedOverall = ""
             var postedFraction = Float.NaN
             var postedLog: String? = null
             var postedSelfStamp: String? = null
@@ -179,6 +183,8 @@ class SyncWorker(appContext: Context, params: WorkerParameters) :
                         null
                     }
                     val text = state?.str("line")?.takeIf { it.isNotBlank() }
+                    // UX-16: the overall line is its own key; KEY_PROGRESS_TEXT is unchanged.
+                    val overall = state?.str("overall") ?: ""
                     if (text != null) {
                         val fraction = state.str("fraction")?.toFloatOrNull() ?: -1f
                         val percent = state.str("percent")?.toIntOrNull() ?: -1
@@ -190,15 +196,15 @@ class SyncWorker(appContext: Context, params: WorkerParameters) :
                         } catch (_: Exception) {
                             ""
                         }
-                        if (progressOpen.get() && (text != postedText ||
-                            fraction != postedFraction ||
-                            log != postedLog ||
-                            selfStamp != postedSelfStamp)
-                        ) {
+                        val changed = text != postedText || overall != postedOverall ||
+                            fraction != postedFraction || log != postedLog ||
+                            selfStamp != postedSelfStamp
+                        if (progressOpen.get() && changed) {
                             notify(text)
                             setProgress(
                                 workDataOf(
                                     KEY_PROGRESS_TEXT to text,
+                                    KEY_PROGRESS_OVERALL to overall,
                                     KEY_PROGRESS_FRACTION to fraction,
                                     KEY_PROGRESS_PERCENT to percent,
                                     KEY_LOG_LINES to log,
@@ -207,6 +213,7 @@ class SyncWorker(appContext: Context, params: WorkerParameters) :
                             )
                             postedSelfStamp = selfStamp
                             postedText = text
+                            postedOverall = overall
                             postedFraction = fraction
                             postedLog = log
                         }

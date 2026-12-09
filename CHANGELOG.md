@@ -15,6 +15,7 @@ Released 2026-12-09 (versionCode 54). The privacy policy and Help now list all t
 - UX-14: Test run, Test connection, Sync log and Run setup again move out of Advanced to a new Troubleshooting screen in Settings. They work as before.
 - UX-15: the Settings paths in Help answers (and the user guide) are written one way, Settings -> ..., and in Help each one is a tap that opens that screen.
 - BUG-29: a new export of a chat saved into the watched folder under the same name as an earlier one is now picked up; before, it was skipped and the check said No new files found. Files already imported are still not imported twice.
+- UX-16: the Sync progress screen has an overall line, "Overall: 849 / 3434 messages, chat 1 of 4", with the percent beside it; before, the percent sat beside the current chat's line and read as that chat's own. The notification and the collapsed bar are unchanged.
 - SEC-20: Android Gradle Plugin 9.5.2, Kotlin 2.4.21 for all three Kotlin plugins, and androidx.documentfile 1.1.0. Nothing changes for users (#214).
 - SEC-21: CodeQL action 4.39.5 (init and analyze together), Android Gradle Plugin 9.5.3, and one Dependabot group for the toolchain. Nothing changes for users (#219).
 - SEC-22: WorkManager 2.12.0 and Gradle 9.9.3, with the checksum file regenerated. Nothing changes for users (#222).
