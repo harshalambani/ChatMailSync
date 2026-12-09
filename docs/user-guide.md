@@ -132,10 +132,10 @@ one. That is section 6.
      (shown the first time, before you've ever synced) to turn on **Test run**.
      While it's on, the button reads **Run test sync** and reports what *would*
      happen without changing your mailbox — turn it off again from the banner
-     above the button, or in **Settings → Advanced**.
+     above the button, or in **Settings -> Troubleshooting**.
    - **Chunk size** — how much of the conversation goes into each email
      (**hourly**, **daily** (default), or **weekly**) — is set ahead of time in
-     **Settings → Advanced**, not chosen at sync time.
+     **Settings -> Advanced**, not chosen at sync time.
 3. A progress screen opens and shows how far along the sync is. Backing out of
    it (or the app being closed) doesn't stop the sync — it keeps running, and
    the collapsed sync bar at the bottom of every screen shows it's still going
@@ -146,7 +146,7 @@ synced chat is browsable under the **Chats** tab. Once a sync completes, the app
 deletes its own queued copy of each export; your original is left alone unless
 **After import** says otherwise.
 
-If a **cutoff date** is set (in Settings → Advanced), a card above the inbox says so, and
+If a **cutoff date** is set (in Settings -> Advanced), a card above the inbox says so, and
 nothing older than that day is sent. The card stays there for as long as the
 cutoff does; it is not a notice to dismiss. The FAQ in section 8 covers what
 the cutoff does and does not do.
@@ -163,7 +163,7 @@ it to do.
 
 ### Setting it up
 
-1. **Settings → Advanced → Watched folder → Choose folder** and pick the folder (Android's
+1. **Settings -> Advanced -> Watched folder -> Choose folder** and pick the folder (Android's
    own file picker, so it can be a cloud folder your provider exposes there).
 2. **Check and sync** in the same section looks immediately, and sends whatever
    it finds, whether or not auto-import is on.
@@ -197,10 +197,10 @@ The single most common reason a schedule "stops working" is Android's battery
 optimisation putting the app to sleep. If auto-import matters to you, exempt the
 app once:
 
-- **Stock Android:** Settings → Apps → **Chat Mail Sync** → **Battery** →
+- **Stock Android:** Settings -> Apps -> **Chat Mail Sync** -> **Battery** ->
   **Unrestricted**.
 - **Samsung (One UI)**, which is stricter and will otherwise stop the schedule
-  within a day or two of non-use: Settings → **Battery** → **Background usage
+  within a day or two of non-use: Settings -> **Battery** -> **Background usage
   limits** → make sure Chat Mail Sync is **not** in *Sleeping apps* or *Deep
   sleeping apps*, and add it to **Never sleeping apps**. Also turn off *Put
   unused apps to sleep* if you use the app infrequently.
@@ -301,7 +301,7 @@ land in your own mailbox and nobody else receives anything.
 
 **A.** In a folder called WhatsApp, with one folder inside it for each chat, named
 after the chat. On Gmail these show as labels: a WhatsApp label with one label per
-chat under it. Each email holds one day of the conversation (Settings > Advanced >
+chat under it. Each email holds one day of the conversation (Settings -> Advanced ->
 Chunk size can make it an hour or a week instead). Whether your mail app shows a
 chat's emails as one thread depends on the app: Gmail, for example, lists each day
 separately. If you exported with media,
@@ -352,7 +352,7 @@ message.
 
 ### Q. The app says "Not connected", or authorising fails.
 
-**A.** Double-check the email address and app password under **Settings → Mail
+**A.** Double-check the email address and app password under **Settings -> Mail
 account**, and that the app password hasn't been revoked by your provider. The
 app password is the usual culprit — providers revoke it if you turn off
 two-factor authentication, and some expire it on their own.
@@ -403,7 +403,7 @@ key tied to the Android Keystore on the particular phone it was entered on. Move
 to a new phone, or reinstalled after an uninstall, the app cannot unlock it.
 Nobody who picks up the phone can read your password either, which is the
 point. Your app password is still valid at your provider: just enter it again
-under **Settings → Mail account** on the new device.
+under **Settings -> Mail account** on the new device.
 
 ---
 
@@ -565,7 +565,7 @@ while you watch.
 
 ### Q. Can I stop it sending messages from before a certain date?
 
-**A.** Yes. Set a **cutoff date** in Settings → Advanced and nothing older than that day is
+**A.** Yes. Set a **cutoff date** in Settings -> Advanced and nothing older than that day is
 ever sent. It is a floor, not a window: there is no matching "to" date, because
 the whole job of this app is to keep moving forwards. Leave it blank and
 everything is sent.
@@ -641,7 +641,7 @@ does nothing the second time. A backup made by a newer version of the app is
 refused ("Update this device first, then restore"), and a file that cannot be read
 is refused with a sentence and changes nothing. The backup file ends in
 `.cmsbackup`. You will still need to add your export files again on the new phone,
-and to choose the watched folder again in **Settings → Advanced**.
+and to choose the watched folder again in **Settings -> Advanced**.
 
 Restoring during first-run setup takes you straight to entering your app
 password and then Home — it does not walk you back through the rest of the
@@ -751,7 +751,7 @@ first.
 
 ### Q. The sync said an export could not be read and was kept.
 
-**A.** The result begins with a line such as "1 export could not be read and was kept - see Sync log", and the notification alerts you. This happens when an export reads as zero messages (the log says "no messages found - kept in the inbox") or cannot be handled. Nothing was sent from that file and it is not deleted. Check that you exported the chat itself as a .txt or .zip, open Settings -> Advanced -> Sync log for the reason, then remove the kept file from the queue with its X and import a fresh export.
+**A.** The result begins with a line such as "1 export could not be read and was kept - see Sync log", and the notification alerts you. This happens when an export reads as zero messages (the log says "no messages found - kept in the inbox") or cannot be handled. Nothing was sent from that file and it is not deleted. Check that you exported the chat itself as a .txt or .zip, open Settings -> Troubleshooting -> Sync log for the reason, then remove the kept file from the queue with its X and import a fresh export.
 
 ---
 
@@ -801,7 +801,7 @@ mailbox, which is why several answers above ask you to clear a folder by hand.
 
 ### Q. Can I run the setup walkthrough again?
 
-**A.** Yes — Settings → Advanced → "Run setup again" reopens it. Nothing is
+**A.** Yes — Settings -> Troubleshooting -> "Run setup again" reopens it. Nothing is
 cleared unless you choose to change it: an existing mailbox, watched folder or
 interval is left exactly as it is unless you complete a new step that changes
 it, and mail setup offers "Keep current mailbox" if one is already connected.

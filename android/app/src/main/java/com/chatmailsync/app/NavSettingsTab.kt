@@ -86,6 +86,7 @@ internal fun NavGraphBuilder.settingsTabRoutes(
             onOpenPrivacy = { navController.navigate("privacy") },
             backLabel = backLabelForRoute(from),
             // UX-15: a path in an answer only navigates (see HELP_PATH_LINKS).
+            onOpenRoute = { route -> navController.navigate(route) },
         )
     }
     composable("helpAbout") {
