@@ -95,10 +95,10 @@ val ADVANCED_SECTIONS = listOf(
 /** Which colour each Settings row's subtitle takes (see [SubtitleKind]). */
 val BASIC_SUBTITLE_KINDS: Map<String, SubtitleKind> = mapOf(
     "mail_account" to SubtitleKind.VALUE,
-    "me" to SubtitleKind.VALUE,
+    "advanced" to SubtitleKind.CONTENTS,
     "theme" to SubtitleKind.VALUE,
     "backup_restore" to SubtitleKind.PLAIN,
-    "advanced" to SubtitleKind.CONTENTS,
+    "me" to SubtitleKind.VALUE,
     "help_about" to SubtitleKind.CONTENTS,
 )
 

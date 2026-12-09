@@ -2,6 +2,7 @@ package com.chatmailsync.app
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -18,7 +19,7 @@ class SettingsRowsTest {
     @Test
     fun `basic settings holds exactly the six everyday rows`() {
         assertEquals(
-            listOf("mail_account", "me", "theme", "backup_restore", "advanced", "help_about"),
+            listOf("mail_account", "advanced", "theme", "backup_restore", "me", "help_about"),
             BASIC_SETTINGS_ROWS.map { it.id },
         )
     }
@@ -37,6 +38,50 @@ class SettingsRowsTest {
         assertFalse(
             "advanced row must not be last",
             advancedIndex == BASIC_SETTINGS_ROWS.lastIndex,
+        )
+    }
+
+    // UX-13 (9 Dec): the order is by how often a row is used. Each guard below
+    // asserts the wrong order does NOT come back, with a message that says what
+    // drifted.
+
+    @Test
+    fun `basic settings is not the old order`() {
+        assertNotEquals(
+            "Settings went back to the pre-UX-13 order (me second, advanced fifth)",
+            listOf("mail_account", "me", "theme", "backup_restore", "advanced", "help_about"),
+            BASIC_SETTINGS_ROWS.map { it.id },
+        )
+    }
+
+    @Test
+    fun `advanced is directly under mail account`() {
+        val ids = BASIC_SETTINGS_ROWS.map { it.id }
+        assertEquals("mail_account must stay first", 0, ids.indexOf("mail_account"))
+        assertEquals("advanced must be at index 1, directly under Mail account", 1, ids.indexOf("advanced"))
+    }
+
+    @Test
+    fun `theme comes after advanced`() {
+        val ids = BASIC_SETTINGS_ROWS.map { it.id }
+        assertTrue("theme must come after advanced", ids.indexOf("theme") > ids.indexOf("advanced"))
+    }
+
+    @Test
+    fun `me is not in the top three and sits directly above help`() {
+        val ids = BASIC_SETTINGS_ROWS.map { it.id }
+        val me = ids.indexOf("me")
+        assertTrue("me row is missing", me >= 0)
+        assertFalse("me must not be in the top three rows", me < 3)
+        assertEquals("me must sit directly above help_about", ids.indexOf("help_about") - 1, me)
+    }
+
+    @Test
+    fun `help is still last`() {
+        assertEquals(
+            "help_about must be the last row",
+            "help_about",
+            BASIC_SETTINGS_ROWS.last().id,
         )
     }
 

@@ -1,1 +1,2 @@
 The privacy policy and Help now list all ten mail commands the app sends, in plain words.
+Settings is reordered: Advanced now sits right under Mail account, and Your messages moves down to just above Help.

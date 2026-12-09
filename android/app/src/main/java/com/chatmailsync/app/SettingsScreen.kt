@@ -77,18 +77,18 @@ internal val WATCH_INTERVAL_LABELS = listOf(
  * asserted by a plain JUnit test without standing up Compose. */
 data class SettingsRowSpec(val id: String, val title: String)
 
-// Advanced sits above Help & About (moved here from last place) -- it is
-// where the everyday-vs-everything-else split (D8) actually lives, so it
-// belongs beside the other navigational rows rather than after the mostly
-// static Help & About block. SettingsScreen renders its navigational rows
+// Order is by how often a row is used (UX-13, 9 Dec): Advanced is used most,
+// so it sits right under Mail account. Me (Your messages) is set once and
+// also opens from the masthead on Home, Chats, chat detail and Settings, so
+// it sits low, just above Help. SettingsScreen renders its navigational rows
 // from this list's order (see the `forEach` below), so a reorder here is a
 // reorder on screen, not just in the test fixture.
 val BASIC_SETTINGS_ROWS = listOf(
     SettingsRowSpec("mail_account", "Mail account"),
-    SettingsRowSpec("me", "Me"),
+    SettingsRowSpec("advanced", "Advanced"),
     SettingsRowSpec("theme", "Theme"),
     SettingsRowSpec("backup_restore", "Backup & restore"),
-    SettingsRowSpec("advanced", "Advanced"),
+    SettingsRowSpec("me", "Me"),
     SettingsRowSpec("help_about", "Help"),
 )
 
