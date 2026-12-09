@@ -513,7 +513,7 @@ fun HomeScreen(
 
                     HorizontalDivider()
 
-                    // The switch itself now lives in Settings > Advanced. It is a
+                    // The switch itself now lives in Settings > Troubleshooting. It is a
                     // persisted setting, not a per-run choice, and giving it a
                     // title-plus-subtitle row directly above the primary button
                     // made the least-used control on the screen the most

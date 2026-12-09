@@ -36,9 +36,9 @@ class SettingsRowsUx01Test {
     // -- Advanced: the three sections ----------------------------------------
 
     @Test
-    fun `advanced has the three headers in order with the rows the brief names`() {
+    fun `advanced has the two headers in order with the rows the brief names`() {
         assertEquals(
-            listOf("Automatic import", "What gets sent", "Testing & tools"),
+            listOf("Automatic import", "What gets sent"),
             ADVANCED_SECTIONS.map { it.header },
         )
         assertEquals(
@@ -48,7 +48,7 @@ class SettingsRowsUx01Test {
         assertEquals(listOf("cutoff_date", "chunk_size"), ADVANCED_SECTIONS[1].rows.map { it.id })
         assertEquals(
             listOf("test_run", "test_connection", "sync_log", "run_setup_again"),
-            ADVANCED_SECTIONS[2].rows.map { it.id },
+            TROUBLESHOOTING_ROWS.map { it.id },
         )
     }
 
@@ -56,18 +56,17 @@ class SettingsRowsUx01Test {
     fun `Test run is not under What gets sent`() {
         val sent = ADVANCED_SECTIONS.first { it.id == "what_gets_sent" }.rows.map { it.id }
         assertFalse("test_run must not be under What gets sent", sent.contains("test_run"))
-        val testing = ADVANCED_SECTIONS.first { it.id == "testing_tools" }.rows.map { it.id }
-        assertTrue(testing.contains("test_run"))
+        assertTrue(TROUBLESHOOTING_ROWS.map { it.id }.contains("test_run"))
     }
 
     @Test
-    fun `advanced still holds every row it held before UX-01`() {
+    fun `advanced and troubleshooting together still hold every row Advanced held before UX-01`() {
         val before = listOf(
             "watched_folder", "auto_import", "watch_interval", "after_import",
             "cutoff_date", "test_run", "sync_log", "chunk_size", "test_connection",
         )
-        val now = ADVANCED_SETTINGS_ROWS.map { it.id }
-        for (id in before) assertTrue("$id was dropped from Advanced", now.contains(id))
+        val now = ADVANCED_SETTINGS_ROWS.map { it.id } + TROUBLESHOOTING_ROWS.map { it.id }
+        for (id in before) assertTrue("$id was dropped from Advanced and Troubleshooting", now.contains(id))
         assertEquals("a row id appears twice", now.size, now.toSet().size)
     }
 
@@ -99,7 +98,7 @@ class SettingsRowsUx01Test {
             assertTrue("MainActivity no longer calls $call", main.contains(call))
         }
         // The screen keeps every parameter MainActivity feeds it.
-        val screen = source("AdvancedSettingsScreen.kt")
+        val screen = source("AdvancedSettingsScreen.kt") + source("TroubleshootingScreen.kt")
         for (param in listOf(
             "onCutoffDateChange", "onDryRunDefaultChange", "onChunkSizeChange",
             "onWatchIntervalChange", "onSyncedFilePolicyChange", "onAutoWatchChange",
@@ -173,7 +172,7 @@ class SettingsRowsUx01Test {
 
     @Test
     fun `the Advanced row subtitle is the wording the brief gives`() {
-        assertEquals("Automatic import, cut-off date, testing & tools", ADVANCED_ROW_SUBTITLE)
+        assertEquals("Automatic import, cut-off date, chunk size", ADVANCED_ROW_SUBTITLE)
     }
 
     @Test
@@ -198,6 +197,7 @@ class SettingsRowsUx01Test {
         assertEquals(SubtitleKind.VALUE, BASIC_SUBTITLE_KINDS["me"])
         assertEquals(SubtitleKind.VALUE, BASIC_SUBTITLE_KINDS["theme"])
         assertEquals(SubtitleKind.CONTENTS, BASIC_SUBTITLE_KINDS["advanced"])
+        assertEquals(SubtitleKind.CONTENTS, BASIC_SUBTITLE_KINDS["troubleshooting"])
         assertEquals(SubtitleKind.CONTENTS, BASIC_SUBTITLE_KINDS["help_about"])
         assertEquals(SubtitleKind.PLAIN, BASIC_SUBTITLE_KINDS["backup_restore"])
         for (row in BASIC_SETTINGS_ROWS) {
@@ -208,7 +208,7 @@ class SettingsRowsUx01Test {
     @Test
     fun `colours come from theme roles, never hex literals`() {
         val hex = Regex("""Color\(0x""")
-        for (name in listOf("SettingsRows.kt", "AdvancedSettingsScreen.kt", "HelpAboutScreen.kt")) {
+        for (name in listOf("SettingsRows.kt", "AdvancedSettingsScreen.kt", "TroubleshootingScreen.kt", "HelpAboutScreen.kt")) {
             assertFalse("$name contains a hex colour literal", hex.containsMatchIn(source(name)))
         }
         // SettingsScreen.kt keeps only the pre-existing amber pill pair (4 values).
@@ -274,6 +274,8 @@ class SettingsRowsUx01Test {
 
     @Test
     fun `Run setup again shows a back to Advanced`() {
+        // UX-14: "Run setup again" now lives on Troubleshooting, so that is where its back goes.
+        assertEquals("Troubleshooting", welcomeBackLabel("troubleshooting"))
         assertEquals("Advanced", welcomeBackLabel("advancedSettings"))
         assertNotEquals("Advanced", welcomeBackLabel(null))
     }

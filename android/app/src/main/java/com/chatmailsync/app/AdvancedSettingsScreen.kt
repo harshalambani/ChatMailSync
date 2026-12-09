@@ -12,13 +12,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.MailOutline
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -56,7 +53,7 @@ internal val CHUNK_LABELS = mapOf(
 
 /**
  * The deeper-level settings screen (D8), as grouped list rows (UX-01):
- * AUTOMATIC IMPORT, WHAT GETS SENT, TESTING & TOOLS. Same settings, same
+ * AUTOMATIC IMPORT, WHAT GETS SENT (the testing rows moved to Troubleshooting, UX-14). Same settings, same
  * keys, same behaviour as before -- only the presentation changed. Each
  * dropdown and the date box now opens a dialog with OK and Cancel; Cancel
  * leaves the stored value as it was. Reached from Settings' "Advanced" row.
@@ -65,8 +62,6 @@ internal val CHUNK_LABELS = mapOf(
 fun AdvancedSettingsScreen(
     onBack: () -> Unit,
     backLabel: String = "Settings",
-    onOpenSyncLog: () -> Unit,
-    onRunSetupAgain: () -> Unit = {},
     watchedFolderUri: String?,
     onChooseFolder: () -> Unit,
     onClearFolder: () -> Unit,
@@ -80,19 +75,11 @@ fun AdvancedSettingsScreen(
     onSyncedFilePolicyChange: (String) -> Unit,
     cutoffDate: String = "",
     onCutoffDateChange: (String) -> Unit = {},
-    dryRunDefault: Boolean,
-    onDryRunDefaultChange: (Boolean) -> Unit,
     chunkSize: String,
     onChunkSizeChange: (String) -> Unit,
-    onTestConnection: ((String) -> Unit) -> Unit,
 ) {
     // Which dialog is open, if any. Plain strings, no secrets.
     var dialog by remember { mutableStateOf<String?>(null) }
-    var testResult by remember { mutableStateOf<String?>(null) }
-    // True from the moment the row is tapped until a result (success,
-    // failure or timeout) arrives -- also what stops a second tap starting a
-    // second check while one is already running.
-    var testingConnection by remember { mutableStateOf(false) }
     val hasFolder = watchedFolderUri != null
 
     when (dialog) {
@@ -242,59 +229,6 @@ fun AdvancedSettingsScreen(
                             subtitle = CHUNK_LABELS[chunkSize] ?: chunkSize,
                             kind = SubtitleKind.VALUE,
                             onClick = { dialog = "chunk_size" },
-                        )
-
-                        "test_run" -> SettingsListRow(
-                            icon = Icons.Filled.CheckCircle,
-                            title = "Test run",
-                            subtitle = "Rehearse without sending. Shows what would happen, " +
-                                "writes nothing to your mailbox. Stays on until you turn it off.",
-                            kind = SubtitleKind.PLAIN,
-                            onClick = { onDryRunDefaultChange(!dryRunDefault) },
-                            chevron = false,
-                            trailing = {
-                                Switch(checked = dryRunDefault, onCheckedChange = onDryRunDefaultChange)
-                            },
-                        )
-
-                        "test_connection" -> SettingsListRow(
-                            icon = Icons.Filled.MailOutline,
-                            title = "Test connection",
-                            // Directly in the row, always -- the same spot
-                            // whether it is the in-progress line or the result.
-                            subtitle = testResult ?: "Check that the mail server accepts your sign-in",
-                            kind = SubtitleKind.PLAIN,
-                            enabled = !testingConnection,
-                            chevron = false,
-                            onClick = {
-                                testingConnection = true
-                                testResult = "Testing connection…"
-                                onTestConnection { result ->
-                                    testingConnection = false
-                                    testResult = result
-                                }
-                            },
-                        )
-
-                        "sync_log" -> SettingsListRow(
-                            icon = Icons.Filled.List,
-                            title = "Sync log",
-                            subtitle = "What each sync did, run by run",
-                            kind = SubtitleKind.PLAIN,
-                            onClick = onOpenSyncLog,
-                        )
-
-                        // Re-opens the first-run walkthrough on demand without
-                        // resetting anything: an existing mailbox, folder or
-                        // interval only changes if the walkthrough is
-                        // completed with new values.
-                        "run_setup_again" -> SettingsListRow(
-                            icon = Icons.Filled.Refresh,
-                            title = "Run setup again",
-                            subtitle = "Goes through mail setup and auto-import again. " +
-                                "Nothing is cleared unless you choose to change it.",
-                            kind = SubtitleKind.PLAIN,
-                            onClick = onRunSetupAgain,
                         )
                     }
                     if (index != section.rows.lastIndex) {

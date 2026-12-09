@@ -17,9 +17,9 @@ import org.junit.Test
 class SettingsRowsTest {
 
     @Test
-    fun `basic settings holds exactly the six everyday rows`() {
+    fun `basic settings holds exactly the seven rows in order`() {
         assertEquals(
-            listOf("mail_account", "advanced", "theme", "backup_restore", "me", "help_about"),
+            listOf("mail_account", "advanced", "theme", "backup_restore", "me", "troubleshooting", "help_about"),
             BASIC_SETTINGS_ROWS.map { it.id },
         )
     }
@@ -55,6 +55,16 @@ class SettingsRowsTest {
     }
 
     @Test
+    fun `troubleshooting is directly above help`() {
+        val ids = BASIC_SETTINGS_ROWS.map { it.id }
+        assertEquals(
+            "troubleshooting must sit directly above help_about",
+            ids.indexOf("help_about") - 1,
+            ids.indexOf("troubleshooting"),
+        )
+    }
+
+    @Test
     fun `advanced is directly under mail account`() {
         val ids = BASIC_SETTINGS_ROWS.map { it.id }
         assertEquals("mail_account must stay first", 0, ids.indexOf("mail_account"))
@@ -68,12 +78,12 @@ class SettingsRowsTest {
     }
 
     @Test
-    fun `me is not in the top three and sits directly above help`() {
+    fun `me is not in the top three and sits directly above troubleshooting`() {
         val ids = BASIC_SETTINGS_ROWS.map { it.id }
         val me = ids.indexOf("me")
         assertTrue("me row is missing", me >= 0)
         assertFalse("me must not be in the top three rows", me < 3)
-        assertEquals("me must sit directly above help_about", ids.indexOf("help_about") - 1, me)
+        assertEquals("me must sit directly above troubleshooting", ids.indexOf("troubleshooting") - 1, me)
     }
 
     @Test
@@ -100,7 +110,7 @@ class SettingsRowsTest {
     }
 
     @Test
-    fun `advanced settings holds every moved row, nothing lost`() {
+    fun `advanced settings holds its seven rows, the four testing rows are on Troubleshooting`() {
         assertEquals(
             listOf(
                 "watched_folder",
@@ -113,10 +123,8 @@ class SettingsRowsTest {
                 "check_now",
                 "cutoff_date",
                 "chunk_size",
-                "test_run",
-                "test_connection",
-                "sync_log",
-                "run_setup_again",
+                // UX-14 moved test_run, test_connection, sync_log and
+                // run_setup_again to Troubleshooting (TROUBLESHOOTING_ROWS).
             ),
             ADVANCED_SETTINGS_ROWS.map { it.id },
         )

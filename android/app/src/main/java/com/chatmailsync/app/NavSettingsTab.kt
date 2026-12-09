@@ -37,6 +37,7 @@ internal fun NavGraphBuilder.settingsTabRoutes(
             onOpenMailAccount = { navController.navigate("mailAccount") },
             onOpenHelp = { navController.navigate("helpAbout") },
             onOpenAdvanced = { navController.navigate("advancedSettings") },
+            onOpenTroubleshooting = { navController.navigate("troubleshooting") },
             onOpenBackupRestore = { navController.navigate("backupRestore") },
             themeMode = themeMode,
             onThemeModeChange = onThemeModeChange,
@@ -84,6 +85,7 @@ internal fun NavGraphBuilder.settingsTabRoutes(
             onBack = { navController.popBackStack() },
             onOpenPrivacy = { navController.navigate("privacy") },
             backLabel = backLabelForRoute(from),
+            // UX-15: a path in an answer only navigates (see HELP_PATH_LINKS).
         )
     }
     composable("helpAbout") {
@@ -101,13 +103,6 @@ internal fun NavGraphBuilder.settingsTabRoutes(
         AdvancedSettingsScreen(
             onBack = { navController.popBackStack() },
             backLabel = backLabelForRoute(from),
-            onOpenSyncLog = { navController.navigate("syncLog") },
-            // Opens the walkthrough exactly as first-run leaves it —
-            // no preference write here, only a navigate. first_run
-            // itself reads where it came from (see firstRunFinishTarget)
-            // to send "Turn on"/"Set up later"/"Not now" back here
-            // instead of to Home.
-            onRunSetupAgain = { navController.navigate("first_run") },
             watchedFolderUri = watch.watchedFolderUri,
             onChooseFolder = { a.folderPicker.launch(null) },
             onClearFolder = { a.clearWatchedFolder() },
@@ -124,13 +119,27 @@ internal fun NavGraphBuilder.settingsTabRoutes(
                 syncCfg.cutoffDate = it
                 AppPrefs.setCutoffDate(context, it)
             },
+            chunkSize = syncCfg.chunkSize,
+            onChunkSizeChange = { syncCfg.chunkSize = it; AppPrefs.setChunkSize(context, it) },
+        )
+    }
+    composable("troubleshooting") {
+        val from = navController.previousBackStackEntry?.destination?.route
+        TroubleshootingScreen(
+            onBack = { navController.popBackStack() },
+            backLabel = backLabelForRoute(from),
+            onOpenSyncLog = { navController.navigate("syncLog") },
+            // Opens the walkthrough exactly as first-run leaves it --
+            // no preference write here, only a navigate. first_run
+            // itself reads where it came from (see firstRunFinishTarget)
+            // to send "Turn on"/"Set up later"/"Not now" back here
+            // instead of to Home.
+            onRunSetupAgain = { navController.navigate("first_run") },
             dryRunDefault = syncCfg.dryRunDefault,
             onDryRunDefaultChange = {
                 syncCfg.dryRunDefault = it
                 AppPrefs.setDryRunDefault(context, it)
             },
-            chunkSize = syncCfg.chunkSize,
-            onChunkSizeChange = { syncCfg.chunkSize = it; AppPrefs.setChunkSize(context, it) },
             onTestConnection = a.testImapConnection,
         )
     }

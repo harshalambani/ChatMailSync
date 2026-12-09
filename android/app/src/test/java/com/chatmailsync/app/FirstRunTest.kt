@@ -1,6 +1,8 @@
 package com.chatmailsync.app
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -162,6 +164,9 @@ class FirstRunFinishTargetTest {
     fun `manual run from Advanced returns to Advanced, never Home`() {
         val target = firstRunFinishTarget(cameFrom = "advancedSettings")
         assertTrue(target == "advancedSettings")
+        // UX-14: Run setup again is on Troubleshooting now; finishing returns there, not Home.
+        assertEquals("troubleshooting", firstRunFinishTarget(cameFrom = "troubleshooting"))
+        assertNotEquals("home", firstRunFinishTarget(cameFrom = "troubleshooting"))
         assertFalse(target == "home")
     }
 

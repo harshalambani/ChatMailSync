@@ -157,14 +157,21 @@ class RouteSmokeTest {
     @Test
     fun advancedOpensFromSettings() {
         inSettings()
-        rule.hop("Advanced", leaves = "Theme", arrives = "Run setup again")
+        rule.hop("Advanced", leaves = "Theme", arrives = "Watched folder")
+    }
+
+    @Covers("troubleshooting")
+    @Test
+    fun troubleshootingOpensFromSettings() {
+        inSettings()
+        rule.hop("Troubleshooting", leaves = "Theme", arrives = "Run setup again")
     }
 
     @Covers("syncLog")
     @Test
-    fun syncLogOpensFromAdvanced() {
+    fun syncLogOpensFromTroubleshooting() {
         inSettings()
-        rule.hop("Advanced", leaves = "Theme", arrives = "Run setup again")
+        rule.hop("Troubleshooting", leaves = "Theme", arrives = "Run setup again")
         rule.hop("Sync log", leaves = "Run setup again", arrives = "LAST 90 DAYS")
     }
 
@@ -172,7 +179,7 @@ class RouteSmokeTest {
     @Test
     fun syncRunDetailOpensFromTheLog() {
         inSettings()
-        rule.hop("Advanced", leaves = "Theme", arrives = "Run setup again")
+        rule.hop("Troubleshooting", leaves = "Theme", arrives = "Run setup again")
         rule.hop("Sync log", leaves = "Run setup again", arrives = "LAST 90 DAYS")
         rule.waitForText(AppScreenSupport.CHAT_NAME)
         rule.hop(AppScreenSupport.CHAT_NAME, leaves = "LAST 90 DAYS", arrives = "Back to sync log", firstMatch = true)
