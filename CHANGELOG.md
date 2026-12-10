@@ -6,16 +6,16 @@ notes in `fastlane/metadata/android/en-US/changelogs/`.
 
 ## 3.0.8
 
-Released 2026-12-10 (versionCode 54). The privacy policy and Help now list all ten mail commands the app sends; everything else is checks, documentation and toolchain updates.
+Released 2026-12-10 (versionCode 54). Settings is reordered with a new Troubleshooting screen, the Settings paths in Help are taps, a new export saved under an earlier file name is picked up, and Sync progress shows an overall line. The privacy policy and Help now list all ten mail commands the app sends; everything else is checks, documentation and toolchain updates.
 
 - PRIV-06: the privacy screen, the privacy page, the Help answer, the user guide, the README and the site front page said the app uses four mail commands (LIST, CREATE, SUBSCRIBE, APPEND). It sends ten: CAPABILITY, LOGIN, LIST, CREATE, SUBSCRIBE, RENAME, EXAMINE, UID SEARCH, APPEND and LOGOUT, the same ten since 3.0.6. All of them now say so, and a new test fails if the code and those texts disagree (#229).
 - PRIV-06: the store listing line now reads "It sends. It never reads, replies to or deletes your emails. The connection is one way by design." (#236).
 - DOC-06: the site and README name every install route (GitHub releases, Xiaomi GetApps, PhonePe Appstore, Google Play closed test, F-Droid in review). The Help and user-guide answer on switching to the F-Droid build now starts by saying that build is not available yet. Stale comments about the old Python engine were corrected; no code changed (#215).
-- UX-13: Settings is reordered: Advanced now sits right under Mail account, and Your messages moves down to just above Troubleshooting and Help.
-- UX-14: Test run, Test connection, Sync log and Run setup again move out of Advanced to a new Troubleshooting screen in Settings. They work as before.
-- UX-15: the Settings paths in Help answers (and the user guide) are written one way, Settings -> ..., and in Help each one is a tap that opens that screen.
-- BUG-29: a new export of a chat saved into the watched folder under the same name as an earlier one is now picked up; before, it was skipped and the check said No new files found. Files already imported are still not imported twice.
-- UX-16: the Sync progress screen has an overall line, "Overall: 849 / 3434 messages, chat 1 of 4", with the percent beside it; before, the percent sat beside the current chat's line and read as that chat's own. The notification and the collapsed bar are unchanged.
+- UX-13: Settings is reordered: Advanced now sits right under Mail account, and Your messages moves down to just above Troubleshooting and Help (#239).
+- UX-14: Test run, Test connection, Sync log and Run setup again move out of Advanced to a new Troubleshooting screen in Settings. They work as before (#239).
+- UX-15: the Settings paths in Help answers (and the user guide) are written one way, Settings -> ..., and in Help each one is a tap that opens that screen (#239).
+- BUG-29: a new export of a chat saved into the watched folder under the same name as an earlier one is now picked up; before, it was skipped and the check said No new files found. Files already imported are still not imported twice (#239).
+- UX-16: the Sync progress screen has an overall line, "Overall: 849 / 3434 messages, chat 1 of 4", with the percent beside it; before, the percent sat beside the current chat's line and read as that chat's own. The notification and the collapsed bar are unchanged (#239). The store screenshots for Advanced, Help and Sync progress were retaken (#240).
 - SEC-20: Android Gradle Plugin 9.5.2, Kotlin 2.4.21 for all three Kotlin plugins, and androidx.documentfile 1.1.0. Nothing changes for users (#214).
 - SEC-21: CodeQL action 4.39.5 (init and analyze together), Android Gradle Plugin 9.5.3, and one Dependabot group for the toolchain. Nothing changes for users (#219).
 - SEC-22: WorkManager 2.12.0 and Gradle 9.9.3, with the checksum file regenerated. Nothing changes for users (#222).
