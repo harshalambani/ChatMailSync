@@ -84,7 +84,7 @@ class Ux09PostSyncExpectationsTest {
     @Test
     fun `the answer names the real settings path`() {
         val answer = FAQ[2].second
-        assertTrue(answer.contains("Settings > Advanced > Chunk size"))
+        assertTrue(answer.contains("Settings -> Advanced -> Chunk size"))
         assertTrue(answer.startsWith("In a folder called WhatsApp"))
     }
 

@@ -1,6 +1,7 @@
 package com.chatmailsync.app
 
 import android.content.Context
+import androidx.core.content.edit
 
 /** Small SharedPreferences wrapper for the watched-folder feature (Home
  * feedback: "can we set an input folder to keep looking for changes in"). */
@@ -32,6 +33,11 @@ object AppPrefs {
     private const val KEY_WATCHED_FOLDER_URI = "watched_folder_uri"
     private const val KEY_AUTO_WATCH_ENABLED = "auto_watch_enabled"
     private const val KEY_IMPORTED_DOC_IDS = "imported_doc_ids"
+
+    // New ledger (size:modified:uri). The old key above stays only so the one-time conversion can
+    // read it; an older build that reads it after a downgrade still sees plain URIs.
+    private const val KEY_IMPORTED_DOC_STAMPS = "imported_doc_stamps"
+    private const val KEY_IMPORTED_LEDGER_MIGRATED = "imported_ledger_migrated"
     private const val KEY_OVERSIZE_NOTICE_KEY = "oversize_notice_key"
     private const val KEY_THEME_MODE = "theme_mode"
     private const val KEY_WATCH_INTERVAL_MINUTES = "watch_interval_minutes"
@@ -106,6 +112,30 @@ object AppPrefs {
         val current = getImportedDocIds(context)
         current.add(docId)
         prefs(context).edit().putStringSet(KEY_IMPORTED_DOC_IDS, current).apply()
+    }
+
+    /** Entries "size:modified:uri" of files already copied into inbox/; see [ImportLedger]. */
+    fun getImportedStamps(context: Context): MutableSet<String> = HashSet(
+        prefs(context).getStringSet(KEY_IMPORTED_DOC_STAMPS, emptySet()) ?: emptySet(),
+    )
+
+    fun addImportedStamp(context: Context, entry: String) {
+        val current = getImportedStamps(context)
+        current.add(entry)
+        prefs(context).edit { putStringSet(KEY_IMPORTED_DOC_STAMPS, current) }
+    }
+
+    fun isImportedLedgerMigrated(context: Context): Boolean = prefs(context)
+        .getBoolean(KEY_IMPORTED_LEDGER_MIGRATED, false)
+
+    /** Stores the converted ledger, empties the old URI-only set and marks the conversion done,
+     * in one write. */
+    fun finishImportedLedgerMigration(context: Context, entries: Set<String>) {
+        prefs(context).edit {
+            putStringSet(KEY_IMPORTED_DOC_STAMPS, HashSet(entries))
+            remove(KEY_IMPORTED_DOC_IDS)
+            putBoolean(KEY_IMPORTED_LEDGER_MIGRATED, true)
+        }
     }
 
     /** Opaque hash of the set of over-cap watched files the user was last told about, or "" when

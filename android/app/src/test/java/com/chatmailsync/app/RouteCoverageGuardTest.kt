@@ -41,7 +41,7 @@ class RouteCoverageGuardTest {
     @Test
     fun theGuardActuallyFindsRoutes() {
         // A regex that matched nothing would make both checks above pass vacuously.
-        assertEquals(19, routes().size)
+        assertEquals(20, routes().size)
     }
 
     @Test

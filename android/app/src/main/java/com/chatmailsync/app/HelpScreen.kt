@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -61,7 +62,7 @@ internal val FAQ = listOf(
     "Where do my chats show up in my mailbox?" to
         "In a folder called WhatsApp, with one folder inside it for each chat, named after the " +
         "chat. On Gmail these show as labels: a WhatsApp label with one label per chat under it. " +
-        "Each email holds one day of the conversation (Settings > Advanced > Chunk size can make " +
+        "Each email holds one day of the conversation (Settings -> Advanced -> Chunk size can make " +
         "it an hour or a week instead). Whether your mail app shows a chat's emails as one thread " +
         "depends on the app: Gmail, for example, lists each day separately. If you exported " +
         "with media, photos show inside the email and " +
@@ -157,7 +158,7 @@ internal val FAQ = listOf(
         "already established. Until it knows, every message is drawn as if somebody else " +
         "sent it. Either sync any one-to-one chat, after which the app works it out on " +
         "its own and remembers it for every chat afterwards, groups included — or type " +
-        "it in at Settings > Your messages, spelled as it appears in your exports. A name " +
+        "it in at Settings -> Your messages, spelled as it appears in your exports. A name " +
         "you type there always wins and the app will stop working it out; clear the box " +
         "to hand the decision back. That screen always states which name it is currently " +
         "treating as yours and where that name came from. Emails already sent are not " +
@@ -342,7 +343,7 @@ internal val FAQ = listOf(
         "Sync log\", and the notification alerts you. This happens when an export reads as zero " +
         "messages (the log says \"no messages found - kept in the inbox\") or cannot be handled. " +
         "Nothing was sent from that file and it is not deleted. Check that you exported the chat " +
-        "itself as a .txt or .zip, open Settings -> Advanced -> Sync log for the reason, then " +
+        "itself as a .txt or .zip, open Settings -> Troubleshooting -> Sync log for the reason, then " +
         "remove the kept file from the queue with its X and import a fresh export. When the " +
         "chat text itself could not be read, the file is moved out of the queue to a \"Cannot " +
         "be read\" list on Home and the Sync queue screen, and the result says so; Remove there " +
@@ -391,7 +392,7 @@ internal val FAQ = listOf(
         "inbox. It also can't remove anything from your mailbox, which is why some answers above " +
         "ask you to clear a folder by hand.",
     "Can I run the setup walkthrough again?" to
-        "Yes — Settings -> Advanced -> \"Run setup again\" reopens it. Nothing is cleared unless " +
+        "Yes — Settings -> Troubleshooting -> \"Run setup again\" reopens it. Nothing is cleared unless " +
         "you choose to change it: an existing mailbox, watched folder or interval is left exactly " +
         "as it is unless you complete a new step that changes it, and mail setup offers \"Keep " +
         "current mailbox\" if one is already connected.",
@@ -406,19 +407,53 @@ internal val FAQ_LINKS = mapOf(
 )
 
 /**
- * An answer with its known links made tappable.
+ * UX-15: every in-app Settings path in the answers is a link, and the path text
+ * itself is the link. A link only NAVIGATES: it opens the screen the path ends
+ * at (Sync log, Your messages) or the screen that holds the named row, and never
+ * runs an action or changes a setting. "Run setup again" therefore opens
+ * Troubleshooting, never the first_run walkthrough. Back returns to Help.
+ * One separator style, " -> ", everywhere. The Android system paths
+ * (Settings -> Apps, Settings -> Battery) are not in the app and are not here.
+ */
+internal val HELP_PATH_LINKS = mapOf(
+    "Settings -> Advanced -> Chunk size" to "advancedSettings",
+    "Settings -> Advanced -> Watched folder" to "advancedSettings",
+    "Settings -> Advanced -> Cutoff date" to "advancedSettings",
+    "Settings -> Advanced" to "advancedSettings",
+    "Settings -> Troubleshooting -> Sync log" to "syncLog",
+    "Settings -> Troubleshooting -> \"Run setup again\"" to "troubleshooting",
+    "Settings -> Backup & restore -> \"Save a backup\"" to "backupRestore",
+    "Settings -> Backup & restore" to "backupRestore",
+    "Settings -> Mail account" to "mailAccount",
+    "Settings -> Your messages" to "me",
+)
+
+/** Android's own Settings paths, named in answers but not part of this app. */
+internal val HELP_SYSTEM_PATHS = listOf(
+    "Settings -> Apps",
+    "Settings -> Battery",
+)
+
+/**
+ * An answer with its known links made tappable: the web address, and the
+ * in-app paths of [HELP_PATH_LINKS] (each reports its route to [onOpenRoute]).
  *
  * The FAQ entries stay plain strings -- they are compared question-for-question
  * against docs/user-guide.md by tests/test_faq_parity.py, and an
  * AnnotatedString in the table would put Compose markup into text that the
  * other surface has to match.
  */
-internal fun linkify(text: String): AnnotatedString = buildAnnotatedString {
+internal fun linkify(
+    text: String,
+    onOpenRoute: (String) -> Unit = {},
+    pathColor: Color = Color.Unspecified,
+): AnnotatedString = buildAnnotatedString {
     var rest = text
+    val keys = FAQ_LINKS.keys + HELP_PATH_LINKS.keys
     outer@ while (rest.isNotEmpty()) {
-        // Earliest occurrence wins, and on a tie the longer hostname, so
+        // Earliest occurrence wins, and on a tie the longer text, so
         // one that is a prefix of another cannot take the match off it.
-        val hit = FAQ_LINKS.keys
+        val hit = keys
             .map { it to rest.indexOf(it) }
             .filter { it.second >= 0 }
             .minWithOrNull(
@@ -430,14 +465,27 @@ internal fun linkify(text: String): AnnotatedString = buildAnnotatedString {
         }
         val (shown, at) = hit
         append(rest.substring(0, at))
-        withLink(
-            LinkAnnotation.Url(
-                FAQ_LINKS.getValue(shown),
-                TextLinkStyles(
-                    style = SpanStyle(textDecoration = TextDecoration.Underline),
+        val route = HELP_PATH_LINKS[shown]
+        if (route == null) {
+            withLink(
+                LinkAnnotation.Url(
+                    FAQ_LINKS.getValue(shown),
+                    TextLinkStyles(
+                        style = SpanStyle(textDecoration = TextDecoration.Underline),
+                    ),
                 ),
-            ),
-        ) { append(shown) }
+            ) { append(shown) }
+        } else {
+            withLink(
+                LinkAnnotation.Clickable(
+                    tag = route,
+                    styles = TextLinkStyles(
+                        style = SpanStyle(color = pathColor, textDecoration = TextDecoration.Underline),
+                    ),
+                    linkInteractionListener = { onOpenRoute(route) },
+                ),
+            ) { append(shown) }
+        }
         rest = rest.substring(at + shown.length)
     }
 }
@@ -514,7 +562,7 @@ internal fun MailboxIllustration(modifier: Modifier = Modifier) {
  * two halves of an entry read as a pair rather than as two paragraphs.
  */
 @Composable
-private fun QaLine(tag: String, text: String, style: TextStyle) {
+private fun QaLine(tag: String, text: String, style: TextStyle, onOpenRoute: (String) -> Unit) {
     Row {
         Text(
             text = tag,
@@ -527,12 +575,17 @@ private fun QaLine(tag: String, text: String, style: TextStyle) {
                 .width(20.dp)
                 .alignByBaseline(),
         )
-        Text(text = linkify(text), style = style, modifier = Modifier.alignByBaseline())
+        Text(text = linkify(text, onOpenRoute, MaterialTheme.colorScheme.primary), style = style, modifier = Modifier.alignByBaseline())
     }
 }
 
 @Composable
-fun HelpScreen(onBack: () -> Unit, onOpenPrivacy: () -> Unit, backLabel: String = "Settings") {
+fun HelpScreen(
+    onBack: () -> Unit,
+    onOpenPrivacy: () -> Unit,
+    backLabel: String = "Settings",
+    onOpenRoute: (String) -> Unit = {},
+) {
     Scaffold(
         // Zero, deliberately: MainActivity's Scaffold has already padded
         // this NavHost for the status bar and the bottom bars, and insets
@@ -566,8 +619,8 @@ fun HelpScreen(onBack: () -> Unit, onOpenPrivacy: () -> Unit, backLabel: String 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    QaLine("Q", question, MaterialTheme.typography.titleSmall)
-                    QaLine("A", answer, MaterialTheme.typography.bodyMedium)
+                    QaLine("Q", question, MaterialTheme.typography.titleSmall, onOpenRoute)
+                    QaLine("A", answer, MaterialTheme.typography.bodyMedium, onOpenRoute)
                     if (faqHasMailboxIllustration(question)) {
                         MailboxIllustration(modifier = Modifier.padding(start = 20.dp))
                     }

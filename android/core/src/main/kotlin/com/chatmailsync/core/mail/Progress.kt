@@ -93,7 +93,27 @@ class ProgressState(
     val milestones: MutableList<String> = mutableListOf(),
     /** UX-11 (Kotlin only, no Python twin): "Sending email 3 of 3: 7 / 17 MB" while an email uploads, else "". */
     var upload: String = "",
+    /** UX-16: newest honest whole-sync message counts (0 = unknown). Never move backwards. */
+    var globalDone: Int = 0,
+    var globalTotal: Int = 0,
+    /** UX-16: files found ("files_total" n) and files finished ("file_done" done); 0 = unknown. */
+    var filesTotal: Int = 0,
+    var filesDone: Int = 0,
 ) {
+
+    /**
+     * UX-16: "Overall: 849 / 3434 messages, chat 1 of 4", or "" when the total is unknown or the
+     * run is not syncing. Carries no chat name, file name or address: only counts.
+     */
+    val overall: String
+        get() {
+            if (phase != PHASE_SYNCING || globalTotal <= 0) return ""
+            val done = minOf(globalDone, globalTotal)
+            val base = "Overall: $done / $globalTotal messages"
+            if (filesTotal <= 0) return base
+            val n = minOf(filesDone + 1, filesTotal)
+            return "$base, chat $n of $filesTotal"
+        }
 
     /** headline and detail as the single line the app has always shown
      * ("Syncing: Alice — 128 / 500 messages"). */
@@ -132,6 +152,7 @@ class ProgressState(
         "headline" to headline,
         "detail" to detail,
         "line" to line,
+        "overall" to overall,
         "milestones" to milestones.toList(),
         "log" to milestones.joinToString("\n"),
     )
@@ -167,6 +188,8 @@ class ProgressTracker {
             "files_total" -> {
                 val n = intOf(event["n"])
                 st.upload = ""
+                st.filesTotal = maxOf(0, n)
+                st.filesDone = 0
                 st.phase = PHASE_SCANNING
                 st.headline = if (n == 0) "Inbox is empty" else "Found $n file(s)…"
                 st.detail = ""
@@ -199,12 +222,14 @@ class ProgressTracker {
                 st.headline = "Syncing: $name"
                 st.detail = "${intOf(event["msgs_done"])} / ${intOf(event["total_msgs"])} messages"
                 advance(intOf(event["global_done"]), intOf(event["global_total"]))
+                noteOverall(intOf(event["global_done"]), intOf(event["global_total"]))
             }
 
             "file_done" -> {
                 val done = intOf(event["done"])
                 val total = intOf(event["total"])
                 st.upload = ""
+                st.filesDone = maxOf(st.filesDone, done)
                 st.headline = "$done / $total files"
                 st.detail = ""
                 // Coarser than "chunk" and only used where chunk data does
@@ -260,11 +285,19 @@ class ProgressTracker {
         val globalTotal = intOf(event["global_total"])
         if (globalTotal <= 0) return
         val before = intOf(event["global_before"])
+        noteOverall(before, globalTotal)
         val share = intOf(event["email_msgs"])
         val confirmed = (before + share).toDouble() / globalTotal.toDouble()
         val inside = (before + share.toDouble() * sent.toDouble() / total.toDouble()) / globalTotal.toDouble()
         val fraction = minOf(inside, confirmed, 1.0)
         if (fraction > st.fraction) st.fraction = fraction
+    }
+
+    /** UX-16: keep the newest overall counts; the done count never moves backwards. */
+    private fun noteOverall(done: Int, total: Int) {
+        if (total <= 0) return
+        state.globalTotal = total
+        if (done > state.globalDone) state.globalDone = done
     }
 
     /**

@@ -73,6 +73,9 @@ class CoreApiGoldenParityTest {
         .filterNot { it == PREVIEW_NO_MEDIA_LINE || it.startsWith("Exported without media:") }
         .joinToString("\n")
 
+    /** UX-16 (Kotlin only, no Python twin): the "overall" key, empty here because no sync is in flight. */
+    private val ux16OverallEmpty = mapOf<String, JsonNode>("overall" to JsonNode.Str(""))
+
     private fun api(root: File) = CoreApi(root, { SqliteJdbcStateDb(it.absolutePath) })
 
     @Test
@@ -142,11 +145,11 @@ class CoreApiGoldenParityTest {
             a.formatPreview(base + mapOf("last_message_ts" to "2025-03-25T09:00:00", "cutoff_date" to "2025-03-22")),
         )
 
-        rec("progress_state_fresh", a.progressState())
+        rec("progress_state_fresh", a.progressState(), ux16OverallEmpty)
         val events = mutableListOf<Map<String, Any?>>()
         rec("sync_stats", a.sync(transport = CountingTransport(), onProgress = { events.add(HashMap(it)) }))
         rec("sync_events", events)
-        rec("progress_state_after_sync", a.progressState())
+        rec("progress_state_after_sync", a.progressState(), ux16OverallEmpty)
         // Same-second runs tie on ORDER BY started_at; space them apart, as the generator does.
         java.sql.DriverManager.getConnection("jdbc:sqlite:" + a.paths.stateDbPath.absolutePath).use { c ->
             for ((rid, hrs) in listOf(1 to 2L, 2 to 1L)) {
@@ -219,7 +222,7 @@ class CoreApiGoldenParityTest {
             ),
         )
         rec("sync_stopped_events", stopEvents)
-        rec("progress_state_after_stop", a.progressState())
+        rec("progress_state_after_stop", a.progressState(), ux16OverallEmpty)
         rec("list_inbox_after_stop", a.listInbox())
         rec(
             "sync_dry_run",

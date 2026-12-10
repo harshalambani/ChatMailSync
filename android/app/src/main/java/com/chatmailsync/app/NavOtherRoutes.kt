@@ -20,8 +20,8 @@ internal fun NavGraphBuilder.otherRoutes(
     composable("first_run") {
         // Read once, at entry: a fresh install has no previous
         // back-stack entry (first_run is the graph's start
-        // destination), while "Run setup again" from Advanced
-        // settings (H7) pushes first_run on top of it, so this
+        // destination), while "Run setup again" from Troubleshooting
+        // (H7, UX-14) pushes first_run on top of it, so this
         // single read is what tells the two launches apart.
         val cameFrom = navController.previousBackStackEntry?.destination?.route
         val finishTarget = firstRunFinishTarget(cameFrom)

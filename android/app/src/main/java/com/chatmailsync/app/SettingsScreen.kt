@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -77,18 +78,20 @@ internal val WATCH_INTERVAL_LABELS = listOf(
  * asserted by a plain JUnit test without standing up Compose. */
 data class SettingsRowSpec(val id: String, val title: String)
 
-// Advanced sits above Help & About (moved here from last place) -- it is
-// where the everyday-vs-everything-else split (D8) actually lives, so it
-// belongs beside the other navigational rows rather than after the mostly
-// static Help & About block. SettingsScreen renders its navigational rows
+// Order is by how often a row is used (UX-13, 9 Dec): Advanced is used most,
+// so it sits right under Mail account. Me (Your messages) is set once and
+// also opens from the masthead on Home, Chats, chat detail and Settings, so
+// it sits low. Troubleshooting (UX-14) is for when something went wrong, so it
+// sits just above Help. SettingsScreen renders its navigational rows
 // from this list's order (see the `forEach` below), so a reorder here is a
 // reorder on screen, not just in the test fixture.
 val BASIC_SETTINGS_ROWS = listOf(
     SettingsRowSpec("mail_account", "Mail account"),
-    SettingsRowSpec("me", "Me"),
+    SettingsRowSpec("advanced", "Advanced"),
     SettingsRowSpec("theme", "Theme"),
     SettingsRowSpec("backup_restore", "Backup & restore"),
-    SettingsRowSpec("advanced", "Advanced"),
+    SettingsRowSpec("me", "Me"),
+    SettingsRowSpec("troubleshooting", "Troubleshooting"),
     SettingsRowSpec("help_about", "Help"),
 )
 
@@ -165,6 +168,7 @@ fun SettingsScreen(
     // the app version live on the Help sub-screen it opens.
     onOpenHelp: () -> Unit,
     onOpenAdvanced: () -> Unit,
+    onOpenTroubleshooting: () -> Unit = {},
     onOpenBackupRestore: () -> Unit,
     themeMode: String,
     onThemeModeChange: (String) -> Unit,
@@ -269,6 +273,14 @@ fun SettingsScreen(
                         subtitle = ADVANCED_ROW_SUBTITLE,
                         kind = kind,
                         onClick = onOpenAdvanced,
+                    )
+
+                    "troubleshooting" -> SettingsListRow(
+                        icon = Icons.Filled.Warning,
+                        title = "Troubleshooting",
+                        subtitle = TROUBLESHOOTING_ROW_SUBTITLE,
+                        kind = kind,
+                        onClick = onOpenTroubleshooting,
                     )
 
                     "help_about" -> SettingsListRow(

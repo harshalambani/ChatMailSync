@@ -210,7 +210,9 @@ class WatchFolderWorker(appContext: Context, params: WorkerParameters) :
         val folder = DocumentFile.fromTreeUri(applicationContext, treeUri)
             ?: return Result.success()
 
-        val alreadyImported = AppPrefs.getImportedDocIds(applicationContext)
+        val listing = folder.listFiles()
+        migrateImportedLedgerOnce(listing)
+        val alreadyImported = AppPrefs.getImportedStamps(applicationContext)
         var importedCount = 0
         var oversizeSkipped = 0
         val oversizeIdentities = mutableListOf<String>()
@@ -219,7 +221,7 @@ class WatchFolderWorker(appContext: Context, params: WorkerParameters) :
         // recursing into subfolders — this is what already keeps a "move to
         // synced/" policy from re-scanning its own destination folder on the
         // next run without any extra filtering needed.
-        for (doc in folder.listFiles()) {
+        for (doc in listing) {
             if (!doc.isFile) continue
             // The picker hides anything that is not a .txt or .zip and says so
             // on screen. This loop used to import those same files regardless,
@@ -228,7 +230,8 @@ class WatchFolderWorker(appContext: Context, params: WorkerParameters) :
             // Same rule, same source, both paths.
             if (!ExportFiles.looksLikeExport(doc.name ?: continue)) continue
             val docId = doc.uri.toString()
-            if (docId in alreadyImported) continue
+            val stamp = ImportLedger.Stamp(doc.length(), doc.lastModified(), docId)
+            if (ImportLedger.isAlreadyImported(stamp, alreadyImported)) continue
 
             // Too big for a sync to read: skip it without opening it. Not
             // ledgered, so a smaller re-export under the same name is still
@@ -242,7 +245,7 @@ class WatchFolderWorker(appContext: Context, params: WorkerParameters) :
 
             val outcome = ImportManager.importUri(applicationContext, doc.uri)
             if (outcome != null) {
-                AppPrefs.addImportedDocId(applicationContext, docId)
+                AppPrefs.addImportedStamp(applicationContext, ImportLedger.entryFor(stamp))
                 if (!outcome.alreadyQueued) {
                     importedCount++
                     // synced_file_policy is applied only once this file is
@@ -287,6 +290,22 @@ class WatchFolderWorker(appContext: Context, params: WorkerParameters) :
                 KEY_RESULT_TEXT to withOversizeNote(resultText, oversizeSkipped),
             )
         )
+    }
+
+    /** One-time conversion of the old URI-only ledger (D271). Deferred, losing nothing, when the
+     * folder listing is empty, because an unreadable folder looks the same and would drop every
+     * entry. Never makes a present file look new: a present file is recorded as imported. */
+    private fun migrateImportedLedgerOnce(listing: Array<DocumentFile>) {
+        val ctx = applicationContext
+        if (AppPrefs.isImportedLedgerMigrated(ctx)) return
+        val legacy = AppPrefs.getImportedDocIds(ctx)
+        if (legacy.isNotEmpty() && listing.isEmpty()) return
+        val present = listing.filter { it.isFile }.associate {
+            val uri = it.uri.toString()
+            uri to ImportLedger.Stamp(it.length(), it.lastModified(), uri)
+        }
+        val result = ImportLedger.migrate(legacy, present, AppPrefs.getImportedStamps(ctx))
+        AppPrefs.finishImportedLedgerMigration(ctx, result.entries)
     }
 
     /** Imported files sit in the local inbox until actually pushed to the

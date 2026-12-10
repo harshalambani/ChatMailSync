@@ -27,4 +27,4 @@ def test_mailbox_question_is_third_in_the_guide():
     text = _text()
     qs = [line for line in text.splitlines() if line.startswith("### Q. ")]
     assert qs[2] == "### Q. Where do my chats show up in my mailbox?"
-    assert "Settings > Advanced >" in text
+    assert "Settings -> Advanced ->" in text

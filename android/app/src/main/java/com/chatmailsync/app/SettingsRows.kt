@@ -80,30 +80,32 @@ val ADVANCED_SECTIONS = listOf(
             SettingsRowSpec("chunk_size", "Chunk size"),
         ),
     ),
-    SettingsSectionSpec(
-        "testing_tools",
-        "Testing & tools",
-        listOf(
-            SettingsRowSpec("test_run", "Test run"),
-            SettingsRowSpec("test_connection", "Test connection"),
-            SettingsRowSpec("sync_log", "Sync log"),
-            SettingsRowSpec("run_setup_again", "Run setup again"),
-        ),
-    ),
+)
+
+/** The Troubleshooting screen (UX-14), in the order it is drawn. These four
+ * rows used to be Advanced's "Testing & tools" section; ids, titles and
+ * behaviour are unchanged. */
+val TROUBLESHOOTING_ROWS = listOf(
+    SettingsRowSpec("test_run", "Test run"),
+    SettingsRowSpec("test_connection", "Test connection"),
+    SettingsRowSpec("sync_log", "Sync log"),
+    SettingsRowSpec("run_setup_again", "Run setup again"),
 )
 
 /** Which colour each Settings row's subtitle takes (see [SubtitleKind]). */
 val BASIC_SUBTITLE_KINDS: Map<String, SubtitleKind> = mapOf(
     "mail_account" to SubtitleKind.VALUE,
-    "me" to SubtitleKind.VALUE,
+    "advanced" to SubtitleKind.CONTENTS,
     "theme" to SubtitleKind.VALUE,
     "backup_restore" to SubtitleKind.PLAIN,
-    "advanced" to SubtitleKind.CONTENTS,
+    "me" to SubtitleKind.VALUE,
+    "troubleshooting" to SubtitleKind.CONTENTS,
     "help_about" to SubtitleKind.CONTENTS,
 )
 
 /** The subtitles that list what is inside a sub-screen. */
-internal const val ADVANCED_ROW_SUBTITLE = "Automatic import, cut-off date, testing & tools"
+internal const val ADVANCED_ROW_SUBTITLE = "Automatic import, cut-off date, chunk size"
+internal const val TROUBLESHOOTING_ROW_SUBTITLE = "Test run, test connection, sync log, setup"
 internal const val HELP_ROW_SUBTITLE = "Help & FAQ, privacy policy, licences, app version"
 
 /** What the cutoff row shows when no cutoff is set. */
@@ -124,6 +126,7 @@ val SETTINGS_REACHABLE_ROUTES = listOf(
     "me",
     "backupRestore",
     "advancedSettings",
+    "troubleshooting",
     "helpAbout",
     "help",
     "privacy",

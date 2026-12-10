@@ -76,6 +76,19 @@ internal fun ProgressTextRow(text: String, percentLabel: String, modifier: Modif
     }
 }
 
+/**
+ * UX-16: which row carries the percent. With an overall line the percent sits beside it (it is
+ * the overall figure) and the chat line below has none; without one, today's layout: the
+ * percent beside the text line.
+ */
+internal data class ProgressRows(val percentRow: String, val showOverall: Boolean)
+
+internal fun chooseProgressRows(overall: String): ProgressRows = if (overall.isNotEmpty()) {
+    ProgressRows(percentRow = "overall", showOverall = true)
+} else {
+    ProgressRows(percentRow = "text", showOverall = false)
+}
+
 internal const val PROGRESS_TEXT_TAG = "progress_text"
 internal const val PROGRESS_PERCENT_TAG = "progress_percent"
 
@@ -204,10 +217,15 @@ fun SyncProgressScreen(
                             progress = { fraction },
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        ProgressTextRow(
-                            text = text,
-                            percentLabel = if (percent >= 0) "$percent%" else "${(fraction * 100).roundToInt()}%",
-                        )
+                        val percentLabel = if (percent >= 0) "$percent%" else "${(fraction * 100).roundToInt()}%"
+                        // UX-16: the percent is the overall figure, so it sits on the overall row.
+                        val overall = workInfo.progress.getString(SyncWorker.KEY_PROGRESS_OVERALL) ?: ""
+                        if (chooseProgressRows(overall).showOverall) {
+                            ProgressTextRow(text = overall, percentLabel = percentLabel)
+                            Text(text, style = MaterialTheme.typography.bodyMedium)
+                        } else {
+                            ProgressTextRow(text = text, percentLabel = percentLabel)
+                        }
                     } else {
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                         Text(text, style = MaterialTheme.typography.bodyMedium)

@@ -19,7 +19,7 @@ internal fun tabForRoute(route: String?): String? = when {
     route == "home" || route == "syncProgress" || route == "importPicker" -> "home"
     route == "chats" || route.startsWith("chat/") -> "chats"
     route == "settings" || route == "mailAccount" || route == "help" || route == "helpAbout" ||
-        route == "advancedSettings" -> "settings"
+        route == "advancedSettings" || route == "troubleshooting" -> "settings"
     // The sync log is reachable from Settings, from the status card on Home,
     // and from the always-visible sync bar on every screen there is. Lighting
     // Settings told two thirds of its visitors they were somewhere they had
@@ -65,8 +65,8 @@ internal fun shouldShowFirstRun(firstRunDone: Boolean, mailboxConfigured: Boolea
  * restoring onto -- narrowed further by [cameFrom]: null exactly when
  * first_run is the nav graph's own start destination (a genuine fresh
  * install, with no previous back-stack entry to have arrived from), as
- * opposed to "Run setup again" (H7) reopening first_run from Advanced
- * settings, where restoring already lives on the Backup & restore screen
+ * opposed to "Run setup again" (H7) reopening first_run from Troubleshooting
+ * (UX-14; before that, Advanced), where restoring already lives on the Backup & restore screen
  * and does not need repeating here.
  */
 internal fun shouldOfferRestoreOnFirstRun(
@@ -110,6 +110,9 @@ internal fun backLabelForRoute(route: String?): String = when {
     route == "home" -> "Home"
     route == "settings" -> "Settings"
     route == "advancedSettings" -> "Advanced"
+
+    route == "troubleshooting" -> "Troubleshooting"
+
     route == "chats" -> "Chats"
     // A single chat thread, not the list -- "Chats" here would name the
     // wrong screen for anyone who opened a thread from a share or a
@@ -142,8 +145,8 @@ internal fun backLabelForRoute(route: String?): String = when {
  *
  * Two distinct launches share this same "first_run" route: a fresh install,
  * where the flow is the nav graph's start destination and so has no previous
- * back-stack entry (`cameFrom == null`), and "Run setup again" from Advanced
- * settings (H7), which pushes "first_run" on top of "advancedSettings" and
+ * back-stack entry (`cameFrom == null`), and "Run setup again" from
+ * Troubleshooting (H7, moved there by UX-14), which pushes "first_run" on top of "troubleshooting" and
  * so has one. The fresh-install case must always land on Home; the manual
  * case must always return to Advanced -- neither may leak into the other's
  * outcome, which is exactly what a shared boolean flag or a single default
@@ -152,7 +155,11 @@ internal fun backLabelForRoute(route: String?): String = when {
  * stack.
  */
 internal fun firstRunFinishTarget(cameFrom: String?): String =
-    if (cameFrom == "advancedSettings") "advancedSettings" else "home"
+    when (cameFrom) {
+        "advancedSettings" -> "advancedSettings"
+        "troubleshooting" -> "troubleshooting"
+        else -> "home"
+    }
 
 /** Where the bottom-bar tab handler (and the incoming-share handler) pop to
  * when resetting/returning to Home. This is deliberately NOT
