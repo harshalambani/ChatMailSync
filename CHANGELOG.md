@@ -6,7 +6,7 @@ notes in `fastlane/metadata/android/en-US/changelogs/`.
 
 ## 3.0.8
 
-Released 2026-12-09 (versionCode 54). The privacy policy and Help now list all ten mail commands the app sends; everything else is checks, documentation and toolchain updates.
+Released 2026-12-10 (versionCode 54). The privacy policy and Help now list all ten mail commands the app sends; everything else is checks, documentation and toolchain updates.
 
 - PRIV-06: the privacy screen, the privacy page, the Help answer, the user guide, the README and the site front page said the app uses four mail commands (LIST, CREATE, SUBSCRIBE, APPEND). It sends ten: CAPABILITY, LOGIN, LIST, CREATE, SUBSCRIBE, RENAME, EXAMINE, UID SEARCH, APPEND and LOGOUT, the same ten since 3.0.6. All of them now say so, and a new test fails if the code and those texts disagree (#229).
 - PRIV-06: the store listing line now reads "It sends. It never reads, replies to or deletes your emails. The connection is one way by design." (#236).
