@@ -129,7 +129,9 @@ def read_key(env: dict | None = None) -> bytes:
             "(any value works for a local run; CI passes secrets.PII_HASH_KEY).",
             pytrace=False,
         )
-    return key.encode("utf-8")
+    # Stripped, exactly like tools/pii_hash.py strips the key file: a secret saved with a trailing
+    # newline or space must still give the owner's hashes.
+    return key.strip().encode("utf-8")
 
 
 def tracked_files() -> list[str]:
@@ -293,6 +295,15 @@ def test_a_missing_or_empty_key_fails_and_does_not_skip():
             read_key(env)
         assert KEY_ENV in str(info.value)
     assert read_key({KEY_ENV: "x"}) == b"x"
+
+
+def test_a_key_with_stray_whitespace_gives_the_same_hashes(tmp_path):
+    hashes = {_hash("Meera Iyer")}
+    f = _plant(tmp_path, "sample chat with Meera Iyer today")
+    for env_value in (TEST_KEY.decode(), TEST_KEY.decode() + "\n", "  " + TEST_KEY.decode() + " \r\n"):
+        key = read_key({KEY_ENV: env_value})
+        assert key == TEST_KEY
+        assert len(scan([f], tmp_path, key, hashes)) == 1, repr(env_value)
 
 
 def test_failure_output_never_contains_the_value_or_the_key(tmp_path):
