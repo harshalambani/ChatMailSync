@@ -79,7 +79,13 @@ jobs:
       #
       # -rs prints the reason for every skip, so a test that starts skipping
       # says so in the log instead of hiding in a count.
+      #
+      # PRIV-07: tests/test_no_pii.py needs the key for the keyed-hash list of personal data. It
+      # fails (never skips) when the key is missing, so a fork or a pull request without access to
+      # the secret goes red rather than silently unchecked.
       - name: Run tests
+        env:
+          PII_HASH_KEY: ${{ secrets.PII_HASH_KEY }}
         run: python -m pytest tests -q -rs --strict-markers
 
       # The Kotlin :core tests compare against golden files produced by the

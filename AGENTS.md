@@ -282,6 +282,12 @@ Python (`tests/`):
   sample data (history files are excluded; `README.md` and `docs/RELEASING.md`
   are scanned with a short allow list of repo URLs, the site domain and the
   Obtainium link).
+- `test_no_pii.py` (PRIV-07): no tracked text file may hold an email or phone number outside a short
+  allow list, or a name, email or number whose keyed hash (HMAC-SHA256) is in `tests/pii_hashes.txt`.
+  It needs the env var `PII_HASH_KEY` (CI passes the secret of that name) and fails, never skips,
+  without it; for a local run set it to any value. Failure messages give file:line and the kind only.
+  The owner adds a value with `python tools/pii_hash.py --key-file <keyfile>` and pastes the printed
+  hex into `tests/pii_hashes.txt`. A new placeholder address or number goes on the allow list in the test.
 - `test_src_py_frozen.py`: `src/*.py` is frozen (D38); the SHA-256 of each of
   the 13 files is pinned, and a changed, added or removed file fails. Fixes go
   in Kotlin.

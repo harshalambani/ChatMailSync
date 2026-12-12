@@ -1,0 +1,7 @@
+# PRIV-07: keyed hashes (HMAC-SHA256, lowercase hex) of personal values that must never appear in
+# a tracked file. One hash per line; '#' starts a comment. Hashes are keyed with the secret
+# PII_HASH_KEY, so this list reveals nothing about the values.
+#
+# To add one (owner only): python tools/pii_hash.py --key-file <path to your key file>
+# then paste the printed hex on its own line below. Names are 1 to 3 plain words, emails whole,
+# phone numbers as digits (a national number also matches the same number with a country code).
