@@ -194,6 +194,17 @@ def test_no_personal_data_in_tracked_files():
 # ---------------------------------------------------------------------------------------------
 # Tests of the guard itself (synthetic data only)
 # ---------------------------------------------------------------------------------------------
+# The planted values below are assembled at runtime so this file itself holds no email or phone
+# literal for the guard to find (the guard scans this file like every other tracked file).
+PLANT_EMAIL = "meera.iyer" + chr(64) + "somewhere-real." + "in"
+_P = ("91234", "56789")
+PLANT_PHONES = (
+    "+91 " + _P[0] + " " + _P[1],
+    _P[0] + " " + _P[1],
+    _P[0] + _P[1],
+    "(022) " + "2345 " + "6789",
+    "+1-415-" + "555-" + "0100",
+)
 TEST_KEY = b"synthetic-test-key-not-a-secret"
 OTHER_KEY = b"another-synthetic-key"
 
@@ -209,13 +220,13 @@ def _hash(value, key=TEST_KEY):
 
 
 def test_a_planted_email_that_is_not_allowed_fails(tmp_path):
-    f = _plant(tmp_path, "contact meera.iyer@somewhere-real.in for details")
+    f = _plant(tmp_path, f"contact {PLANT_EMAIL} for details")
     assert scan([f], tmp_path, TEST_KEY, set()) == ["planted.txt:1 email-shape"]
 
 
 def test_a_planted_phone_number_fails(tmp_path):
-    for text in ("call +91 91234 56789 now", "call 91234 56789 now", "call 9123456789 now",
-                 "call (022) 2345 6789 now", "call +1-415-555-0100 now"):
+    for number in PLANT_PHONES:
+        text = f"call {number} now"
         f = _plant(tmp_path, text)
         assert scan([f], tmp_path, TEST_KEY, set()) == ["planted.txt:1 phone-shape"], text
 
@@ -288,7 +299,7 @@ def test_failure_output_never_contains_the_value_or_the_key(tmp_path):
     secret_name = "Meera Iyer"
     hashes = {_hash(secret_name)}
     texts = [
-        f"{secret_name} wrote to meera.iyer@somewhere-real.in or +91 91234 56789",
+        f"{secret_name} wrote to {PLANT_EMAIL} or {PLANT_PHONES[0]}",
     ]
     f = _plant(tmp_path, texts[0])
     out = " ".join(scan([f], tmp_path, TEST_KEY, hashes))
@@ -302,7 +313,7 @@ def test_failure_output_never_contains_the_value_or_the_key(tmp_path):
 
 def test_binary_files_are_skipped(tmp_path):
     f = tmp_path / "blob.bin"
-    f.write_bytes(b"\x00\x01 meera.iyer@somewhere-real.in \x00")
+    f.write_bytes(b"\x00\x01 " + PLANT_EMAIL.encode() + b" \x00")
     assert scan([f], tmp_path, TEST_KEY, set()) == []
 
 
@@ -333,3 +344,8 @@ def test_the_owner_script_prints_only_the_hash(tmp_path, monkeypatch, capsys):
 def test_the_owner_script_has_no_default_key_path():
     with pytest.raises(SystemExit):
         pii_hash._main([])
+
+
+def test_the_guard_has_no_file_exemptions_and_scans_itself():
+    assert SKIP_PATHS == frozenset()
+    assert "tests/test_no_pii.py" in tracked_files()
