@@ -58,6 +58,7 @@ object AppPrefs {
     private const val KEY_LAST_CONNECTION_OK = "last_connection_ok"
     private const val KEY_LAST_CONNECTION_AT = "last_connection_at"
     private const val KEY_LAST_BACKUP_AT = "last_backup_at"
+    private const val KEY_WATCH_LAST_CHECKED_AT = "watch_last_checked_at"
     private const val KEY_CUTOFF_DATE = "cutoff_date"
     private const val KEY_FIRST_RUN_DONE = "first_run_done"
     private const val KEY_CHAQUOPY_CLEANUP_DONE = "chaquopy_cleanup_done"
@@ -338,6 +339,13 @@ object AppPrefs {
             .putBoolean(KEY_LAST_CONNECTION_OK, ok)
             .putLong(KEY_LAST_CONNECTION_AT, System.currentTimeMillis())
             .apply()
+    }
+
+    /** UX-17: when the folder check last ran. 0 means it never has. */
+    fun getWatchLastCheckedAt(context: Context): Long = prefs(context).getLong(KEY_WATCH_LAST_CHECKED_AT, 0L)
+
+    fun setWatchLastCheckedAt(context: Context, atMillis: Long) {
+        prefs(context).edit { putLong(KEY_WATCH_LAST_CHECKED_AT, atMillis) }
     }
 
     /** When a backup was last written, epoch millis, 0 if never.

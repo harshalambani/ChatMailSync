@@ -210,6 +210,16 @@ class WatchFolderWorker(appContext: Context, params: WorkerParameters) :
     }
 
     override suspend fun doWork(): Result {
+        val folderWasSet = AppPrefs.getWatchedFolderUri(applicationContext) != null
+        val result = checkFolder()
+        // Every run that got past "no folder set" counts, the lost-folder failure included.
+        val previous = AppPrefs.getWatchLastCheckedAt(applicationContext)
+        val stamp = lastCheckedAfterRun(folderWasSet, System.currentTimeMillis(), previous)
+        if (stamp != previous) AppPrefs.setWatchLastCheckedAt(applicationContext, stamp)
+        return result
+    }
+
+    private suspend fun checkFolder(): Result {
         val folderUriString = AppPrefs.getWatchedFolderUri(applicationContext)
             ?: return Result.success()
 
