@@ -1178,8 +1178,10 @@ fun ChatMailApp(
         WorkInfo.State.RUNNING, WorkInfo.State.ENQUEUED -> "Checking…"
         WorkInfo.State.SUCCEEDED ->
             checkNowWorkInfo.outputData.getString(WatchFolderWorker.KEY_RESULT_TEXT) ?: "Done"
+
         WorkInfo.State.FAILED ->
             checkNowWorkInfo.outputData.getString(WatchFolderWorker.KEY_RESULT_TEXT) ?: "Check failed"
+
         else -> null
     }
 
