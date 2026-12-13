@@ -1,7 +1,5 @@
 package com.chatmailsync.core.mail
 
-import java.io.File
-import java.util.concurrent.CountDownLatch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -10,6 +8,8 @@ import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.util.concurrent.CountDownLatch
 
 /**
  * UX-18: reset every chat in one step, and the sync guard on both resets. Synthetic chats only
@@ -22,8 +22,7 @@ class ResetAllChatsTest {
 
     private fun api(root: File) = CoreApi(root, { SqliteJdbcStateDb(it.absolutePath) })
 
-    private fun text(name: String, vararg days: Int) =
-        days.joinToString("\n") { "%02d/03/25, 09:00 - %s: message %d".format(it, name, it) } + "\n"
+    private fun text(name: String, vararg days: Int) = days.joinToString("\n") { "%02d/03/25, 09:00 - %s: message %d".format(it, name, it) } + "\n"
 
     private fun twoChatApi(): Pair<CoreApi, CountingTransport> {
         val a = api(tmp.newFolder())
@@ -42,14 +41,18 @@ class ResetAllChatsTest {
         return a to t
     }
 
-    private fun rows(a: CoreApi, sql: String, vararg cols: String) =
-        SyncRunSupport.rows(a.paths.stateDbPath.absolutePath, sql, cols.toList())
+    private fun rows(a: CoreApi, sql: String, vararg cols: String) = SyncRunSupport.rows(a.paths.stateDbPath.absolutePath, sql, cols.toList())
 
     private fun count(a: CoreApi, table: String) = rows(a, "SELECT COUNT(*) AS n FROM $table", "n").first()[0]!!.toInt()
 
-    private fun threadFields(a: CoreApi) =
-        rows(a, "SELECT chat_id, gmail_thread_id, gmail_label_id, anchor_message_id FROM chats ORDER BY chat_id",
-            "chat_id", "gmail_thread_id", "gmail_label_id", "anchor_message_id")
+    private fun threadFields(a: CoreApi) = rows(
+        a,
+        "SELECT chat_id, gmail_thread_id, gmail_label_id, anchor_message_id FROM chats ORDER BY chat_id",
+        "chat_id",
+        "gmail_thread_id",
+        "gmail_label_id",
+        "anchor_message_id",
+    )
 
     private inline fun <T> whileASyncHoldsTheLock(a: CoreApi, block: () -> T): T {
         val held = CountDownLatch(1)

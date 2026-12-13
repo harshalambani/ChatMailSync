@@ -950,8 +950,7 @@ class StateRepository(
     }
 
     /** UX-18: how many chats there are, and how many archived messages they hold in all. */
-    fun countChatsAndArchived(): Pair<Int, Int> =
-        withDb { db ->
+    fun countChatsAndArchived(): Pair<Int, Int> = withDb { db ->
             val chats = (db.query("SELECT COUNT(*) AS n FROM chats", emptyList()).first()["n"] as Number).toInt()
             val archived = (
                 db.query(
@@ -969,8 +968,7 @@ class StateRepository(
      * archived mail and no confirmation it throws [MailboxNotClearedError] and changes nothing.
      * Returns (chats reset, archived messages forgotten). Opens no mail connection.
      */
-    fun resetAllChats(confirmedMailboxCleared: Boolean = false): Pair<Int, Int> =
-        withDb { db ->
+    fun resetAllChats(confirmedMailboxCleared: Boolean = false): Pair<Int, Int> = withDb { db ->
             val chats = (db.query("SELECT COUNT(*) AS n FROM chats", emptyList()).first()["n"] as Number).toInt()
             val archived = (
                 db.query(

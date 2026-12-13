@@ -19,9 +19,7 @@ fun isResetConfirmed(typed: String): Boolean = typed.trim() == RESET_ALL_CONFIRM
 /** Menu item state: null when enabled, otherwise the reason it is off. */
 fun resetAllDisabledReason(chatCount: Int, syncRunning: Boolean): String? = when {
     syncRunning -> SYNC_RUNNING_LABEL
-
     chatCount == 0 -> "No chats to reset"
-
     else -> null
 }
 
@@ -39,12 +37,11 @@ fun resetAllNoMailBody(): List<String> = listOf(
     "A new mail thread is created the next time each chat is synced.",
 )
 
-fun resetAllMailWarning(archivedCount: Int, chatCount: Int): String =
-    "${plural(archivedCount, "message")} across ${plural(chatCount, "chat")} " +
-        "${if (archivedCount == 1) "is" else "are"} already in your mailbox. " +
-        "Resetting makes the app forget it sent " +
-        "${if (archivedCount == 1) "it" else "them"}, so the next sync files " +
-        "a second copy of every one. This app can never delete mail - only you can."
+fun resetAllMailWarning(archivedCount: Int, chatCount: Int): String = "${plural(archivedCount, "message")} across ${plural(chatCount, "chat")} " +
+    "${if (archivedCount == 1) "is" else "are"} already in your mailbox. " +
+    "Resetting makes the app forget it sent " +
+    "${if (archivedCount == 1) "it" else "them"}, so the next sync files " +
+    "a second copy of every one. This app can never delete mail - only you can."
 
 const val RESET_ALL_CONFIRM_BODY =
     "Confirm reset of all chats. No mail is sent now. " +
@@ -54,12 +51,9 @@ const val RESET_ALL_TYPE_LABEL = "Type RESET to confirm"
 
 fun resetAllResultMessage(ok: Boolean, syncRunning: Boolean, error: String?): String = when {
     ok -> "All chats reset. Export each chat again from WhatsApp and share it to this app to rebuild it."
-
     syncRunning -> "$SYNC_RUNNING_LABEL. Wait for it to finish, or stop it, then try again."
-
     else -> "Reset failed: $error"
 }
 
 /** The per-chat Reset result, now aware of the sync guard. */
-fun resetChatResultMessage(ok: Boolean, syncRunning: Boolean, error: String?): String =
-    if (syncRunning) "$SYNC_RUNNING_LABEL. Wait for it to finish, or stop it, then try again." else resetResultMessage(ok, error)
+fun resetChatResultMessage(ok: Boolean, syncRunning: Boolean, error: String?): String = if (syncRunning) "$SYNC_RUNNING_LABEL. Wait for it to finish, or stop it, then try again." else resetResultMessage(ok, error)
