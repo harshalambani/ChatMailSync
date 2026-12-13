@@ -1,6 +1,7 @@
 package com.chatmailsync.app
 
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -101,6 +102,28 @@ internal fun NavGraphBuilder.settingsTabRoutes(
     }
     composable("advancedSettings") {
         val from = navController.previousBackStackEntry?.destination?.route
+        // UX-17: the periodic check's next time comes from WorkManager, the last time from our own
+        // pref. Both re-read when either work's state moves, so a finished check refreshes the lines.
+        val workManager = remember { androidx.work.WorkManager.getInstance(context) }
+        val periodicInfo = workManager
+            .getWorkInfosForUniqueWorkFlow(WatchFolderWorker.UNIQUE_WORK_NAME)
+            .collectAsState(initial = emptyList())
+            .value
+            .firstOrNull()
+        val onceInfoState = workManager
+            .getWorkInfosForUniqueWorkFlow(WatchFolderWorker.UNIQUE_WORK_NAME_ONCE)
+            .collectAsState(initial = emptyList())
+            .value
+            .firstOrNull()
+            ?.state
+        val nextCheckMillis = nextCheckMillisOrNull(
+            periodicInfo?.state == androidx.work.WorkInfo.State.ENQUEUED ||
+                periodicInfo?.state == androidx.work.WorkInfo.State.RUNNING,
+            periodicInfo?.nextScheduleTimeMillis ?: NO_NEXT_SCHEDULE,
+        )
+        val lastCheckedAt = remember(periodicInfo?.state, periodicInfo?.nextScheduleTimeMillis, onceInfoState) {
+            AppPrefs.getWatchLastCheckedAt(context)
+        }
         AdvancedSettingsScreen(
             onBack = { navController.popBackStack() },
             backLabel = backLabelForRoute(from),
@@ -112,6 +135,8 @@ internal fun NavGraphBuilder.settingsTabRoutes(
             watchIntervalMinutes = watch.watchIntervalMinutes,
             onWatchIntervalChange = { a.setWatchInterval(it) },
             onCheckNow = { WatchFolderWorker.enqueueOnce(context) },
+            nextCheckMillis = nextCheckMillis,
+            lastCheckedAt = lastCheckedAt,
             syncInProgress = anySyncRunning,
             syncedFilePolicy = watch.syncedFilePolicy,
             onSyncedFilePolicyChange = { a.setSyncedFilePolicy(it) },

@@ -70,6 +70,8 @@ fun AdvancedSettingsScreen(
     watchIntervalMinutes: Long,
     onWatchIntervalChange: (Long) -> Unit,
     onCheckNow: () -> Unit,
+    nextCheckMillis: Long? = null,
+    lastCheckedAt: Long = 0L,
     syncInProgress: Boolean,
     syncedFilePolicy: String,
     onSyncedFilePolicyChange: (String) -> Unit,
@@ -81,6 +83,11 @@ fun AdvancedSettingsScreen(
     // Which dialog is open, if any. Plain strings, no secrets.
     var dialog by remember { mutableStateOf<String?>(null) }
     val hasFolder = watchedFolderUri != null
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val is24Hour = android.text.format.DateFormat.is24HourFormat(context)
+    val timeText = { at: Long ->
+        approxTimeText(at, System.currentTimeMillis(), java.util.TimeZone.getDefault(), is24Hour)
+    }
 
     when (dialog) {
         "watch_interval" -> OptionDialog(
@@ -182,8 +189,20 @@ fun AdvancedSettingsScreen(
                         "watch_interval" -> SettingsListRow(
                             icon = Icons.Filled.Notifications,
                             title = "Check interval",
-                            subtitle = WATCH_INTERVAL_LABELS.firstOrNull { it.first == watchIntervalMinutes }?.second
-                                ?: "Every $watchIntervalMinutes min",
+                            subtitle = run {
+                                val label = WATCH_INTERVAL_LABELS.firstOrNull { it.first == watchIntervalMinutes }?.second
+                                    ?: "Every $watchIntervalMinutes min"
+                                val line = checkIntervalSubtitle(
+                                    label,
+                                    hasFolder,
+                                    autoWatchEnabled,
+                                    nextCheckMillis,
+                                    System.currentTimeMillis(),
+                                    timeText,
+                                )
+                                val last = lastCheckedLine(hasFolder, lastCheckedAt, timeText)
+                                if (last == null) line else line + "\n" + last
+                            },
                             kind = SubtitleKind.VALUE,
                             enabled = hasFolder,
                             onClick = { dialog = "watch_interval" },
