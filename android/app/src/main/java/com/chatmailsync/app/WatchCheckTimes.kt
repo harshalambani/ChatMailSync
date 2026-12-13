@@ -4,24 +4,21 @@ import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
 
-/**
- * UX-17: the wording for "when does the folder check run next" and "when did it last run". Pure
- * functions: the screen and the worker only feed them clocks and WorkManager's answer. Android can
- * run a periodic job late (Doze, battery saver), so nothing here promises an exact time: the next
- * check is always "around", and a time already in the past reads "due now", never an old clock time.
- */
+// UX-17: the wording for "when does the folder check run next" and "when did it last run". Pure
+// functions: the screen and the worker only feed them clocks and WorkManager's answer. Android can
+// run a periodic job late (Doze, battery saver), so nothing here promises an exact time: the next
+// check is always "around", and a time already in the past reads "due now", never an old clock time.
 
 /** WorkManager's "no next time" answer for work that is not scheduled. */
 internal const val NO_NEXT_SCHEDULE = Long.MAX_VALUE
 
 /** The next check's time, or null when there is nothing honest to show: only periodic work that is
  * waiting (ENQUEUED) or running has a next time, and WorkManager says Long.MAX_VALUE for none. */
-internal fun nextCheckMillisOrNull(enqueuedOrRunning: Boolean, nextScheduleMillis: Long): Long? =
-    if (!enqueuedOrRunning || nextScheduleMillis == NO_NEXT_SCHEDULE || nextScheduleMillis <= 0L) {
-        null
-    } else {
-        nextScheduleMillis
-    }
+internal fun nextCheckMillisOrNull(enqueuedOrRunning: Boolean, nextScheduleMillis: Long): Long? = if (!enqueuedOrRunning || nextScheduleMillis == NO_NEXT_SCHEDULE || nextScheduleMillis <= 0L) {
+    null
+} else {
+    nextScheduleMillis
+}
 
 /** "14:30", "14:30 tomorrow", "14:30 yesterday", "14:30 today" or "13 Dec 14:30" in the given zone. */
 internal fun approxTimeText(
@@ -47,8 +44,11 @@ internal fun approxTimeText(
     val dayDiff = dayNumber(at) - dayNumber(now)
     return when (dayDiff) {
         0 -> if (todayWord.isEmpty()) clock else "$clock $todayWord"
+
         1 -> "$clock tomorrow"
+
         -1 -> "$clock yesterday"
+
         else -> {
             val month = java.text.DateFormatSymbols(locale).shortMonths[at.get(Calendar.MONTH)]
             "${at.get(Calendar.DAY_OF_MONTH)} $month $clock"
@@ -83,5 +83,4 @@ internal fun lastCheckedLine(
 
 /** What to store as the last-checked time after a run. A run that got past "no folder set" counts,
  * including one that found the folder lost; a run with no folder set leaves it alone. */
-internal fun lastCheckedAfterRun(folderWasSet: Boolean, nowMillis: Long, previous: Long): Long =
-    if (folderWasSet) nowMillis else previous
+internal fun lastCheckedAfterRun(folderWasSet: Boolean, nowMillis: Long, previous: Long): Long = if (folderWasSet) nowMillis else previous

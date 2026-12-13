@@ -1,14 +1,14 @@
 package com.chatmailsync.app
 
-import java.util.Calendar
-import java.util.Locale
-import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
 
 /**
  * UX-17: the next-check and last-checked wording. Plain JUnit on pure functions, fixed clock and
@@ -18,11 +18,10 @@ class WatchCheckTimesTest {
 
     private val utc = TimeZone.getTimeZone("UTC")
 
-    private fun at(day: Int, hour: Int, minute: Int): Long =
-        Calendar.getInstance(utc, Locale.US).apply {
-            clear()
-            set(2026, Calendar.DECEMBER, day, hour, minute)
-        }.timeInMillis
+    private fun at(day: Int, hour: Int, minute: Int): Long = Calendar.getInstance(utc, Locale.US).apply {
+        clear()
+        set(2026, Calendar.DECEMBER, day, hour, minute)
+    }.timeInMillis
 
     private val now = at(13, 10, 0)
     private fun text(t: Long) = approxTimeText(t, now, utc, is24Hour = true, locale = Locale.US)
