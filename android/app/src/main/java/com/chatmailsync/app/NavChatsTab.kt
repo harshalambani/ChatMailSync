@@ -30,6 +30,7 @@ internal fun NavGraphBuilder.chatsTabRoutes(
             meColor = chatsMeDisplay.color,
             meDescription = selfSenderContentDescription(selfSender.selfSenderSource, selfSender.selfSenderName),
             onMeClick = { navController.navigate("me") },
+            syncInProgress = anySyncRunning,
         )
     }
     composable("chat/{chatId}") { entry ->

@@ -63,7 +63,7 @@ class CoreApi(
      * (WorkManager's REPLACE cancels the old worker but its blocking sync keeps running until
      * it stops), and gives up without sending anything if its own stop request arrives first.
      */
-    private val syncLock = java.util.concurrent.locks.ReentrantLock()
+    internal val syncLock = java.util.concurrent.locks.ReentrantLock()
 
     // ------------------------------------------------------------------
     // Error text boundary
@@ -556,9 +556,27 @@ class CoreApi(
      * back in the inbox; the user shares a fresh one). `needs_confirmation` true means nothing was changed.
      */
     fun reset(chatIdOrName: String, confirmedMailboxCleared: Boolean = false): Map<String, Any?> = guarded {
+        // UX-18: never reset under a running sync (it would write its records back). Never waits.
+        if (!syncLock.tryLock()) return@guarded syncRunningResult()
+        try {
+            resetLocked(chatIdOrName, confirmedMailboxCleared)
+        } finally {
+            syncLock.unlock()
+        }
+    }
+
+    /** What a reset says when a sync holds the lock: nothing was changed. */
+    private fun syncRunningResult(): Map<String, Any?> = linkedMapOf(
+        "ok" to false,
+        "sync_running" to true,
+        "needs_confirmation" to false,
+        "error" to "A sync is running. Wait for it to finish, or stop it, then try again.",
+    )
+
+    private fun resetLocked(chatIdOrName: String, confirmedMailboxCleared: Boolean): Map<String, Any?> {
         val r = ready()
         val chat = r.resolveChat(chatIdOrName)
-            ?: return@guarded linkedMapOf(
+            ?: return linkedMapOf(
                 "ok" to false,
                 "chat_id" to null,
                 "display_name" to null,
@@ -571,7 +589,7 @@ class CoreApi(
         try {
             r.resetChat(chat.chatId, confirmedMailboxCleared)
         } catch (e: StateRepository.MailboxNotClearedError) {
-            return@guarded linkedMapOf(
+            return linkedMapOf(
                 "ok" to false,
                 "chat_id" to chat.chatId,
                 "display_name" to chat.displayName,
@@ -589,7 +607,7 @@ class CoreApi(
         // PRIV-03: no kept copy exists any more, so nothing is moved back. The next export
         // comes fresh from WhatsApp. "file_restored" stays in the result, always false, so the
         // result keeps its shape. A file already waiting in the inbox is left alone.
-        linkedMapOf(
+        return linkedMapOf(
             "ok" to true,
             "chat_id" to chat.chatId,
             "display_name" to chat.displayName,
@@ -598,6 +616,53 @@ class CoreApi(
             "needs_confirmation" to false,
             "error" to null,
         )
+    }
+
+    /** UX-18: what resetting every chat would cost. Changes nothing. */
+    fun resetAllPreview(): Map<String, Any?> = guarded {
+        val (chats, archived) = ready().countChatsAndArchived()
+        linkedMapOf(
+            "ok" to true,
+            "chat_count" to chats,
+            "archived_count" to archived,
+            "requires_confirmation" to (archived > 0),
+            "error" to null,
+        )
+    }
+
+    /**
+     * UX-18: reset every chat in one transaction, all or none. Refuses at once, changing nothing,
+     * while a sync holds the lock (never waits). With archived mail and no confirmation it also
+     * changes nothing and asks. It opens no mail connection and keeps cutoffs, senders and links.
+     */
+    fun resetAll(confirmedMailboxCleared: Boolean = false): Map<String, Any?> = guarded {
+        if (!syncLock.tryLock()) return@guarded syncRunningResult() + mapOf("chat_count" to 0, "archived_count" to 0)
+        try {
+            val r = ready()
+            try {
+                val (chats, archived) = r.resetAllChats(confirmedMailboxCleared)
+                linkedMapOf(
+                    "ok" to true,
+                    "chat_count" to chats,
+                    "archived_count" to archived,
+                    "needs_confirmation" to false,
+                    "error" to null,
+                )
+            } catch (e: StateRepository.MailboxNotClearedError) {
+                linkedMapOf(
+                    "ok" to false,
+                    "chat_count" to 0,
+                    "archived_count" to e.archivedCount,
+                    "needs_confirmation" to true,
+                    "error" to clean(
+                        "${e.archivedCount} message(s) are already in your mailbox. Delete them there " +
+                            "first, or resetting will file a second copy of every one.",
+                    ),
+                )
+            }
+        } finally {
+            syncLock.unlock()
+        }
     }
 
     /** `delete_chat` (android_api.py:491): remove a chat and its history entirely. */
