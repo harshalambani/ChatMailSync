@@ -149,9 +149,7 @@ object AppPrefs {
     }
 
     /** True once the user was told the watched folder cannot be read; cleared when it reads again. */
-    fun isFolderLostNotified(context: Context): Boolean {
-        return prefs(context).getBoolean(KEY_FOLDER_LOST_NOTIFIED, false)
-    }
+    fun isFolderLostNotified(context: Context): Boolean = prefs(context).getBoolean(KEY_FOLDER_LOST_NOTIFIED, false)
 
     fun setFolderLostNotified(context: Context, notified: Boolean) {
         prefs(context).edit { putBoolean(KEY_FOLDER_LOST_NOTIFIED, notified) }

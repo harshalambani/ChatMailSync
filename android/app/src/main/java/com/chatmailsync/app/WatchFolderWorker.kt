@@ -54,6 +54,7 @@ class WatchFolderWorker(appContext: Context, params: WorkerParameters) :
         const val FOLDER_LOST_NOTIFICATION_ID = 1006
         const val KEY_IMPORTED_COUNT = "imported_count"
         const val KEY_RESULT_TEXT = "result_text"
+
         /** True in a failed run's output when the watched folder could not be read. */
         const val KEY_FOLDER_LOST = "folder_lost"
 
@@ -532,15 +533,11 @@ internal fun isWatchedFolderReadable(
 ): Boolean = folderPresent && exists && canRead && hasReadGrant
 
 /** [grants] are (tree uri, read allowed) pairs from the persisted permissions. */
-internal fun hasPersistedReadGrant(grants: Collection<Pair<String, Boolean>>, treeUri: String): Boolean {
-    return grants.any { it.first == treeUri && it.second }
-}
+internal fun hasPersistedReadGrant(grants: Collection<Pair<String, Boolean>>, treeUri: String): Boolean = grants.any { it.first == treeUri && it.second }
 
 /** [noticeText] is null when nothing new should be said. [notifiedAfter] is the flag to store. */
 internal class LostFolderStep(val noticeText: String?, val notifiedAfter: Boolean)
 
 /** Tell the user on the first run that finds the folder lost, not on every run after it. A
  * readable folder clears the flag, so a later loss is told again. */
-internal fun lostFolderStep(lost: Boolean, alreadyNotified: Boolean): LostFolderStep {
-    return LostFolderStep(if (lost && !alreadyNotified) FOLDER_LOST_TEXT else null, lost)
-}
+internal fun lostFolderStep(lost: Boolean, alreadyNotified: Boolean): LostFolderStep = LostFolderStep(if (lost && !alreadyNotified) FOLDER_LOST_TEXT else null, lost)
