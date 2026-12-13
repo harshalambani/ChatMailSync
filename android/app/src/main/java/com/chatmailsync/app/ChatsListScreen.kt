@@ -216,6 +216,7 @@ fun ChatsListScreen(
     meColor: Color = Color.Unspecified,
     meDescription: String = "",
     onMeClick: () -> Unit = {},
+    syncInProgress: Boolean = false,
 ) {
     var chats by remember { mutableStateOf(listOf<ChatSummary>()) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -225,6 +226,18 @@ fun ChatsListScreen(
     // was not answerable at all without reading every dot in the list.
     var statusFilter by remember { mutableStateOf<ChatStatus?>(null) }
     val context = LocalContext.current
+
+    // UX-18 reset-all flow: 0 = closed, 1 = counts/mail step, 2 = typed confirm.
+    var resetAllStage by remember { mutableStateOf(0) }
+    var resetAllArchived by remember { mutableStateOf(0) }
+    var resetAllChatCount by remember { mutableStateOf(0) }
+    var resetAllTyped by remember { mutableStateOf("") }
+    var resetAllMessage by remember { mutableStateOf<String?>(null) }
+    val isGmailMailbox = remember {
+        AppPrefs.getImapHost(context).lowercase().let {
+            it.contains("gmail") || it.contains("googlemail")
+        }
+    }
 
     // Most-recently-synced first (get_sync_summary's own SQL orders by
     // display_name — resorting here client-side, rather than in the shared
@@ -274,6 +287,63 @@ fun ChatsListScreen(
         context.startActivity(Intent.createChooser(intent, "Export chats as CSV"))
     }
 
+    val performResetAll = {
+        resetAllStage = 0
+        val result = ChatMailApplication.core(context).resetAll(true)
+        resetAllMessage = resetAllResultMessage(
+            result.flag("ok"),
+            result.flag("sync_running"),
+            result.str("error"),
+        )
+        refresh()
+    }
+
+    if (resetAllStage == 1) {
+        val hasMail = resetAllHasMail(resetAllArchived)
+        DestructiveAlertDialog(
+            title = if (hasMail) "Delete the old mail first" else resetAllTitle(resetAllChatCount),
+            confirmText = if (hasMail) "Yes, I deleted it" else "Reset all chats",
+            onConfirm = { if (hasMail) resetAllStage = 2 else performResetAll() },
+            onDismiss = { resetAllStage = 0 },
+        ) {
+            if (hasMail) {
+                DialogBody(resetAllMailWarning(resetAllArchived, resetAllChatCount))
+                DialogRule()
+                if (isGmailMailbox) {
+                    NumberedStep(1, "In Gmail, open each chat's label and select every conversation.")
+                    NumberedStep(2, "Delete them. Deleting a label itself is not enough - the mail stays in All Mail.")
+                    NumberedStep(3, "Empty the Bin.")
+                } else {
+                    NumberedStep(1, "In your mail app, delete each chat's folder.")
+                    NumberedStep(2, "Empty the trash, if your provider keeps one.")
+                }
+                DialogRule()
+                DialogBody("Have you already deleted that mail?", emphasis = true)
+            } else {
+                resetAllNoMailBody().forEach { DialogBody(it) }
+            }
+        }
+    }
+
+    if (resetAllStage == 2) {
+        DestructiveAlertDialog(
+            title = "Confirm reset",
+            confirmText = "Reset all chats",
+            confirmEnabled = isResetConfirmed(resetAllTyped),
+            onConfirm = { if (isResetConfirmed(resetAllTyped)) performResetAll() },
+            onDismiss = { resetAllStage = 0 },
+        ) {
+            DialogBody(RESET_ALL_CONFIRM_BODY)
+            OutlinedTextField(
+                value = resetAllTyped,
+                onValueChange = { resetAllTyped = it },
+                label = { Text(RESET_ALL_TYPE_LABEL) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+
     Scaffold(
         // Zero, deliberately: MainActivity's Scaffold has already padded
         // this NavHost for the status bar and the bottom bars, and insets
@@ -303,6 +373,33 @@ fun ChatsListScreen(
                             text = { Text("Export list as CSV") },
                             onClick = { menuOpen = false; exportCsv() },
                         )
+                        if (resetAllMenuVisible(chats.size)) {
+                            val offReason = resetAllDisabledReason(chats.size, syncInProgress)
+                            DropdownMenuItem(
+                                text = {
+                                    Column {
+                                        Text("Reset all chats...")
+                                        if (offReason != null) {
+                                            Text(
+                                                offReason,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                },
+                                enabled = offReason == null,
+                                onClick = {
+                                    menuOpen = false
+                                    val preview = ChatMailApplication.core(context).resetAllPreview()
+                                    resetAllChatCount = preview.long("chat_count")?.toInt() ?: chats.size
+                                    resetAllArchived = preview.long("archived_count")?.toInt() ?: 0
+                                    resetAllTyped = ""
+                                    resetAllMessage = null
+                                    resetAllStage = 1
+                                },
+                            )
+                        }
                     }
                 },
             )
@@ -310,6 +407,13 @@ fun ChatsListScreen(
     ) { padding ->
         val chatListState = rememberLazyListState()
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            resetAllMessage?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                )
+            }
             if (chats.isNotEmpty()) {
                 Text(
                     formatFooterStats(chats),

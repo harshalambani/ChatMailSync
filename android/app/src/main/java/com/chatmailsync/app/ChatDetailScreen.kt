@@ -239,11 +239,19 @@ fun ChatDetailScreen(
                             resetStage = 1
                         },
                         modifier = Modifier.fillMaxWidth(),
+                        enabled = !syncInProgress,
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                     ) {
                         // Not "re-sync from scratch": this button syncs nothing. It
                         // clears the record so that a *later* sync starts over.
                         Text("Reset (forget sync history)")
+                    }
+                    if (syncInProgress) {
+                        Text(
+                            SYNC_RUNNING_LABEL,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
 
                     OutlinedButton(
@@ -268,7 +276,11 @@ fun ChatDetailScreen(
     val performReset = {
         resetStage = 0
         val result = ChatMailApplication.core(context).reset(chatId, true)
-        resetMessage = resetResultMessage(result.flag("ok"), result.str("error"))
+        resetMessage = resetChatResultMessage(
+            result.flag("ok"),
+            result.flag("sync_running"),
+            result.str("error"),
+        )
         chat = loadChatSummaries().find { it.chatId == chatId }
     }
 

@@ -122,6 +122,7 @@ fun DestructiveAlertDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     dismissText: String = "Cancel",
+    confirmEnabled: Boolean = true,
     body: @Composable ColumnScope.() -> Unit,
 ) {
     AlertDialog(
@@ -136,10 +137,14 @@ fun DestructiveAlertDialog(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp), content = body)
         },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
+            TextButton(onClick = onConfirm, enabled = confirmEnabled) {
                 Text(
                     confirmText,
-                    color = MaterialTheme.colorScheme.error,
+                    color = if (confirmEnabled) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                    },
                     fontWeight = FontWeight.SemiBold,
                 )
             }
