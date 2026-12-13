@@ -48,8 +48,12 @@ class WatchFolderWorker(appContext: Context, params: WorkerParameters) :
         const val NOTIFICATION_ID = 1002
         /** Own id so the skip notice never replaces the other watcher notification. */
         const val OVERSIZE_NOTIFICATION_ID = 1005
+        /** Own id again: the lost-folder notice never replaces the other two. */
+        const val FOLDER_LOST_NOTIFICATION_ID = 1006
         const val KEY_IMPORTED_COUNT = "imported_count"
         const val KEY_RESULT_TEXT = "result_text"
+        /** True in a failed run's output when the watched folder could not be read. */
+        const val KEY_FOLDER_LOST = "folder_lost"
 
         /** [intervalMinutes] is clamped to WorkManager's 15-minute floor
          * regardless of what's passed in — Android enforces this
@@ -207,8 +211,30 @@ class WatchFolderWorker(appContext: Context, params: WorkerParameters) :
             ?: return Result.success()
 
         val treeUri = Uri.parse(folderUriString)
-        val folder = DocumentFile.fromTreeUri(applicationContext, treeUri)
-            ?: return Result.success()
+        val folder = try {
+            DocumentFile.fromTreeUri(applicationContext, treeUri)
+        } catch (_: Exception) {
+            null
+        }
+        // A folder that was removed, or whose saved permission was revoked, used to end here as
+        // a plain success, which looked the same as "nothing new". It is a failed check now, and
+        // the user is told once per loss. Failure, not retry: the loss is permanent until the
+        // user picks the folder again, and the periodic schedule keeps running either way.
+        val lost = folderIsLost(folder, treeUri)
+        val step = lostFolderStep(lost, AppPrefs.isFolderLostNotified(applicationContext))
+        if (step.notifiedAfter != AppPrefs.isFolderLostNotified(applicationContext)) {
+            AppPrefs.setFolderLostNotified(applicationContext, step.notifiedAfter)
+        }
+        if (lost || folder == null) {
+            if (step.noticeText != null) postQuietNotice(step.noticeText, FOLDER_LOST_NOTIFICATION_ID)
+            return Result.failure(
+                workDataOf(
+                    KEY_IMPORTED_COUNT to 0,
+                    KEY_RESULT_TEXT to FOLDER_LOST_TEXT,
+                    KEY_FOLDER_LOST to true,
+                )
+            )
+        }
 
         val listing = folder.listFiles()
         migrateImportedLedgerOnce(listing)
@@ -377,7 +403,9 @@ class WatchFolderWorker(appContext: Context, params: WorkerParameters) :
 
     /** One quiet notification about skipped over-cap files. Count only, no names (it shows on the
      * lock screen). Never throws; with notifications off the post is dropped. */
-    private fun postOversizeNotice(text: String) {
+    private fun postOversizeNotice(text: String) = postQuietNotice(text, OVERSIZE_NOTIFICATION_ID)
+
+    private fun postQuietNotice(text: String, id: Int) {
         try {
             val manager =
                 applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -393,8 +421,26 @@ class WatchFolderWorker(appContext: Context, params: WorkerParameters) :
                 .setAutoCancel(true)
                 .setSilent(true)
                 .build()
-            manager.notify(OVERSIZE_NOTIFICATION_ID, notification)
+            manager.notify(id, notification)
         } catch (_: Exception) {
+        }
+    }
+
+    /** Reads the folder's state through the provider. Any provider error (a revoked grant throws
+     * SecurityException) counts as lost. */
+    private fun folderIsLost(folder: DocumentFile?, treeUri: Uri): Boolean {
+        if (folder == null) return true
+        return try {
+            val grants = applicationContext.contentResolver.persistedUriPermissions
+                .map { it.uri.toString() to it.isReadPermission }
+            !isWatchedFolderReadable(
+                folderPresent = true,
+                exists = folder.exists(),
+                canRead = folder.canRead(),
+                hasReadGrant = hasPersistedReadGrant(grants, treeUri.toString()),
+            )
+        } catch (_: Exception) {
+            true
         }
     }
 
@@ -470,3 +516,27 @@ internal fun oversizeNoticeText(count: Int, maxBytes: Long = MAX_SHARED_EXPORT_B
     return if (count == 1) "1 export is over the $mb MB limit and was skipped."
     else "$count exports are over the $mb MB limit and were skipped."
 }
+
+/** What the user is told, and what a failed check reports, when the watched folder cannot be read. */
+internal const val FOLDER_LOST_TEXT =
+    "The watched folder can no longer be read. Pick it again in Settings > Advanced > Watched folder."
+
+/** The folder is usable only if it is there, readable, and the saved permission still covers it. */
+internal fun isWatchedFolderReadable(
+    folderPresent: Boolean,
+    exists: Boolean,
+    canRead: Boolean,
+    hasReadGrant: Boolean,
+): Boolean = folderPresent && exists && canRead && hasReadGrant
+
+/** [grants] are (tree uri, read allowed) pairs from the persisted permissions. */
+internal fun hasPersistedReadGrant(grants: Collection<Pair<String, Boolean>>, treeUri: String): Boolean =
+    grants.any { it.first == treeUri && it.second }
+
+/** [noticeText] is null when nothing new should be said. [notifiedAfter] is the flag to store. */
+internal class LostFolderStep(val noticeText: String?, val notifiedAfter: Boolean)
+
+/** Tell the user on the first run that finds the folder lost, not on every run after it. A
+ * readable folder clears the flag, so a later loss is told again. */
+internal fun lostFolderStep(lost: Boolean, alreadyNotified: Boolean): LostFolderStep =
+    LostFolderStep(if (lost && !alreadyNotified) FOLDER_LOST_TEXT else null, lost)

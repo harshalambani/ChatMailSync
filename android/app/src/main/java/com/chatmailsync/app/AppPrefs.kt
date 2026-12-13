@@ -39,6 +39,7 @@ object AppPrefs {
     private const val KEY_IMPORTED_DOC_STAMPS = "imported_doc_stamps"
     private const val KEY_IMPORTED_LEDGER_MIGRATED = "imported_ledger_migrated"
     private const val KEY_OVERSIZE_NOTICE_KEY = "oversize_notice_key"
+    private const val KEY_FOLDER_LOST_NOTIFIED = "folder_lost_notified"
     private const val KEY_THEME_MODE = "theme_mode"
     private const val KEY_WATCH_INTERVAL_MINUTES = "watch_interval_minutes"
     private const val KEY_SYNCED_FILE_POLICY = "synced_file_policy"
@@ -145,6 +146,14 @@ object AppPrefs {
 
     fun setOversizeNoticeKey(context: Context, key: String) {
         prefs(context).edit().putString(KEY_OVERSIZE_NOTICE_KEY, key).apply()
+    }
+
+    /** True once the user was told the watched folder cannot be read; cleared when it reads again. */
+    fun isFolderLostNotified(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_FOLDER_LOST_NOTIFIED, false)
+
+    fun setFolderLostNotified(context: Context, notified: Boolean) {
+        prefs(context).edit().putBoolean(KEY_FOLDER_LOST_NOTIFIED, notified).apply()
     }
 
     /** "system" (default, follows OS) | "light" | "dark" — a manual
