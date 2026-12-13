@@ -951,15 +951,15 @@ class StateRepository(
 
     /** UX-18: how many chats there are, and how many archived messages they hold in all. */
     fun countChatsAndArchived(): Pair<Int, Int> = withDb { db ->
-            val chats = (db.query("SELECT COUNT(*) AS n FROM chats", emptyList()).first()["n"] as Number).toInt()
-            val archived = (
-                db.query(
-                    "SELECT COUNT(*) AS n FROM message_hashes WHERE chat_id IN (SELECT chat_id FROM chats)",
-                    emptyList(),
-                ).first()["n"] as Number
-                ).toInt()
-            chats to archived
-        }
+        val chats = (db.query("SELECT COUNT(*) AS n FROM chats", emptyList()).first()["n"] as Number).toInt()
+        val archived = (
+            db.query(
+                "SELECT COUNT(*) AS n FROM message_hashes WHERE chat_id IN (SELECT chat_id FROM chats)",
+                emptyList(),
+            ).first()["n"] as Number
+            ).toInt()
+        chats to archived
+    }
 
     /**
      * UX-18: [resetChat] for every chat, in ONE transaction: all chats or none. It clears exactly what
@@ -969,29 +969,29 @@ class StateRepository(
      * Returns (chats reset, archived messages forgotten). Opens no mail connection.
      */
     fun resetAllChats(confirmedMailboxCleared: Boolean = false): Pair<Int, Int> = withDb { db ->
-            val chats = (db.query("SELECT COUNT(*) AS n FROM chats", emptyList()).first()["n"] as Number).toInt()
-            val archived = (
-                db.query(
-                    "SELECT COUNT(*) AS n FROM message_hashes WHERE chat_id IN (SELECT chat_id FROM chats)",
-                    emptyList(),
-                ).first()["n"] as Number
-                ).toInt()
-            if (chats == 0) return@withDb 0 to 0
-            if (!confirmedMailboxCleared && archived > 0) throw MailboxNotClearedError("all chats", archived)
-            db.exec("DELETE FROM message_hashes WHERE chat_id IN (SELECT chat_id FROM chats)", emptyList())
-            db.exec("DELETE FROM sync_runs WHERE chat_id IN (SELECT chat_id FROM chats)", emptyList())
-            db.exec(
-                """
-                UPDATE chats
-                SET gmail_thread_id   = NULL,
-                    gmail_label_id    = NULL,
-                    anchor_message_id = NULL,
-                    updated_at        = ?
-                """.trimIndent(),
-                listOf(clock()),
-            )
-            chats to archived
-        }
+        val chats = (db.query("SELECT COUNT(*) AS n FROM chats", emptyList()).first()["n"] as Number).toInt()
+        val archived = (
+            db.query(
+                "SELECT COUNT(*) AS n FROM message_hashes WHERE chat_id IN (SELECT chat_id FROM chats)",
+                emptyList(),
+            ).first()["n"] as Number
+            ).toInt()
+        if (chats == 0) return@withDb 0 to 0
+        if (!confirmedMailboxCleared && archived > 0) throw MailboxNotClearedError("all chats", archived)
+        db.exec("DELETE FROM message_hashes WHERE chat_id IN (SELECT chat_id FROM chats)", emptyList())
+        db.exec("DELETE FROM sync_runs WHERE chat_id IN (SELECT chat_id FROM chats)", emptyList())
+        db.exec(
+            """
+            UPDATE chats
+            SET gmail_thread_id   = NULL,
+                gmail_label_id    = NULL,
+                anchor_message_id = NULL,
+                updated_at        = ?
+            """.trimIndent(),
+            listOf(clock()),
+        )
+        chats to archived
+    }
 
     // -----------------------------------------------------------------
     // Cutoff helpers
