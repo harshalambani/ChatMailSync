@@ -108,6 +108,12 @@ jobs:
     name: Android lint
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # QA-08: a refused library download (Maven Central 429, a 5xx, a dropped connection) is retried by
+    # Gradle itself: 8 attempts per file, waiting 2 s, 4 s, 8 s ... 128 s between them (254 s at most per
+    # repository) instead of the default 3 attempts and 3 s. Compile, lint and test failures are not
+    # downloads and are never retried. CI only: android/gradle.properties is deliberately untouched.
+    env:
+      GRADLE_OPTS: -Dorg.gradle.internal.repository.max.tentatives=8 -Dorg.gradle.internal.repository.initial.backoff=2000
 
     steps:
       - name: Check out
@@ -137,6 +143,12 @@ jobs:
     name: Release build (unsigned, R8)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # QA-08: a refused library download (Maven Central 429, a 5xx, a dropped connection) is retried by
+    # Gradle itself: 8 attempts per file, waiting 2 s, 4 s, 8 s ... 128 s between them (254 s at most per
+    # repository) instead of the default 3 attempts and 3 s. Compile, lint and test failures are not
+    # downloads and are never retried. CI only: android/gradle.properties is deliberately untouched.
+    env:
+      GRADLE_OPTS: -Dorg.gradle.internal.repository.max.tentatives=8 -Dorg.gradle.internal.repository.initial.backoff=2000
 
     steps:
       - name: Check out
@@ -179,6 +191,12 @@ jobs:
     name: Android unit tests (Kotlin)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # QA-08: a refused library download (Maven Central 429, a 5xx, a dropped connection) is retried by
+    # Gradle itself: 8 attempts per file, waiting 2 s, 4 s, 8 s ... 128 s between them (254 s at most per
+    # repository) instead of the default 3 attempts and 3 s. Compile, lint and test failures are not
+    # downloads and are never retried. CI only: android/gradle.properties is deliberately untouched.
+    env:
+      GRADLE_OPTS: -Dorg.gradle.internal.repository.max.tentatives=8 -Dorg.gradle.internal.repository.initial.backoff=2000
 
     steps:
       - name: Check out

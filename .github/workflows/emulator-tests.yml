@@ -30,6 +30,11 @@
 # when attempt 1 failed and the marker is absent (a failure before the tests started, in practice a boot timeout). A failure after the marker (a
 # real test failure) is never retried: the last step turns it into a red job. The boot timeout
 # is 300 s (a warm boot takes 10-13 s, measured over 26 jobs on both API levels).
+#
+# QA-08: main 23a1a2c failed after the boot because Maven Central answered 429 for the Kotlin standard
+# library, before any test ran, and the marker rule above called that "a real failure". The marker rule
+# is unchanged; the job-level GRADLE_OPTS now makes Gradle itself wait and retry a refused download
+# inside the script, so such a refusal no longer fails the step. A compile or test failure still does.
 
 name: Emulator tests
 
@@ -51,6 +56,12 @@ jobs:
     name: Android emulator tests (API ${{ matrix.api-level }})
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    # QA-08: a refused library download (Maven Central 429, a 5xx, a dropped connection) is retried by
+    # Gradle itself: 8 attempts per file, waiting 2 s, 4 s, 8 s ... 128 s between them (254 s at most per
+    # repository) instead of the default 3 attempts and 3 s. Compile, lint and test failures are not
+    # downloads and are never retried. CI only: android/gradle.properties is deliberately untouched.
+    env:
+      GRADLE_OPTS: -Dorg.gradle.internal.repository.max.tentatives=8 -Dorg.gradle.internal.repository.initial.backoff=2000
 
     strategy:
       fail-fast: false
