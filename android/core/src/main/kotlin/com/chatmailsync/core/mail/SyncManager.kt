@@ -271,7 +271,11 @@ class SyncManager(
      * fingerprints the user answered "add" for, which rule 2 then lets through.
      */
     internal fun filterFor(chatId: String, all: List<ParsedMessage>, lastSyncedTs: String?, approvedGaps: Set<String> = emptySet()): FilterResult = filterMessages(
-        repo, all, chatId, lastSyncedTs, cutoffDate,
+        repo,
+        all,
+        chatId,
+        lastSyncedTs,
+        cutoffDate,
         exactMarkIsSkipped = repo.hasAliases(chatId),
         atMarkIsFiled = filedUnderOldFingerprint(chatId, all),
         approvedGaps = approvedGaps,
