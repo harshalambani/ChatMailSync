@@ -106,6 +106,8 @@ class GapReport(
     val renamedMatches: Int,
     /** True when the shift search ran out of [GAP_HASH_BUDGET]. */
     val budgetExhausted: Boolean,
+    /** Messages matched to an archived row whose day and month are exchanged (a file read in the other date order). Not part of [shiftsMinutes]. */
+    val swappedDateMatches: Int = 0,
 ) {
     val open: List<Gap> get() = gaps.filter { it.answer == null }
     val approved: List<Gap> get() = gaps.filter { it.answer == StateRepository.GAP_ADD }
@@ -298,6 +300,52 @@ fun findGaps(
         }
     }
 
+    // b2. A day and month exchanged: a file whose dates all have a day of 12 or lower is read in ONE order for the whole file, so the
+    // archive may hold it the other way round (or this export may be the misread one). Needs the same evidence as a time shift.
+    var swappedMatches = 0
+    val swapMaybe = HashSet<Int>()
+    if (leftover.isNotEmpty()) {
+        val rowSecs2 = LongSet(leftover.size)
+        for (r in leftover.values) epoch(r.ts)?.let { rowSecs2.add(it) }
+        val found = ArrayList<IntArray>()
+        val foundHash = ArrayList<String>()
+        for (i in 0 until n) {
+            if (!isCandidate(i)) continue
+            val m = messages[i]
+            val t = m.timestamp
+            if (t.dayOfMonth > 12 || t.dayOfMonth == t.monthValue) continue
+            val swapped = try {
+                t.withMonth(1).withDayOfMonth(1).withMonth(t.dayOfMonth).withDayOfMonth(t.monthValue)
+            } catch (_: Exception) {
+                continue
+            }
+            if (swapped.toEpochSecond(ZoneOffset.UTC) !in rowSecs2) continue
+            val iso = swapped.format(GAP_TS_FORMAT)
+            var h = hasher.hash(m.chatId, iso, m.sender, m.body, m.occurrence)
+            if (!leftover.containsKey(h) && m.occurrence >= 2) {
+                val h1 = hasher.hash(m.chatId, iso, m.sender, m.body, 1)
+                h = if (byHash[h1]?.legacy == true && leftover.containsKey(h1)) h1 else h
+            }
+            if (leftover.containsKey(h)) {
+                found.add(intArrayOf(i))
+                foundHash.add(h)
+            }
+        }
+        val enough = found.size >= GAP_MIN_SHIFT_EVIDENCE &&
+            found.map { messages[it[0]].body }.distinct().size >= GAP_MIN_SHIFT_TEXTS
+        for (k in found.indices) {
+            val i = found[k][0]
+            if (enough) {
+                if (leftover.remove(foundHash[k]) != null) {
+                    filed[i] = true
+                    swappedMatches++
+                }
+            } else {
+                swapMaybe.add(i)
+            }
+        }
+    }
+
     // c. Whole-chat time shifts.
     val shifts = ArrayList<Int>()
     var budgetLeft = GAP_HASH_BUDGET
@@ -412,6 +460,7 @@ fun findGaps(
             filedKeys = set
         }
         val kind = when {
+            i in swapMaybe -> GapKind.MAYBE
             ts.take(16) in leftoverMinutes -> GapKind.MAYBE
             (ts.take(16) + "\u0000" + m.sender + "\u0000" + m.body) in keys -> GapKind.MAYBE
             drifted && (nearStart == null || ts >= nearStart) -> GapKind.MAYBE
@@ -424,6 +473,6 @@ fun findGaps(
     }
     return GapReport(
         out, archiveFirst, archiveLast, exportFirst, exportLast,
-        leftoverInSpan, drifted, shifts, renamed, budgetExhausted,
+        leftoverInSpan, drifted, shifts, renamed, budgetExhausted, swappedMatches,
     )
 }

@@ -255,6 +255,68 @@ class GapFinderTest {
     }
 
     @Test
+    fun anExportWithDayAndMonthSwappedInALaterPartOfTheYearOffersNoFiledMessageAsCertain() {
+        val filed = chatOf(700, from = LocalDateTime.of(2025, 6, 1, 8, 0), stepMin = 7 * 60)
+        val r = find(filed.map { swapDayAndMonth(it) }, rows(filed), baselineOf(filed))
+        assertTrue("${certain(r).size} filed message(s) offered as missing", certain(r).isEmpty())
+    }
+
+    private fun filedLongAndMisreadFew(count: Int): GapReport {
+        // Filed correctly from a long export (1 March to 20 April, two lines a day). A later short export, all dates 1 to 12,
+        // was read day-first, so a few of its lines carry day and month exchanged.
+        val filed = (0 until 100).map { i -> msg(LocalDateTime.of(2025, 3, 1, 9, 0).plusHours(i * 12L), if (i % 2 == 0) a else b, "long $i") }
+        val misread = listOf(0, 1, 3).take(count).map { k ->
+            // Written month first: March 1, 2 and 4, read as the 3rd of January, February and April.
+            val orig = filed[k * 2]
+            msg(orig.timestamp.withMonth(orig.timestamp.dayOfMonth).withDayOfMonth(3), orig.sender, orig.body)
+        }
+        return find(misread, rows(filed), baselineOf(filed))
+    }
+
+    @Test
+    fun aDayMonthSwapTogetherWithATimeShiftIsAKnownResidualThatIsAtLeastReportedAsDrifted() {
+        // KNOWN RESIDUAL (reported, not fixed): neither step recognises both at once, so a few rows can still be offered as certain.
+        val filed = (0 until 60).map { i -> msg(LocalDateTime.of(2025, 3, 1, 9, 0).plusHours(i * 5L), if (i % 2 == 0) a else b, "swap-shift $i") }
+        val export = filed.map { m -> swapDayAndMonth(m).let { msg(it.timestamp.plusMinutes(330), it.sender, it.body) } }
+        val r = find(export, rows(filed), baselineOf(filed))
+        assertTrue(r.drifted)
+        assertEquals(0, r.swappedDateMatches)
+    }
+
+    @Test
+    fun oneMisreadMessageIsNeverCertain() {
+        val r = filedLongAndMisreadFew(1)
+        assertEquals(1, r.gaps.size)
+        assertTrue(certain(r).isEmpty())
+    }
+
+    @Test
+    fun twoMisreadMessagesAreNeverCertain() {
+        val r = filedLongAndMisreadFew(2)
+        assertEquals(2, r.gaps.size)
+        assertTrue(certain(r).isEmpty())
+    }
+
+    @Test
+    fun threeMisreadMessagesAreNeverCertain() {
+        val r = filedLongAndMisreadFew(3)
+        assertEquals(3, r.gaps.size)
+        assertTrue(certain(r).isEmpty())
+    }
+
+    @Test
+    fun anArchiveWithMediaAndAnOlderExportWithoutItStillOffersTenOlderMessagesAsCertain() {
+        val text = chatOf(40, stepMin = 120)
+        val photos = (0 until 20).map { i -> msg(text[i * 2].timestamp.plusMinutes(4), a, "IMG-$i.jpg (file attached)") }
+        val archive = (text + photos).sortedBy { it.timestampIso }
+        // The export without media: only the text messages, plus ten genuinely older ones, days before the archive began.
+        val older = chatOf(10, start.minusDays(9), 61, "older")
+        val r = find(older + text, rows(archive), baselineOf(archive))
+        assertEquals(10, r.count(GapKind.BEFORE))
+        assertEquals(10, certain(r).size)
+    }
+
+    @Test
     fun aRepeatedShortTextAtQuarterHoursCreatesNoShift() {
         val filed = (0 until 40).map { msg(start.plusMinutes(it * 15L), if (it % 2 == 0) a else b, "ok") }
         // The same chat, one export later, shifted by 45 minutes: the single text "ok" fits many shifts, so none is proven.
@@ -360,7 +422,7 @@ class GapFinderTest {
 
     // -- A fixed-seed drift test: a filed message is never offered as missing -------------------
 
-    private enum class Drift { NONE, SHIFT_ALL, RENAME, EDIT, DELETE, DROP_MEDIA, SHIFT_STRETCH, MIXED }
+    private enum class Drift { NONE, SHIFT_ALL, RENAME, EDIT, DELETE, DROP_MEDIA, SHIFT_STRETCH, MIXED, SWAP }
 
     @Test
     fun noAlreadyFiledMessageIsEverBeforeOrBetweenUnderRandomDrift() {
@@ -369,7 +431,9 @@ class GapFinderTest {
         var certainOffered = 0
         repeat(400) { round ->
             val n = 40 + rnd.nextInt(60)
-            val gapMin = 5L + rnd.nextInt(300)
+            val drift = Drift.values()[round % Drift.values().size]
+            // A whole-file day/month swap only happens when no date has a day above 12, so those chats span under 12 days.
+            val gapMin = if (drift == Drift.SWAP) 5L + rnd.nextInt(20) else 5L + rnd.nextInt(300)
             val archive = (0 until n).map { i ->
                 val body = if (rnd.nextInt(5) == 0) listOf("ok", "yes", "thanks", "call me").random(rnd) else "text $round-$i"
                 msg(start.plusMinutes(i * gapMin + rnd.nextInt(3)), if (rnd.nextBoolean()) a else b, body)
@@ -382,10 +446,10 @@ class GapFinderTest {
                 seen[k] = occ
                 msg(m.timestamp, m.sender, m.body, occ)
             }
-            val drift = Drift.values()[round % Drift.values().size]
             var export: List<ParsedMessage> = filed
             when (drift) {
                 Drift.NONE -> Unit
+                Drift.SWAP -> export = filed.map { swapDayAndMonth(it) }
 
                 Drift.SHIFT_ALL -> {
                     val d = (rnd.nextInt(104) + 1) * 15L * (if (rnd.nextBoolean()) 1 else -1)

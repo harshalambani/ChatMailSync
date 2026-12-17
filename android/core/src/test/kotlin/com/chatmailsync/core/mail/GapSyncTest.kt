@@ -597,6 +597,45 @@ class GapSyncTest {
         assertEquals(setOf("skip"), e.answers().values.toSet())
     }
 
+    // -- A whole file read with day and month exchanged ------------------------------------------
+
+    private fun d(y: Int, m: Int, day: Int) = java.time.LocalDate.of(y, m, day)
+
+    private fun usLines(from: java.time.LocalDate, to: java.time.LocalDate) =
+        generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(to) }.flatMap { d ->
+            listOf(9, 10).map { h ->
+                "%02d/%02d/25, %02d:00 - Meera Iyer: message %d-%d".format(d.monthValue, d.dayOfMonth, h, d.monthValue * 100 + d.dayOfMonth, h)
+            }
+        }.joinToString("\n") + "\n"
+
+    private fun certainGaps(e: Env): List<Gap> =
+        gapReportFor(e.repo, chat, parseFile(File(e.inbox, fileName), chat).toList(), null).gaps.filter { it.kind != GapKind.MAYBE }
+
+    @Test
+    fun aShortUsFormatChatFiledMisreadAndThenTheFullExportOffersOnlyTheRealGaps() {
+        val e = Env()
+        // 1 to 12 March, written month first: every number is 12 or lower, so it is read day first (a misread).
+        File(e.inbox, fileName).writeText(usLines(d(2025, 3, 1), d(2025, 3, 12)))
+        e.sync(true)
+        assertEquals("filed under the misread dates (day 3 of each month)", "2025-12-03T10:00:00", e.repo.getLastSyncedTs(chat))
+        // The later full export reaches 13 March and beyond, so it is read correctly.
+        File(e.inbox, fileName).writeText(usLines(d(2025, 3, 1), d(2025, 4, 20)))
+        val certain = certainGaps(e)
+        assertTrue("no message of 1 to 12 March is offered as missing", certain.none { it.message.timestampIso < "2025-03-13T00:00:00" })
+        assertEquals("every message from 13 March to 20 April is still offered", 2 * (19 + 20), certain.size)
+        assertEquals(0, listGapQuestions(e.repo, e.inbox).sumOf { it.maybe })
+    }
+
+    @Test
+    fun aLongExportFiledAndThenAShortMisreadOneOffersNothingFiledAsCertain() {
+        val e = Env()
+        File(e.inbox, fileName).writeText(usLines(d(2025, 3, 1), d(2025, 4, 20)))
+        e.sync(true)
+        File(e.inbox, fileName).writeText(usLines(d(2025, 3, 1), d(2025, 3, 12)))
+        assertTrue(certainGaps(e).isEmpty())
+        assertTrue(listGapQuestions(e.repo, e.inbox).isEmpty())
+    }
+
     // -- CoreApi --------------------------------------------------------------------------------
 
     private fun api(root: File) = CoreApi(root, { SqliteJdbcStateDb(it.absolutePath) })
