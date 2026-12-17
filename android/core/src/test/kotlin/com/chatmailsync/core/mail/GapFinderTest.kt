@@ -163,7 +163,7 @@ class GapFinderTest {
         val filed = chatOf(60)
         // One archived message was deleted in WhatsApp (row 50), and the oldest two are gone too (outside the export's span).
         val kept = filed.filterIndexed { i, _ -> i != 50 && i > 1 }
-        val far = msg(filed[6].timestamp.plusMinutes(3), a, "a real missing message")
+        val far = msg(filed[30].timestamp.plusMinutes(3), a, "a real missing message")
         val near = msg(filed[50].timestamp.plusHours(2), a, "a message near the deleted one")
         val r = find((kept + far + near).sortedBy { it.timestampIso }, rows(filed), baselineOf(filed))
         val byBody = r.gaps.associate { it.message.body to it.kind }
@@ -173,13 +173,85 @@ class GapFinderTest {
     }
 
     @Test
-    fun rowsOutsideTheExportSpanNeverPutAnythingInDoubt() {
+    fun rowsMoreThan26HoursOutsideTheExportSpanDoNotPutAnythingInDoubt() {
         val filed = chatOf(60)
         // The export starts at message 20: the archive's first twenty rows lie before it and are not "unexplained".
         val kept = filed.drop(20)
         val far = msg(filed[40].timestamp.plusMinutes(3), a, "a real missing message")
         val r = find((kept + far).sortedBy { it.timestampIso }, rows(filed), baselineOf(filed))
         assertEquals(listOf(GapKind.BETWEEN), r.gaps.map { it.kind })
+    }
+
+    @Test
+    fun aTwoMessageChatShiftedBackByFiveThirtyIsNeverCertain() {
+        // Both archived rows lie outside the export's span; they are still within 26 hours of both candidates.
+        val filed = listOf(msg(start.withHour(10).withMinute(0), a, "first"), msg(start.withHour(10).withMinute(10), b, "second"))
+        val shifted = filed.map { msg(it.timestamp.minusMinutes(330), it.sender, it.body) }
+        val r = find(shifted, rows(filed), baselineOf(filed))
+        assertEquals(2, r.gaps.size)
+        assertTrue(certain(r).isEmpty())
+    }
+
+    @Test
+    fun aOneMessageChatShiftedBackIsNeverCertain() {
+        val filed = listOf(msg(start.withHour(10).withMinute(0), a, "only"))
+        val shifted = listOf(msg(filed[0].timestamp.minusMinutes(330), a, "only"))
+        val r = find(shifted, rows(filed), baselineOf(filed))
+        assertEquals(1, r.gaps.size)
+        assertTrue(certain(r).isEmpty())
+    }
+
+    @Test
+    fun threeIdenticalOkMessagesCloseTogetherShiftedBackAreNeverCertain() {
+        val filed = (0 until 3).map { msg(start.plusMinutes(it * 2L), a, "ok") }
+        val shifted = filed.map { msg(it.timestamp.minusMinutes(330), it.sender, it.body) }
+        val r = find(shifted, rows(filed), baselineOf(filed))
+        assertTrue(certain(r).isEmpty())
+    }
+
+    @Test
+    fun tinyChatsShiftedEitherWayByUpTo26HoursAreNeverCertain() {
+        val rnd = Random(4242L)
+        repeat(500) { round ->
+            val n = 1 + rnd.nextInt(5)
+            val filed = (0 until n).map { i ->
+                msg(start.plusDays(3).plusMinutes(i * (1L + rnd.nextInt(9))), if (rnd.nextBoolean()) a else b, listOf("ok", "yes", "text $round-$i").random(rnd))
+            }.sortedBy { it.timestampIso }
+            val seen = HashMap<String, Int>()
+            val numbered = filed.map { m ->
+                val k = m.timestampIso.take(16) + m.sender + m.body
+                val occ = (seen[k] ?: 0) + 1
+                seen[k] = occ
+                msg(m.timestamp, m.sender, m.body, occ)
+            }
+            val d = (rnd.nextInt(209) - 104) * 15L
+            val export = numbered.map { msg(it.timestamp.plusMinutes(d), it.sender, it.body, it.occurrence) }
+            val r = find(export, rows(numbered), baselineOf(numbered))
+            assertTrue("round $round shift $d: ${certain(r).size} filed message(s) offered as missing", certain(r).isEmpty())
+        }
+    }
+
+    @Test
+    fun twentyScatteredDeletionsInATenThousandRowChatLeaveARealGapCertain() {
+        val filed = chatOf(10_000, stepMin = 97)
+        val deleted = (1..20).map { it * 500 }.toSet()
+        val kept = filed.filterIndexed { i, _ -> i !in deleted }
+        val far = msg(filed[5250].timestamp.plusMinutes(3), a, "a real missing message")
+        val r = find((kept + far).sortedBy { it.timestampIso }, rows(filed), baselineOf(filed))
+        assertFalse("20 deletions in 10,000 rows is not drift", r.drifted)
+        assertEquals(listOf(GapKind.BETWEEN), r.gaps.map { it.kind })
+    }
+
+    private fun swapDayAndMonth(m: ParsedMessage): ParsedMessage {
+        val t = m.timestamp
+        return if (t.dayOfMonth <= 12) msg(t.withDayOfMonth(1).withMonth(t.dayOfMonth).withDayOfMonth(t.monthValue), m.sender, m.body, m.occurrence) else m
+    }
+
+    @Test
+    fun anExportWithDayAndMonthSwappedOffersNoFiledMessageAsCertain() {
+        val filed = chatOf(700, from = LocalDateTime.of(2025, 1, 1, 8, 0), stepMin = 7 * 60)
+        val r = find(filed.map { swapDayAndMonth(it) }, rows(filed), baselineOf(filed))
+        assertTrue("${certain(r).size} filed message(s) offered as missing", certain(r).isEmpty())
     }
 
     @Test

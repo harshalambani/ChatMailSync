@@ -46,6 +46,18 @@ const val GAP_MAX_SHIFTS = 4
 const val GAP_LEFTOVER_MANY = 3
 
 /**
+ * ... and in a long chat the threshold grows with it: the larger of [GAP_LEFTOVER_MANY] and this percentage of
+ * the archived rows inside the export's span. A few messages deleted in WhatsApp over several years are normal in a
+ * 10,000-message chat and must not turn every in-between gap into "may already be filed" (the 26-hour rule around
+ * each unexplained row already covers ordinary drift). The catch-all is for odd drift that moves many rows far,
+ * such as day and month swapped, where a fifth or more of the rows go unexplained; two percent leaves a wide margin
+ * below that and above isolated deletions.
+ */
+const val GAP_LEFTOVER_PERCENT = 2
+
+private fun ceilPercent(n: Int, percent: Int): Int = (n.toLong() * percent + 99L).div(100L).toInt()
+
+/**
  * Most hash computations the shift search may spend in one call. The search is cheap on real chats (a time
  * pre-check discards nearly every try); this bound only matters when a chat has a message in almost every
  * minute. Running out is safe: the messages not searched yet are never matched, so their rows stay
@@ -86,7 +98,7 @@ class GapReport(
     val exportLastTs: String?,
     /** Archived rows inside the export's span that no message accounted for, after every match. */
     val leftoverRows: Int,
-    /** True when [leftoverRows] reached [GAP_LEFTOVER_MANY]: the chat drifted in a way not recognised. */
+    /** True when [leftoverRows] reached the many-unexplained threshold ([GAP_LEFTOVER_MANY], [GAP_LEFTOVER_PERCENT]): the chat drifted in a way not recognised. */
     val drifted: Boolean,
     /** Whole-chat shifts that were accepted, in minutes, as the amount added to an export time to reach the archived time (an export 5:30 ahead gives -330). */
     val shiftsMinutes: List<Int>,
@@ -362,15 +374,16 @@ fun findGaps(
         if (r.ts > archiveLast) archiveLast = r.ts
     }
     val leftoverInSpan = leftover.values.count { it.ts >= exportFirst && it.ts <= exportLast }
-    val drifted = leftoverInSpan >= GAP_LEFTOVER_MANY
+    val archivedInSpan = rows.count { it.ts >= exportFirst && it.ts <= exportLast }
+    val drifted = leftoverInSpan >= maxOf(GAP_LEFTOVER_MANY, ceilPercent(archivedInSpan, GAP_LEFTOVER_PERCENT))
     val nearStart: String? = try {
         LocalDateTime.parse(archiveFirst).minusMinutes(GAP_SHIFT_MAX_MINUTES.toLong()).format(GAP_TS_FORMAT)
     } catch (_: Exception) {
         null
     }
-    // Any single unexplained row inside the export's span puts every candidate within 26 hours of it in doubt.
-    val nearSecs = leftover.values.filter { it.ts >= exportFirst && it.ts <= exportLast }
-        .mapNotNull { epoch(it.ts) }.sorted().toLongArray()
+    // Any single unexplained row, inside or outside the export's span, puts every candidate within 26 hours of it in doubt.
+    // Rows just outside the span count too (an export shifted back lies wholly before its own rows).
+    val nearSecs = leftover.values.mapNotNull { epoch(it.ts) }.sorted().toLongArray()
     val reach = GAP_SHIFT_MAX_MINUTES * 60L
     fun nearUnexplained(ts: String): Boolean {
         if (nearSecs.isEmpty()) return false
