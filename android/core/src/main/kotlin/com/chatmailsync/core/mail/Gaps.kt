@@ -2,7 +2,7 @@ package com.chatmailsync.core.mail
 
 import java.io.File
 
-/**
+/*
  * UX-19: the repository-facing half of "fill in missing messages": what a chat's dedup mark is, the
  * gaps of one export, and the core functions the question screen of PR 2 will call. Nothing here
  * opens a mailbox, and nothing is wired to a screen yet.
@@ -101,18 +101,17 @@ private fun openGapsByChat(repo: StateRepository, inboxDir: File, appCutoff: Str
  * Every open question for the exports waiting in [inboxDir], one per chat. Read-only: nothing is written.
  * Several exports of one chat are merged by fingerprint, so a message in two files is counted once.
  */
-fun listGapQuestions(repo: StateRepository, inboxDir: File, appCutoff: String? = null): List<GapQuestion> =
-    openGapsByChat(repo, inboxDir, appCutoff).values.map { c ->
-        GapQuestion(
-            chatId = c.chatId,
-            displayName = repo.getChat(c.chatId)?.displayName ?: c.chatId,
-            archiveStartTs = c.archiveStart,
-            exportStartTs = c.exportStart,
-            before = c.kinds.values.count { it == GapKind.BEFORE },
-            between = c.kinds.values.count { it == GapKind.BETWEEN },
-            maybe = c.kinds.values.count { it == GapKind.MAYBE },
-        )
-    }
+fun listGapQuestions(repo: StateRepository, inboxDir: File, appCutoff: String? = null): List<GapQuestion> = openGapsByChat(repo, inboxDir, appCutoff).values.map { c ->
+    GapQuestion(
+        chatId = c.chatId,
+        displayName = repo.getChat(c.chatId)?.displayName ?: c.chatId,
+        archiveStartTs = c.archiveStart,
+        exportStartTs = c.exportStart,
+        before = c.kinds.values.count { it == GapKind.BEFORE },
+        between = c.kinds.values.count { it == GapKind.BETWEEN },
+        maybe = c.kinds.values.count { it == GapKind.MAYBE },
+    )
+}
 
 /**
  * Stores the answer for every open gap of [chatId]. With [add] false they are all stored as "skip". With

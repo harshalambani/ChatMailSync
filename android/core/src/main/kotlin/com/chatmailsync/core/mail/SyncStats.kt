@@ -36,6 +36,7 @@ class SyncStats {
     var chatsRecovered: Int = 0
     /** BUG-05: exports left in the inbox because they wait for a "same chat?" answer. Not in [asMap]. */
     var filesHeld: Int = 0
+
     /**
      * UX-19 (only with gap detection on): exports left in the inbox because they hold messages the app never
      * filed and the user has not answered yet. Its own number, not [filesHeld]: nothing waits on a rename.

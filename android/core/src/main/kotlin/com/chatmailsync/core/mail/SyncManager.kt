@@ -270,13 +270,14 @@ class SyncManager(
      * where the mark may be an archived message under its old fingerprint. UX-19: [approvedGaps] are the
      * fingerprints the user answered "add" for, which rule 2 then lets through.
      */
-    internal fun filterFor(chatId: String, all: List<ParsedMessage>, lastSyncedTs: String?, approvedGaps: Set<String> = emptySet()): FilterResult =
-        filterMessages(
+    internal fun filterFor(chatId: String, all: List<ParsedMessage>, lastSyncedTs: String?, approvedGaps: Set<String> = emptySet()): FilterResult {
+        return filterMessages(
             repo, all, chatId, lastSyncedTs, cutoffDate,
             exactMarkIsSkipped = repo.hasAliases(chatId),
             atMarkIsFiled = filedUnderOldFingerprint(chatId, all),
             approvedGaps = approvedGaps,
         )
+    }
 
     private fun parseAndFilter(file: File, chatId: String, lastSyncedTs: String?): Planned {
         val all = parseFile(file, chatId).toList()

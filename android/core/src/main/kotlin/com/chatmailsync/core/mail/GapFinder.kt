@@ -5,7 +5,7 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
-/**
+/*
  * UX-19: finding the messages of an export that the app never filed, and are older than the
  * chat's newest filed message (so [filterMessages] rule 2 skips them), or sit between filed ones.
  *
@@ -178,8 +178,7 @@ private fun epoch(ts: String): Long? = try {
     null
 }
 
-private fun isoOf(epochSecond: Long): String =
-    LocalDateTime.ofEpochSecond(epochSecond, 0, ZoneOffset.UTC).format(GAP_TS_FORMAT)
+private fun isoOf(epochSecond: Long): String = LocalDateTime.ofEpochSecond(epochSecond, 0, ZoneOffset.UTC).format(GAP_TS_FORMAT)
 
 private class Hit(val shiftMinutes: Int, val rowHash: String)
 

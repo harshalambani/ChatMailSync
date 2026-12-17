@@ -1,8 +1,6 @@
 package com.chatmailsync.core.mail
 
 import com.chatmailsync.core.mail.SyncTestSupport.newRepo
-import java.io.File
-import java.util.concurrent.CountDownLatch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -11,6 +9,8 @@ import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.util.concurrent.CountDownLatch
 
 /**
  * UX-19 (1 of 2): answers are stored, the switch changes nothing while off, and with it on the export waits for
@@ -24,8 +24,7 @@ class GapSyncTest {
     private val chat = "meera_iyer"
     private val fileName = "WhatsApp Chat with Meera Iyer.txt"
 
-    private fun text(vararg days: Int, who: String = "Meera Iyer") =
-        days.joinToString("\n") { "%02d/03/25, 09:00 - %s: message %d".format(it, who, it) } + "\n"
+    private fun text(vararg days: Int, who: String = "Meera Iyer") = days.joinToString("\n") { "%02d/03/25, 09:00 - %s: message %d".format(it, who, it) } + "\n"
 
     private fun ts(day: Int) = "2025-03-%02dT09:00:00".format(day)
 
@@ -37,13 +36,11 @@ class GapSyncTest {
         val db: String = File(root, "state.db").absolutePath
         val fake = FakeMailTransport()
 
-        fun write(vararg days: Int, name: String = fileName, who: String = "Meera Iyer") =
-            File(inbox, name).writeText(text(*days, who = who))
+        fun write(vararg days: Int, name: String = fileName, who: String = "Meera Iyer") = File(inbox, name).writeText(text(*days, who = who))
 
         fun exists(name: String = fileName) = File(inbox, name).exists()
 
-        fun sync(detect: Boolean, transport: MailTransport = fake, dryRun: Boolean = false, repoIn: StateRepository = repo) =
-            SyncManager(repoIn, transport, inbox, processed, dryRun = dryRun, sleeper = { }, detectGaps = detect).run()
+        fun sync(detect: Boolean, transport: MailTransport = fake, dryRun: Boolean = false, repoIn: StateRepository = repo) = SyncManager(repoIn, transport, inbox, processed, dryRun = dryRun, sleeper = { }, detectGaps = detect).run()
 
         fun q(sql: String, vararg cols: String) = SyncRunSupport.rows(db, sql, cols.toList())
 
@@ -375,11 +372,12 @@ class GapSyncTest {
 
     // -- The store ------------------------------------------------------------------------------
 
-    private fun gapRows(e: Env, chatId: String? = null) =
-        e.q(
-            "SELECT chat_id, hash, answer FROM gap_answers" + (if (chatId != null) " WHERE chat_id = '$chatId'" else ""),
-            "chat_id", "hash", "answer",
-        )
+    private fun gapRows(e: Env, chatId: String? = null) = e.q(
+        "SELECT chat_id, hash, answer FROM gap_answers" + (if (chatId != null) " WHERE chat_id = '$chatId'" else ""),
+        "chat_id",
+        "hash",
+        "answer",
+    )
 
     private fun storeEnv(): Env {
         val e = Env()

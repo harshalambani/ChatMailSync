@@ -1,12 +1,12 @@
 package com.chatmailsync.core.mail
 
-import java.time.LocalDateTime
-import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDateTime
+import kotlin.random.Random
 
 /**
  * UX-19: the pure gap finder. Synthetic chats only (Meera Iyer, Rohan Mehta). The rule under test: a
@@ -19,15 +19,12 @@ class GapFinderTest {
     private val b = "Rohan Mehta"
     private val start = LocalDateTime.of(2025, 3, 1, 9, 0)
 
-    private fun msg(at: LocalDateTime, sender: String, body: String, occ: Int = 1, chatId: String = chat) =
-        ParsedMessage(chatId, at, sender, body, null, occ)
+    private fun msg(at: LocalDateTime, sender: String, body: String, occ: Int = 1, chatId: String = chat) = ParsedMessage(chatId, at, sender, body, null, occ)
 
     /** [n] distinct messages, [stepMin] minutes apart, senders alternating. */
-    private fun chatOf(n: Int, from: LocalDateTime = start, stepMin: Long = 97, bodyPrefix: String = "text"): List<ParsedMessage> =
-        (0 until n).map { msg(from.plusMinutes(it * stepMin), if (it % 2 == 0) a else b, "$bodyPrefix $it") }
+    private fun chatOf(n: Int, from: LocalDateTime = start, stepMin: Long = 97, bodyPrefix: String = "text"): List<ParsedMessage> = (0 until n).map { msg(from.plusMinutes(it * stepMin), if (it % 2 == 0) a else b, "$bodyPrefix $it") }
 
-    private fun rowOf(m: ParsedMessage, legacy: Boolean = false) =
-        StateRepository.ArchivedRow(computeMessageHash(m.chatId, m.timestampIso, m.sender, m.body, m.occurrence), m.timestampIso, legacy)
+    private fun rowOf(m: ParsedMessage, legacy: Boolean = false) = StateRepository.ArchivedRow(computeMessageHash(m.chatId, m.timestampIso, m.sender, m.body, m.occurrence), m.timestampIso, legacy)
 
     private fun rows(ms: List<ParsedMessage>) = ms.map { rowOf(it) }
 
@@ -317,20 +314,27 @@ class GapFinderTest {
             var export: List<ParsedMessage> = filed
             when (drift) {
                 Drift.NONE -> Unit
+
                 Drift.SHIFT_ALL -> {
                     val d = (rnd.nextInt(104) + 1) * 15L * (if (rnd.nextBoolean()) 1 else -1)
                     export = filed.map { msg(it.timestamp.plusMinutes(d), it.sender, it.body, it.occurrence) }
                 }
+
                 Drift.RENAME -> export = filed.map { if (it.sender == b) msg(it.timestamp, "Rohan M.", it.body, it.occurrence) else it }
+
                 Drift.EDIT -> export = filed.map { if (rnd.nextInt(4) == 0) msg(it.timestamp, it.sender, it.body + " (edited)", it.occurrence) else it }
+
                 Drift.DELETE -> export = filed.filter { rnd.nextInt(10) >= 4 }
+
                 Drift.DROP_MEDIA -> export = filed.filter { !it.body.startsWith("ok") }
+
                 Drift.SHIFT_STRETCH -> {
                     val len = 3 + rnd.nextInt(8)
                     val from = rnd.nextInt(n - len)
                     val d = (rnd.nextInt(8) + 1) * 15L
                     export = filed.mapIndexed { i, m -> if (i in from until from + len) msg(m.timestamp.plusMinutes(d), m.sender, m.body, m.occurrence) else m }
                 }
+
                 Drift.MIXED -> {
                     val d = (rnd.nextInt(24) + 1) * 15L
                     export = filed.map {
