@@ -449,6 +449,7 @@ class GapFinderTest {
             var export: List<ParsedMessage> = filed
             when (drift) {
                 Drift.NONE -> Unit
+
                 Drift.SWAP -> export = filed.map { swapDayAndMonth(it) }
 
                 Drift.SHIFT_ALL -> {
