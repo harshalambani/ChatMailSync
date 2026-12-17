@@ -601,11 +601,17 @@ class GapSyncTest {
 
     private fun d(y: Int, m: Int, day: Int) = java.time.LocalDate.of(y, m, day)
 
-    private fun usLines(from: java.time.LocalDate, to: java.time.LocalDate): String = generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(to) }.flatMap { d ->
-            listOf(9, 10).map { h ->
-                "%02d/%02d/25, %02d:00 - Meera Iyer: message %d-%d".format(d.monthValue, d.dayOfMonth, h, d.monthValue * 100 + d.dayOfMonth, h)
+    private fun usLines(from: java.time.LocalDate, to: java.time.LocalDate): String {
+        val lines = ArrayList<String>()
+        var day = from
+        while (!day.isAfter(to)) {
+            for (h in listOf(9, 10)) {
+                lines.add("%02d/%02d/25, %02d:00 - Meera Iyer: message %d-%d".format(day.monthValue, day.dayOfMonth, h, day.monthValue * 100 + day.dayOfMonth, h))
             }
-        }.joinToString("\n") + "\n"
+            day = day.plusDays(1)
+        }
+        return lines.joinToString("\n") + "\n"
+    }
 
     private fun certainGaps(e: Env): List<Gap> = gapReportFor(e.repo, chat, parseFile(File(e.inbox, fileName), chat).toList(), null).gaps.filter { it.kind != GapKind.MAYBE }
 
