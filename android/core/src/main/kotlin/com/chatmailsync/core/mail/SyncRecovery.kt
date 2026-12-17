@@ -7,9 +7,15 @@ import java.io.File
  * finish the runs a crash left in the `pending` state before any new file is
  * started.
  *
- * Python behaviour kept on purpose, not as a fix (each is named in a test):
- *  - recovery does not apply the overlap rule (`last_synced_ts`); only the
- *    hash check and the cutoff decide what is still to send;
+ * UX-19: what is still to send is decided exactly as a fresh sync of the same file would decide it
+ * ([SyncManager.filterFor]): the same hash check, the same overlap mark (the chat's baseline, with the
+ * at-the-mark and linked-name handling of BUG-23 and BUG-24) and the same cutoff, plus the messages the user
+ * already answered "add" for. Before this, recovery applied only the hash check and the cutoff, so a resumed
+ * export also sent older messages nobody had asked for, and sent filed ones again when their fingerprint had
+ * drifted. A crashed FIRST sync still resumes and sends everything left (there is no mark yet), and a crashed
+ * later sync still sends every remaining new message exactly once.
+ *
+ * Python behaviour kept on purpose, not as a fix (named in a test):
  *  - recovery does not add to `filesSynced` or `messagesParsed`, only to
  *    `messagesSynced` / `messagesCutoff` / `filesFailed` / the omission lists.
  */
@@ -38,9 +44,6 @@ private fun SyncManager.recoverRun(run: SyncRun, stats: SyncStats): Boolean {
         return false
     }
 
-    // Hashes already pushed in this interrupted run.
-    val alreadyPushed = repo.getHashesForRun(runId)
-
     val allMessages: List<ParsedMessage>
     try {
         allMessages = parseFile(sourceFile, chatId).toList()
@@ -50,20 +53,14 @@ private fun SyncManager.recoverRun(run: SyncRun, stats: SyncStats): Boolean {
         return false
     }
 
-    // Remaining = not yet pushed in this run AND not in any earlier run AND not
-    // below the cutoff (a cutoff set after the run was interrupted still holds).
-    val cutoff = effectiveCutoff(repo, chatId, cutoffDate)
-    val remaining = ArrayList<ParsedMessage>()
-    var nCutoff = 0
-    for (msg in allMessages) {
-        val h = StateRepository.computeMessageHash(msg.chatId, msg.timestampIso, msg.sender, msg.body, msg.occurrence)
-        if (h in alreadyPushed || repo.isMessageFiled(msg)) continue
-        if (cutoff != null && cutoff.isNotEmpty() && msg.timestampIso < cutoff) {
-            nCutoff += 1
-            continue
-        }
-        remaining.add(msg)
-    }
+    // Remaining = what a fresh sync of this file would send now. A message delivered earlier in this run is
+    // already in the ledger (hashes are written per chunk), so the hash check skips it; the overlap mark
+    // skips older ones; a cutoff set after the run was interrupted still holds.
+    val baseline = baselineTs(chatId)
+    val approved = repo.gapAnswers(chatId).filterValues { it == StateRepository.GAP_ADD }.keys
+    val decided = filterFor(chatId, allMessages, baseline, approved)
+    val remaining: List<ParsedMessage> = decided.newMessages
+    val nCutoff = decided.cutoff
 
     val priorSynced = run.messagesSynced
     stats.messagesCutoff += nCutoff
@@ -82,7 +79,7 @@ private fun SyncManager.recoverRun(run: SyncRun, stats: SyncStats): Boolean {
             nCutoff,
         )
         recordChatSendersFor(repo, chatId, allMessages, emptyList())
-        removeDeliveredExport(sourceFile)
+        finishRecoveredExport(sourceFile, chatId, allMessages, stats)
         return true
     }
 
@@ -154,7 +151,8 @@ private fun SyncManager.recoverRun(run: SyncRun, stats: SyncStats): Boolean {
     val lastHash = StateRepository.computeMessageHash(last.chatId, last.timestampIso, last.sender, last.body, last.occurrence)
     repo.completeSyncRun(
         runId,
-        last.timestampIso,
+        // UX-19: an approved older message must not move the overlap mark back.
+        if (baseline != null && baseline > last.timestampIso) baseline else last.timestampIso,
         lastHash,
         allMessages.size,
         totalSynced,
@@ -163,7 +161,21 @@ private fun SyncManager.recoverRun(run: SyncRun, stats: SyncStats): Boolean {
     )
     // BUG-11: pushed counts were added per email; only the zero-count rows are ensured here.
     recordChatSendersFor(repo, chatId, allMessages, emptyList())
-    removeDeliveredExport(sourceFile)
+    finishRecoveredExport(sourceFile, chatId, allMessages, stats)
     stats.messagesSynced += remaining.size
     return true
+}
+
+/**
+ * PRIV-03 and UX-19: the recovered export is deleted, unless gap detection is on and it still holds gaps
+ * nobody has answered; then it stays and is counted as kept for gaps.
+ */
+private fun SyncManager.finishRecoveredExport(file: File, chatId: String, all: List<ParsedMessage>, stats: SyncStats) {
+    val open = if (detectGaps) gapReportFor(repo, chatId, all, cutoffDate).open.size else 0
+    if (open > 0) {
+        forgetPrescan(file)
+        noteKeptForGaps(file, open, stats)
+        return
+    }
+    removeDeliveredExport(file)
 }

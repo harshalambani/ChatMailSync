@@ -60,10 +60,10 @@ class SyncRecoveryTest {
         SyncRunSupport.rows(db, "SELECT error_message FROM sync_runs ORDER BY run_id", listOf("error_message"))
             .map { it[0] }
 
-    // -- Python behaviour kept on purpose, not as a fix (8.2) ---------------------------------
+    // -- UX-19: recovery decides exactly as a fresh sync of the file would ----------------------
 
     @Test
-    fun pythonBehaviourKeptOnPurpose_recoveryDoesNotApplyTheOverlapRule() {
+    fun recoveryAppliesTheOverlapRule_olderUnfiledDaysAreNotSent() {
         val s = setup()
         // A completed run puts the overlap mark at day 23.
         File(s.inbox, fileName).writeText(chatText(23))
@@ -79,11 +79,13 @@ class SyncRecoveryTest {
         File(s.inbox, fileName).writeText(chatText(20, 21, 23))
         val transport = CountingTransport()
         val stats = manager(s, transport).run()
-        // Days 20 and 21 are at or before the overlap mark, yet recovery sends them.
-        assertEquals(2, transport.insertCalls)
-        assertEquals(2, stats.messagesSynced)
+        // Days 20 and 21 are before the overlap mark, so recovery leaves them out, as a fresh sync would.
+        assertEquals(0, transport.insertCalls)
+        assertEquals(0, stats.messagesSynced)
         assertEquals(1, stats.chatsRecovered)
     }
+
+    // -- Python behaviour kept on purpose, not as a fix (8.2) ---------------------------------
 
     @Test
     fun pythonBehaviourKeptOnPurpose_recoveryDoesNotCountFilesSyncedOrMessagesParsed() {

@@ -45,6 +45,13 @@ class SyncManager(
      * A dry run never moves anything.
      */
     internal val unreadableDir: File? = null,
+    /**
+     * UX-19: look for messages of an export that the app never filed and that rule 2 would skip (see
+     * [findGaps]). Off by default and off in the app until the question screen exists. With it on, an export
+     * that still holds unanswered gaps is kept instead of deleted, and answered "add" gaps are sent in one
+     * ascending push once nothing is left unanswered. With it off nothing about a normal sync changes.
+     */
+    internal val detectGaps: Boolean = false,
 ) {
     /** The app-wide floor; a per-chat override beats it for that chat. */
     internal val cutoffDate: String? = normaliseCutoff(cutoffDate)
@@ -60,9 +67,28 @@ class SyncManager(
         val new: List<ParsedMessage>,
         val skipped: Int,
         val cutoff: Int,
+        /** UX-19: gaps in this export that the user has not answered (always 0 with gap detection off). */
+        val openGaps: Int = 0,
     )
 
     private val prescanCache = HashMap<String, Planned>()
+
+    /**
+     * UX-19: a plan made before crash recovery went out is stale once recovery has sent part of the export. When
+     * recovery leaves the export in the inbox (it still holds unanswered gaps), the file is planned afresh.
+     */
+    private val keptForGaps = HashSet<String>()
+
+    /** Counts an export kept for its gaps once per run, however many steps of the run look at it. */
+    internal fun noteKeptForGaps(file: File, openGaps: Int, stats: SyncStats) {
+        if (!keptForGaps.add(file.path)) return
+        stats.filesKeptForGaps += 1
+        stats.gapsOpen += openGaps
+    }
+
+    internal fun forgetPrescan(file: File) {
+        prescanCache.remove(file.path)
+    }
 
     /** BUG-05: per export path, whether it waits on a rename question. Decided once per run. */
     private val heldCache = HashMap<String, Boolean>()
@@ -100,12 +126,7 @@ class SyncManager(
      * names linked into it also honours the newest archived message, because the other party's
      * label changed with the rename and so those messages carry new fingerprints.
      */
-    private fun baselineTs(chatId: String): String? {
-        val runTs = repo.getLastSyncedTs(chatId)
-        if (!repo.hasAliases(chatId)) return runTs
-        val archived = repo.newestArchivedTs(chatId)
-        return listOfNotNull(runTs, archived).maxOrNull()
-    }
+    internal fun baselineTs(chatId: String): String? = baselineTsFor(repo, chatId)
 
     init {
         repo.initDb()
@@ -168,6 +189,7 @@ class SyncManager(
         emit(mapOf("type" to "total_messages", "n" to totalNewMessages))
 
         val stats = SyncStats()
+        keptForGaps.clear()
 
         // Step 1: recover interrupted runs before starting new ones.
         stats.chatsRecovered = recoverPending(stats)
@@ -226,7 +248,7 @@ class SyncManager(
      * BUG-24: for a chat with linked names, the export messages whose OLD fingerprint (before the
      * rename relabelled a party) is already in the ledger. Only those may be skipped at the mark.
      */
-    private fun filedUnderOldFingerprint(chatId: String, all: List<ParsedMessage>): ((ParsedMessage) -> Boolean)? {
+    internal fun filedUnderOldFingerprint(chatId: String, all: List<ParsedMessage>): ((ParsedMessage) -> Boolean)? {
         if (!repo.hasAliases(chatId)) return null
         val filed = java.util.IdentityHashMap<ParsedMessage, Boolean>()
         for ((oldHash, m) in matchedOldHashes(repo, chatId, all, repo.hashesForChat(chatId))) {
@@ -242,16 +264,40 @@ class SyncManager(
         return { m -> filed.containsKey(m) }
     }
 
-    private fun parseAndFilter(file: File, chatId: String, lastSyncedTs: String?): Planned {
-        val all = parseFile(file, chatId).toList()
-        // BUG-23: a message exactly at the mark goes to the hash check, except in a chat with
-        // linked names, where the mark may be an archived message under its old fingerprint.
-        val f = filterMessages(
+    /**
+     * The one decision of which messages of [all] are new, used by a normal sync and by crash recovery alike.
+     * BUG-23: a message exactly at the mark goes to the hash check, except in a chat with linked names,
+     * where the mark may be an archived message under its old fingerprint. UX-19: [approvedGaps] are the
+     * fingerprints the user answered "add" for, which rule 2 then lets through.
+     */
+    internal fun filterFor(chatId: String, all: List<ParsedMessage>, lastSyncedTs: String?, approvedGaps: Set<String> = emptySet()): FilterResult =
+        filterMessages(
             repo, all, chatId, lastSyncedTs, cutoffDate,
             exactMarkIsSkipped = repo.hasAliases(chatId),
             atMarkIsFiled = filedUnderOldFingerprint(chatId, all),
+            approvedGaps = approvedGaps,
         )
-        return Planned(all, f.newMessages, f.skipped, f.cutoff)
+
+    private fun parseAndFilter(file: File, chatId: String, lastSyncedTs: String?): Planned {
+        val all = parseFile(file, chatId).toList()
+        // UX-19: with detection on, the gaps decide which older messages may go out (only once every one is answered).
+        val report = if (detectGaps && !lastSyncedTs.isNullOrEmpty()) gapReportFor(repo, chatId, all, cutoffDate) else GapReport.EMPTY
+        val approved = if (report.open.isEmpty()) report.approved.map { it.hash }.toSet() else emptySet()
+        val f = filterFor(chatId, all, lastSyncedTs, approved)
+        return Planned(all, f.newMessages, f.skipped, f.cutoff, report.open.size)
+    }
+
+    /**
+     * PRIV-03 and UX-19: deletes a delivered export, unless it still holds gaps nobody has answered. Then
+     * it stays in the inbox and is counted apart from [SyncStats.filesHeld].
+     */
+    private fun finishExport(file: File, openGaps: Int, stats: SyncStats) {
+        if (detectGaps && openGaps > 0) {
+            noteKeptForGaps(file, openGaps, stats)
+            emit(mapOf("type" to "gaps_pending"))
+            return
+        }
+        removeDeliveredExport(file)
     }
 
     // ------------------------------------------------------------------
@@ -306,6 +352,21 @@ class SyncManager(
 
         val lastTs = baselineTs(chatId)
 
+        // UX-19 (detection on only): an export with nothing new that still has unanswered gaps is left exactly
+        // as it is: no run row, nothing sent, nothing deleted. It is parsed here, before a run row exists.
+        var peeked: Planned? = null
+        if (detectGaps) {
+            peeked = prescanCache.remove(file.path) ?: try {
+                parseAndFilter(file, chatId, lastTs)
+            } catch (_: Exception) {
+                null
+            }
+            if (peeked != null && peeked.all.isNotEmpty() && peeked.new.isEmpty() && peeked.openGaps > 0) {
+                finishExport(file, peeked.openGaps, stats)
+                return
+            }
+        }
+
         var runId: Long? = null
         if (!dryRun) {
             repo.markOccurrenceSince() // BUG-24: before the first run that numbers copies
@@ -313,7 +374,7 @@ class SyncManager(
         }
 
         val planned = try {
-            prescanCache.remove(file.path) ?: parseAndFilter(file, chatId, lastTs)
+            peeked ?: prescanCache.remove(file.path) ?: parseAndFilter(file, chatId, lastTs)
         } catch (exc: Exception) {
             val raw = exc.message.orEmpty()
             stats.filesFailed += 1
@@ -354,7 +415,7 @@ class SyncManager(
                 repo.completeSyncRun(runId, lastTs, null, all.size, 0, nSkipped, nCutoff)
                 recordChatSendersFor(repo, chatId, all, emptyList())
             }
-            removeDeliveredExport(file)
+            finishExport(file, planned.openGaps, stats)
             return
         }
 
@@ -457,13 +518,16 @@ class SyncManager(
 
         val last = new.last()
         val lastHash = StateRepository.computeMessageHash(last.chatId, last.timestampIso, last.sender, last.body, last.occurrence)
-        repo.completeSyncRun(rid, last.timestampIso, lastHash, all.size, new.size, nSkipped, nCutoff)
+        // UX-19: a push made of approved older messages must not move the overlap mark back. (Every other
+        // push holds only messages at or after the mark, so there the larger of the two is the message's own time.)
+        val markTs = if (lastTs != null && lastTs > last.timestampIso) lastTs else last.timestampIso
+        repo.completeSyncRun(rid, markTs, lastHash, all.size, new.size, nSkipped, nCutoff)
         // BUG-11: pushed counts were added per email; only the zero-count rows for
         // senders with nothing new are ensured here (INSERT OR IGNORE).
         recordChatSendersFor(repo, chatId, all, emptyList())
 
-        // Delete the export only after everything succeeded (PRIV-03).
-        removeDeliveredExport(file)
+        // Delete the export only after everything succeeded (PRIV-03); UX-19: unless it still holds unanswered gaps.
+        finishExport(file, planned.openGaps, stats)
 
         stats.filesSynced += 1
         stats.messagesSynced += new.size

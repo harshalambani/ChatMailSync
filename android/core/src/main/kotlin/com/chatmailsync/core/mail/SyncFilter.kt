@@ -53,6 +53,9 @@ fun effectiveCutoff(repo: StateRepository, chatId: String, appCutoff: String?): 
  * the same minute is new, so a Stop between two emails of a renamed chat no longer drops it.
  * Rule 3 stays `<`: the cutoff names an instant, and a message stamped exactly at
  * midnight of the chosen day is on the day the user asked for.
+ *
+ * UX-19: [approvedGaps] holds the fingerprints the user answered "add" for. Rule 2 alone does not skip
+ * such a message; it is judged by the cutoff like any other. Empty (the default) changes nothing.
  */
 fun filterMessages(
     repo: StateRepository,
@@ -62,6 +65,7 @@ fun filterMessages(
     appCutoff: String?,
     exactMarkIsSkipped: Boolean = false,
     atMarkIsFiled: ((ParsedMessage) -> Boolean)? = null,
+    approvedGaps: Set<String> = emptySet(),
 ): FilterResult {
     val cutoff = effectiveCutoff(repo, chatId, appCutoff)
     val new = mutableListOf<ParsedMessage>()
@@ -76,7 +80,10 @@ fun filterMessages(
             (
                 msg.timestampIso < lastSyncedTs ||
                     (exactMarkIsSkipped && msg.timestampIso == lastSyncedTs && (atMarkIsFiled?.invoke(msg) ?: true))
-                )
+                ) &&
+            // UX-19: the one thing that lets rule 2 pass a message: the user answered "add" for exactly this fingerprint.
+            // It is not filed (rule 1 ran), and the cutoff below still applies to it.
+            !(approvedGaps.isNotEmpty() && StateRepository.computeMessageHash(msg.chatId, msg.timestampIso, msg.sender, msg.body, msg.occurrence) in approvedGaps)
         ) {
             skipped++
             continue

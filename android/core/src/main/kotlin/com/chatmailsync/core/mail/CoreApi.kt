@@ -730,6 +730,66 @@ class CoreApi(
     }
 
     // ------------------------------------------------------------------
+    // UX-19: messages of an export that the app never filed (not on any screen yet)
+    // ------------------------------------------------------------------
+
+    /**
+     * Every open question about missing messages for the exports in the inbox, one per chat; several exports
+     * of one chat are merged by fingerprint. Read-only. [cutoffDate] is the app-wide floor, as for [sync].
+     */
+    fun gapQuestions(cutoffDate: String? = null): List<Map<String, Any?>> = guarded {
+        listGapQuestions(ready(), paths.inboxDir, normaliseCutoff(cutoffDate)).map {
+            linkedMapOf<String, Any?>(
+                "chat_id" to it.chatId,
+                "display_name" to it.displayName,
+                "archive_start" to it.archiveStartTs,
+                "export_start" to it.exportStartTs,
+                "before" to it.before,
+                "between" to it.between,
+                "maybe" to it.maybe,
+            )
+        }
+    }
+
+    /**
+     * Answers one chat's open gaps: "add" (with or without the may-already-be-filed group) or "skip". Refused at
+     * once, changing nothing, while a sync holds the lock (never waits), like [reset]. `{"ok", "added", "skipped", "error"}`.
+     */
+    fun answerGaps(chatIdOrName: String, add: Boolean, includeMaybe: Boolean = false, cutoffDate: String? = null): Map<String, Any?> = guarded {
+        if (!syncLock.tryLock()) return@guarded syncRunningResult() + mapOf("added" to 0, "skipped" to 0)
+        try {
+            val r = ready()
+            val chat = r.resolveChat(chatIdOrName)
+                ?: return@guarded linkedMapOf("ok" to false, "added" to 0, "skipped" to 0, "error" to noChat(chatIdOrName))
+            val counts = com.chatmailsync.core.mail.answerGaps(r, paths.inboxDir, normaliseCutoff(cutoffDate), chat.chatId, add, includeMaybe)
+            linkedMapOf("ok" to true, "added" to counts.added, "skipped" to counts.skipped, "error" to null)
+        } finally {
+            syncLock.unlock()
+        }
+    }
+
+    /** How many messages of this chat the user chose to leave out. `{"ok", "skipped", "error"}`. */
+    fun skippedGapCount(chatIdOrName: String): Map<String, Any?> = guarded {
+        val r = ready()
+        val chat = r.resolveChat(chatIdOrName)
+            ?: return@guarded linkedMapOf("ok" to false, "skipped" to 0, "error" to noChat(chatIdOrName))
+        linkedMapOf("ok" to true, "skipped" to com.chatmailsync.core.mail.countSkippedGaps(r, chat.chatId), "error" to null)
+    }
+
+    /** Forgets this chat's "leave out" answers so they are asked about again. Refused while a sync runs. */
+    fun clearSkippedGaps(chatIdOrName: String): Map<String, Any?> = guarded {
+        if (!syncLock.tryLock()) return@guarded syncRunningResult() + mapOf("cleared" to 0)
+        try {
+            val r = ready()
+            val chat = r.resolveChat(chatIdOrName)
+                ?: return@guarded linkedMapOf("ok" to false, "cleared" to 0, "error" to noChat(chatIdOrName))
+            linkedMapOf("ok" to true, "cleared" to com.chatmailsync.core.mail.clearSkippedGaps(r, chat.chatId), "error" to null)
+        } finally {
+            syncLock.unlock()
+        }
+    }
+
+    // ------------------------------------------------------------------
     // Per-chat cutoff override
     // ------------------------------------------------------------------
 
