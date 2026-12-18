@@ -68,9 +68,30 @@ class Ux19DifferencesTest {
     }
 
     @Test
-    fun aDifferenceForAnotherStepOrScenarioChangesNothing() {
-        assertEquals("x", Ux19Differences.expected(Ux19Differences.all, "recovery_ignores_the_overlap_rule step 1", "inserts", "x"))
-        assertEquals("x", Ux19Differences.expected(Ux19Differences.all, Ux19Differences.LABEL, "events", "x"))
+    fun aDifferenceForAnotherStepOrFieldChangesNothing() {
+        assertEquals(null, Ux19Differences.lookup(Ux19Differences.all, "recovery_ignores_the_overlap_rule step 1", "inserts"))
+        assertEquals(null, Ux19Differences.lookup(Ux19Differences.all, Ux19Differences.LABEL, "events"))
         assertTrue(Ux19Differences.all.size == 1)
+    }
+
+    private fun compareFails(golden: Any?, actual: Any?, field: String = "runs", label: String = "some_scenario step 1"): Boolean = try {
+        Ux19Differences.compare("x", Ux19Differences.all, label, field, golden, actual)
+        false
+    } catch (_: AssertionError) {
+        true
+    }
+
+    @Test
+    fun anUnlistedFieldKeepsTheStructuredComparison() {
+        // Equal rows pass.
+        assertEquals(false, compareFails(listOf(listOf<String?>("a", null)), listOf(listOf<String?>("a", null))))
+        // A SQL NULL against the text "null" must fail (the same printed text).
+        assertEquals(true, compareFails(listOf(listOf<String?>("a", null)), listOf(listOf<String?>("a", "null"))))
+        // Cells that join to the same text but split differently must fail.
+        assertEquals(true, compareFails(listOf(listOf<String?>("a, b", "c")), listOf(listOf<String?>("a", "b, c"))))
+        // An int stat against the same digits as text must fail.
+        assertEquals(true, compareFails(2, "2", "stats.messages_synced"))
+        // The same holds in the one scenario that has listed fields, for a field it does not list.
+        assertEquals(true, compareFails(listOf(listOf<String?>("a", null)), listOf(listOf<String?>("a", "null")), "chats", Ux19Differences.LABEL))
     }
 }

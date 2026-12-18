@@ -126,12 +126,7 @@ internal object SyncRunSupport {
                         val actual = got[k]
                         when (v) {
                             is JsonNode.Arr -> assertEquals("$label $k", v.items.map { it.asString() }, actual)
-
-                            else -> assertEquals(
-                                "$label $k",
-                                Ux19Differences.expected(differences, label, "stats.$k", v.asInt().toString()),
-                                actual.toString(),
-                            )
+                            else -> Ux19Differences.compare("$label $k", differences, label, "stats.$k", v.asInt(), actual)
                         }
                     }
                     if (zeroMsg) {
@@ -141,7 +136,7 @@ internal object SyncRunSupport {
                         assertTrue("$label text (BUG-12)", stats.toString().contains("failed=1"))
                     } else {
                         assertEquals("$label stats keys", want.keys, got.keys)
-                        assertEquals("$label text", Ux19Differences.expected(differences, label, "statsText", step["statsText"].asString()), stats.toString())
+                        Ux19Differences.compare("$label text", differences, label, "statsText", step["statsText"].asString(), stats.toString())
                     }
                 }
 
@@ -150,7 +145,7 @@ internal object SyncRunSupport {
                     step["events"].asArr().items.map { eventText(it) },
                     events.map { eventText(it) },
                 )
-                assertEquals("$label inserts", Ux19Differences.expected(differences, label, "inserts", step["inserts"].asInt().toString()), transport.insertCalls.toString())
+                Ux19Differences.compare("$label inserts", differences, label, "inserts", step["inserts"].asInt(), transport.insertCalls)
 
                 val d = dump(dbPath, inbox, processed)
                 val ws = step["state"]
@@ -159,9 +154,9 @@ internal object SyncRunSupport {
                     assertEquals("$label runs (BUG-12)", listOf("failed"), d.runs.map { it[2] })
                     assertEquals("$label run reason (BUG-12)", listOf(true), d.runs.map { r -> r.any { it == "no messages found in this export" } })
                 } else {
-                    assertEquals("$label runs", Ux19Differences.expected(differences, label, "runs", asRows(ws["runs"]).toString()), d.runs.toString())
+                    Ux19Differences.compare("$label runs", differences, label, "runs", asRows(ws["runs"]), d.runs)
                 }
-                assertEquals("$label hashes", Ux19Differences.expected(differences, label, "hashes", asRows(ws["hashes"]).toString()), d.hashes.toString())
+                Ux19Differences.compare("$label hashes", differences, label, "hashes", asRows(ws["hashes"]), d.hashes)
                 val wantChats = Bug11Differences.chats[label]
                 if (wantChats != null) {
                     assertEquals("$label chats (BUG-11)", wantChats, d.chats.toString())
@@ -172,9 +167,9 @@ internal object SyncRunSupport {
                 if (wantSenders != null) {
                     assertEquals("$label senders (BUG-11)", wantSenders, d.senders.toString())
                 } else {
-                    assertEquals("$label senders", Ux19Differences.expected(differences, label, "senders", asRows(ws["senders"]).toString()), d.senders.toString())
+                    Ux19Differences.compare("$label senders", differences, label, "senders", asRows(ws["senders"]), d.senders)
                 }
-                assertEquals("$label appState", Ux19Differences.expected(differences, label, "appState", asRows(ws["appState"]).toString()), d.appState.toString())
+                Ux19Differences.compare("$label appState", differences, label, "appState", asRows(ws["appState"]), d.appState)
                 if (name == ZERO_MESSAGE_SCENARIO) {
                     assertEquals("$label inbox (BUG-12)", listOf("WhatsApp Chat with Meera Iyer.txt", "notes.md", "pic.jpg"), d.inbox)
                 } else assertEquals("$label inbox", ws["inbox"].asArr().items.map { it.asString() }, d.inbox)

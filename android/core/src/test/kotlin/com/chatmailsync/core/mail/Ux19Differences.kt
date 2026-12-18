@@ -49,10 +49,19 @@ internal object Ux19Differences {
         ),
     )
 
-    /** The value to compare: the golden's, or this port's new one when [label]/[field] is listed (the golden must still hold the old one). */
-    fun expected(differences: Map<String, Map<String, Diff>>, label: String, field: String, golden: String): String {
-        val d = differences[label]?.get(field) ?: return golden
-        assertEquals("$label $field: the golden no longer holds the old value", d.old, golden)
-        return d.new
+    fun lookup(differences: Map<String, Map<String, Diff>>, label: String, field: String): Diff? = differences[label]?.get(field)
+
+    /**
+     * Compares [actual] with [golden]. A field that is NOT listed keeps the original structured comparison (types, nulls and
+     * list shape all count). Only a listed field is compared as text, and then the golden must still hold the old value.
+     */
+    fun compare(message: String, differences: Map<String, Map<String, Diff>>, label: String, field: String, golden: Any?, actual: Any?) {
+        val d = lookup(differences, label, field)
+        if (d == null) {
+            assertEquals(message, golden, actual)
+        } else {
+            assertEquals("$message: the golden no longer holds the old value", d.old, golden.toString())
+            assertEquals(message, d.new, actual.toString())
+        }
     }
 }
