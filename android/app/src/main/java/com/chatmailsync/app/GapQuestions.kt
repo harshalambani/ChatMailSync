@@ -19,6 +19,9 @@ internal const val GAP_BUTTON_ADD = "Add them"
 internal fun skippedGapsLabel(n: Int): String = "Skipped older messages: $n"
 internal const val GAP_UNDO_TEXT = "Ask again"
 
+/** Shown when the answer could not be saved (same wording as the same-chat question). */
+internal const val GAP_ANSWER_FAILED_TEXT = "Couldn't save your answer. Please try again."
+
 /** The "a chat is waiting" notice for an export kept for this question (a background check). */
 internal const val GAP_NOTICE_TEXT = "Open Chat Mail Sync to choose whether to add older messages it never filed."
 
@@ -62,7 +65,7 @@ internal fun gapAnswerArgs(choice: GapChoice, maybeTicked: Boolean): Pair<Boolea
  * Stores the answer for a chat through the core and says whether it worked. A refusal (a sync is running) or an
  * error leaves the question open, so it comes back; nothing is dropped.
  */
-internal fun saveGapAnswer(answer: () -> Map<String, Any?>, log: (String) -> Unit): Boolean = try {
+internal fun saveGapAnswer(answer: () -> Map<String, Any?>, log: (String) -> Unit = {}): Boolean = try {
     answer()["ok"] == true
 } catch (e: Exception) {
     log("gap answer failed: ${e.javaClass.simpleName}")

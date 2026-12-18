@@ -1286,12 +1286,9 @@ fun ChatMailApp(
         fun answer(choice: GapChoice) {
             val (add, includeMaybe) = gapAnswerArgs(choice, maybeTicked)
             Thread {
-                val ok = saveGapAnswer(
-                    { ChatMailApplication.core(context).answerGaps(gChat, add, includeMaybe, gapCutoff) },
-                    { Log.w("MainActivity", it) },
-                )
+                val ok = saveGapAnswer({ ChatMailApplication.core(context).answerGaps(gChat, add, includeMaybe, gapCutoff) })
                 android.os.Handler(android.os.Looper.getMainLooper()).post {
-                    if (!ok) android.widget.Toast.makeText(context, LINK_ANSWER_FAILED_TEXT, android.widget.Toast.LENGTH_LONG).show()
+                    if (!ok) android.widget.Toast.makeText(context, GAP_ANSWER_FAILED_TEXT, android.widget.Toast.LENGTH_LONG).show()
                     link.gapTick++
                 }
             }.start()

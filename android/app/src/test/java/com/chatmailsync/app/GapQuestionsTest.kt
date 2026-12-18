@@ -199,6 +199,11 @@ class GapQuestionsTest {
     }
 
     @Test
+    fun theFailureTextMatchesTheSameChatOne() {
+        assertEquals(LINK_ANSWER_FAILED_TEXT, GAP_ANSWER_FAILED_TEXT)
+    }
+
+    @Test
     fun theLabelsAreThoseApproved() {
         assertEquals("Add missing messages?", GAP_DIALOG_TITLE)
         assertEquals("Before the archive starts", GAP_BEFORE_LABEL)
