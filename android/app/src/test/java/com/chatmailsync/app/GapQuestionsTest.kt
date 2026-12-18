@@ -219,4 +219,32 @@ class GapQuestionsTest {
         val src = java.io.File(appMainSourceDir(), "ChatMailApplication.kt").readText()
         assertTrue(src.contains("detectGaps = true"))
     }
+
+    // -- The instrumented test leaves nothing behind (a leaked chat made RouteSmokeTest see two rows) ------------
+
+    private fun gapUiTestSource(): String {
+        val rel = "src/androidTest/java/com/chatmailsync/app/GapQuestionRotationUiTest.kt"
+        val f = generateSequence(java.io.File("").absoluteFile) { it.parentFile }
+            .flatMap { sequenceOf(java.io.File(it, rel), java.io.File(it, "app/$rel")) }
+            .first { it.isFile }
+        return f.readText()
+    }
+
+    @Test
+    fun theGapUiTestDeletesItsSeededChatBeforeAndAfterAndChecksItIsGone() {
+        val src = gapUiTestSource()
+        assertTrue(src.substringAfter("@Before").substringBefore("@After").contains("removeSeededChat()"))
+        val after = src.substringAfter("@After").substringBefore("@Test")
+        assertTrue(after.contains("removeSeededChat()"))
+        assertTrue(after.contains("getChat(SEEDED_ID)"))
+        assertTrue(after.contains("assertNull"))
+    }
+
+    @Test
+    fun theGapUiTestSeedsANameNoOtherAndroidTestSeeds() {
+        val src = gapUiTestSource()
+        assertTrue(src.contains("WhatsApp Chat with Tara Deshpande.txt"))
+        assertFalse(src.contains("with Meera Iyer"))
+        assertFalse(src.contains("with Rohan Mehta"))
+    }
 }

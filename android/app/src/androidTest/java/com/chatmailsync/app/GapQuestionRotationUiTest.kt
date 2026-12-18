@@ -12,6 +12,7 @@ import com.chatmailsync.core.mail.extractChatInfo
 import com.chatmailsync.core.mail.parseFile
 import org.junit.After
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -28,11 +29,18 @@ class GapQuestionRotationUiTest {
     @get:Rule
     val rule = createEmptyComposeRule()
 
+    private companion object {
+        const val SEEDED_FILE = "WhatsApp Chat with Tara Deshpande.txt"
+        val SEEDED_ID: String = extractChatInfo(SEEDED_FILE).chatId
+    }
+
     private var scenario: ActivityScenario<MainActivity>? = null
 
     @Before
     fun setUp() {
         AppScreenSupport.clearInbox()
+        // A crashed earlier run must not poison this one.
+        removeSeededChat()
         seedChatWithOlderMessagesInTheExport()
     }
 
@@ -41,25 +49,34 @@ class GapQuestionRotationUiTest {
         scenario?.let { AppScreenSupport.unrotate(it) }
         scenario?.close()
         AppScreenSupport.clearInbox()
+        removeSeededChat()
         AppScreenSupport.prefs(firstRunDone = true)
+        // Nothing may stay in the app's state DB for the next test class (a leftover chat shows as a second list row).
+        assertNull("the seeded chat was left behind", repo().getChat(SEEDED_ID))
     }
+
+    private fun repo(): StateRepository {
+        val db = ChatMailApplication.core(AppScreenSupport.context).paths.stateDbPath
+        return StateRepository { AndroidStateDb(db) }.also { it.initDb() }
+    }
+
+    /** Also clears the chat's runs, message hashes and gap answers. */
+    private fun removeSeededChat() = repo().deleteChat(SEEDED_ID)
 
     private fun line(day: Int, who: String, text: String) = "%02d/03/24, 09:00 - %s: %s".format(day, who, text)
 
     /** The archive holds days 20 to 22; the export now waiting also holds days 5 and 8 (before) and nothing similar. */
     private fun seedChatWithOlderMessagesInTheExport() {
-        val name = "WhatsApp Chat with Meera Iyer.txt"
-        val id = extractChatInfo(name).chatId
+        val name = SEEDED_FILE
+        val id = SEEDED_ID
         val inbox = ChatMailApplication.inboxDir(AppScreenSupport.context)
-        val later = listOf(20, 21, 22).joinToString("\n") { line(it, "Meera Iyer", "Gap check later $it") } + "\n"
-        val older = listOf(5, 8).joinToString("\n") { line(it, "Meera Iyer", "Gap check older $it") } + "\n"
+        val later = listOf(20, 21, 22).joinToString("\n") { line(it, "Tara Deshpande", "Gap check later $it") } + "\n"
+        val older = listOf(5, 8).joinToString("\n") { line(it, "Tara Deshpande", "Gap check older $it") } + "\n"
         val archived = File(inbox, "seed.txt")
         archived.writeText(later)
 
-        val db = ChatMailApplication.core(AppScreenSupport.context).paths.stateDbPath
-        val repo = StateRepository { AndroidStateDb(db) }
-        repo.initDb()
-        repo.upsertChat(id, "Meera Iyer", name)
+        val repo = repo()
+        repo.upsertChat(id, "Tara Deshpande", name)
         val run = repo.startSyncRun(id)
         val entries = parseFile(archived, id).toList().map {
             StateRepository.HashEntry(
