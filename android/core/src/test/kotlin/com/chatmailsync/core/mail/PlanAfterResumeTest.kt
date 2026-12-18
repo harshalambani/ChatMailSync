@@ -1,13 +1,13 @@
 package com.chatmailsync.core.mail
 
 import com.chatmailsync.core.mail.SyncTestSupport.newRepo
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
 
 /** BUG-31: the plan made before an interrupted run is resumed must not be used after the resume sent part of the file. */
 class PlanAfterResumeTest {
