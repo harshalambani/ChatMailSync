@@ -150,6 +150,18 @@ class StateRepository(
                 PRIMARY KEY (chat_id, message_id, message_hash)
             );
 
+            -- UX-19 (Kotlin only): the user's answer to "add the messages the app never filed?", one row per
+            -- MESSAGE (its fingerprint), so a fill that stops or crashes halfway carries on with exactly the
+            -- approved ones. [answer] is 'add' or 'skip'. Fingerprints only: no text, name or number.
+            -- Created by IF NOT EXISTS: an existing database just gains the table, no data changes.
+            CREATE TABLE IF NOT EXISTS gap_answers (
+                chat_id     TEXT NOT NULL,
+                hash        TEXT NOT NULL,
+                answer      TEXT NOT NULL CHECK(answer IN ('add', 'skip')),
+                answered_at TEXT NOT NULL,
+                PRIMARY KEY (chat_id, hash)
+            );
+
             CREATE INDEX IF NOT EXISTS idx_message_hashes_chat  ON message_hashes(chat_id);
             CREATE INDEX IF NOT EXISTS idx_sync_runs_chat       ON sync_runs(chat_id);
             CREATE INDEX IF NOT EXISTS idx_sync_runs_status     ON sync_runs(status);
@@ -175,6 +187,10 @@ class StateRepository(
 
         /** Most bound values one statement may carry (SQLITE_MAX_VARIABLE_NUMBER before 3.32). */
         internal const val MAX_BOUND_VALUES: Int = 999
+
+        /** UX-19: the two answers a stored gap can have. */
+        const val GAP_ADD: String = "add"
+        const val GAP_SKIP: String = "skip"
 
         const val SELF_SENDER_OVERRIDE: String = "self_sender_override"
         const val SELF_SENDER_LEARNED: String = "self_sender_learned"
@@ -746,6 +762,68 @@ class StateRepository(
         since == null || at == null || at < since
     }
 
+    /** UX-19: one archived row as the gap finder needs it: fingerprint, message time, and whether it predates numbering of copies. */
+    class ArchivedRow(val hash: String, val ts: String, val legacy: Boolean)
+
+    /**
+     * UX-19: every archived row of [chatId]. Fingerprints and times only; no text exists to read. A row
+     * is [ArchivedRow.legacy] under the same rule as [isLegacyRow] (filed by a run that started before
+     * copies were numbered, or that cannot be told).
+     */
+    fun archivedRows(chatId: String): List<ArchivedRow> = withDb { db ->
+        val since = db.query("SELECT value FROM app_state WHERE key = ?", listOf(OCCURRENCE_SINCE_KEY))
+            .firstOrNull()?.get("value") as String?
+        db.query(
+            "SELECT h.hash AS hash, h.message_ts AS ts, r.started_at AS started_at FROM message_hashes h " +
+                "LEFT JOIN sync_runs r ON r.run_id = h.run_id WHERE h.chat_id = ?",
+            listOf(chatId),
+        ).map {
+            val started = it["started_at"] as String?
+            ArchivedRow(it["hash"] as String, it["ts"] as String, since == null || started == null || started < since)
+        }
+    }
+
+    // -----------------------------------------------------------------
+    // UX-19: answers to "add the messages the app never filed?"
+    // -----------------------------------------------------------------
+
+    /** The stored answers of [chatId]: fingerprint to "add" or "skip". */
+    fun gapAnswers(chatId: String): Map<String, String> = withDb { db ->
+        db.query("SELECT hash, answer FROM gap_answers WHERE chat_id = ?", listOf(chatId))
+            .associate { (it["hash"] as String) to (it["answer"] as String) }
+    }
+
+    /** Stores [answers] (fingerprint to "add" or "skip") for [chatId] in one transaction; a repeat overwrites. */
+    fun setGapAnswers(chatId: String, answers: Map<String, String>) {
+        require(answers.values.all { it == GAP_ADD || it == GAP_SKIP }) { "an answer is add or skip" }
+        val now = clock()
+        withDb { db ->
+            for ((hash, answer) in answers) {
+                db.exec(
+                    "INSERT INTO gap_answers (chat_id, hash, answer, answered_at) VALUES (?, ?, ?, ?) " +
+                        "ON CONFLICT(chat_id, hash) DO UPDATE SET answer = excluded.answer, answered_at = excluded.answered_at",
+                    listOf(chatId, hash, answer, now),
+                )
+            }
+        }
+    }
+
+    /** How many of [chatId]'s stored answers are [answer]. */
+    fun countGapAnswers(chatId: String, answer: String): Int = withDb { db ->
+        (
+            db.query(
+                "SELECT COUNT(*) AS n FROM gap_answers WHERE chat_id = ? AND answer = ?",
+                listOf(chatId, answer),
+            ).first()["n"] as Number
+            ).toInt()
+    }
+
+    /** Forgets [chatId]'s answers that are [answer]; those messages become open questions again. Returns how many. */
+    fun clearGapAnswers(chatId: String, answer: String): Int = withDb { db ->
+        db.exec("DELETE FROM gap_answers WHERE chat_id = ? AND answer = ?", listOf(chatId, answer))
+        (db.query("SELECT changes() AS n").first()["n"] as Number).toInt()
+    }
+
     data class HashEntry(val hash: String, val chatId: String, val messageTs: String, val runId: Long)
 
     fun insertMessageHashes(entries: List<HashEntry>) {
@@ -935,6 +1013,8 @@ class StateRepository(
         withDb { db ->
             db.exec("DELETE FROM message_hashes WHERE chat_id = ?", listOf(chatId))
             db.exec("DELETE FROM sync_runs WHERE chat_id = ?", listOf(chatId))
+            // UX-19: the answers are about messages of the history that was just forgotten.
+            db.exec("DELETE FROM gap_answers WHERE chat_id = ?", listOf(chatId))
             db.exec(
                 """
                 UPDATE chats
@@ -963,7 +1043,7 @@ class StateRepository(
 
     /**
      * UX-18: [resetChat] for every chat, in ONE transaction: all chats or none. It clears exactly what
-     * [resetChat] clears (message hashes, sync runs, and the three thread fields with updated_at) and
+     * [resetChat] clears (message hashes, sync runs, gap answers, and the three thread fields with updated_at) and
      * nothing else: the chats rows, cutoffs, senders, links, declines and pending records stay. With
      * archived mail and no confirmation it throws [MailboxNotClearedError] and changes nothing.
      * Returns (chats reset, archived messages forgotten). Opens no mail connection.
@@ -980,6 +1060,7 @@ class StateRepository(
         if (!confirmedMailboxCleared && archived > 0) throw MailboxNotClearedError("all chats", archived)
         db.exec("DELETE FROM message_hashes WHERE chat_id IN (SELECT chat_id FROM chats)", emptyList())
         db.exec("DELETE FROM sync_runs WHERE chat_id IN (SELECT chat_id FROM chats)", emptyList())
+        db.exec("DELETE FROM gap_answers WHERE chat_id IN (SELECT chat_id FROM chats)", emptyList())
         db.exec(
             """
             UPDATE chats
@@ -1140,6 +1221,10 @@ class StateRepository(
             } else {
                 -1L
             }
+            // UX-19: answers are keyed by fingerprint, and these rows change their fingerprint and chat here. Gaps
+            // are never offered for the shared record, so none should exist; clearing both ids guarantees no
+            // answer about a message of the old record can survive into the new chat.
+            db.exec("DELETE FROM gap_answers WHERE chat_id = ? OR chat_id = ?", listOf(legacyId, newChatId))
             var moved = 0
             for (e in entries) {
                 val runId = if (isOldRow(e)) oldRun else freshRun
@@ -1168,6 +1253,7 @@ class StateRepository(
             db.exec("DELETE FROM sync_runs WHERE chat_id = ?", listOf(chatId))
             db.exec("DELETE FROM chat_cutoffs WHERE chat_id = ?", listOf(chatId))
             db.exec("DELETE FROM chat_senders WHERE chat_id = ?", listOf(chatId))
+            db.exec("DELETE FROM gap_answers WHERE chat_id = ?", listOf(chatId))
             db.exec("DELETE FROM chats WHERE chat_id = ?", listOf(chatId))
         }
     }

@@ -36,6 +36,17 @@ class SyncStats {
     var chatsRecovered: Int = 0
     /** BUG-05: exports left in the inbox because they wait for a "same chat?" answer. Not in [asMap]. */
     var filesHeld: Int = 0
+
+    /**
+     * UX-19 (only with gap detection on): exports left in the inbox because they hold messages the app never
+     * filed and the user has not answered yet. Its own number, not [filesHeld]: nothing waits on a rename.
+     * Not in [asMap].
+     */
+    var filesKeptForGaps: Int = 0
+
+    /** UX-19: how many unanswered messages those kept exports hold in all. Not in [asMap]. */
+    var gapsOpen: Int = 0
+
     /** BUG-19: failed files moved out of the queue because their chat text cannot be read. Not in [asMap]. */
     var filesUnreadable: Int = 0
     val errors: MutableList<String> = mutableListOf()

@@ -48,7 +48,7 @@ internal object SyncRunSupport {
     private const val ZERO_MESSAGE_SCENARIO = "other_files_ignored_and_empty_chat_is_up_to_date"
 
     /** Run every scenario of [g] and compare each step with the Python result. */
-    fun checkScenarios(tmp: TemporaryFolder, g: JsonNode) {
+    fun checkScenarios(tmp: TemporaryFolder, g: JsonNode, differences: Map<String, Map<String, Ux19Differences.Diff>> = Ux19Differences.all) {
         for (sc in g["scenarios"].asArr().items) {
             val name = sc["name"].asString()
             val root = tmp.newFolder(name)
@@ -126,7 +126,7 @@ internal object SyncRunSupport {
                         val actual = got[k]
                         when (v) {
                             is JsonNode.Arr -> assertEquals("$label $k", v.items.map { it.asString() }, actual)
-                            else -> assertEquals("$label $k", v.asInt(), actual)
+                            else -> Ux19Differences.compare("$label $k", differences, label, "stats.$k", v.asInt(), actual)
                         }
                     }
                     if (zeroMsg) {
@@ -136,7 +136,7 @@ internal object SyncRunSupport {
                         assertTrue("$label text (BUG-12)", stats.toString().contains("failed=1"))
                     } else {
                         assertEquals("$label stats keys", want.keys, got.keys)
-                        assertEquals("$label text", step["statsText"].asString(), stats.toString())
+                        Ux19Differences.compare("$label text", differences, label, "statsText", step["statsText"].asString(), stats.toString())
                     }
                 }
 
@@ -145,7 +145,7 @@ internal object SyncRunSupport {
                     step["events"].asArr().items.map { eventText(it) },
                     events.map { eventText(it) },
                 )
-                assertEquals("$label inserts", step["inserts"].asInt(), transport.insertCalls)
+                Ux19Differences.compare("$label inserts", differences, label, "inserts", step["inserts"].asInt(), transport.insertCalls)
 
                 val d = dump(dbPath, inbox, processed)
                 val ws = step["state"]
@@ -153,15 +153,23 @@ internal object SyncRunSupport {
                     // BUG-12: Python completes the run; Kotlin fails it with a plain reason.
                     assertEquals("$label runs (BUG-12)", listOf("failed"), d.runs.map { it[2] })
                     assertEquals("$label run reason (BUG-12)", listOf(true), d.runs.map { r -> r.any { it == "no messages found in this export" } })
-                } else assertEquals("$label runs", asRows(ws["runs"]), d.runs)
-                assertEquals("$label hashes", asRows(ws["hashes"]), d.hashes)
+                } else {
+                    Ux19Differences.compare("$label runs", differences, label, "runs", asRows(ws["runs"]), d.runs)
+                }
+                Ux19Differences.compare("$label hashes", differences, label, "hashes", asRows(ws["hashes"]), d.hashes)
                 val wantChats = Bug11Differences.chats[label]
-                if (wantChats != null) assertEquals("$label chats (BUG-11)", wantChats, d.chats.toString())
-                else assertEquals("$label chats", asRows(ws["chats"]), d.chats)
+                if (wantChats != null) {
+                    assertEquals("$label chats (BUG-11)", wantChats, d.chats.toString())
+                } else {
+                    assertEquals("$label chats", asRows(ws["chats"]), d.chats)
+                }
                 val wantSenders = Bug11Differences.senders[label]
-                if (wantSenders != null) assertEquals("$label senders (BUG-11)", wantSenders, d.senders.toString())
-                else assertEquals("$label senders", asRows(ws["senders"]), d.senders)
-                assertEquals("$label appState", asRows(ws["appState"]), d.appState)
+                if (wantSenders != null) {
+                    assertEquals("$label senders (BUG-11)", wantSenders, d.senders.toString())
+                } else {
+                    Ux19Differences.compare("$label senders", differences, label, "senders", asRows(ws["senders"]), d.senders)
+                }
+                Ux19Differences.compare("$label appState", differences, label, "appState", asRows(ws["appState"]), d.appState)
                 if (name == ZERO_MESSAGE_SCENARIO) {
                     assertEquals("$label inbox (BUG-12)", listOf("WhatsApp Chat with Meera Iyer.txt", "notes.md", "pic.jpg"), d.inbox)
                 } else assertEquals("$label inbox", ws["inbox"].asArr().items.map { it.asString() }, d.inbox)

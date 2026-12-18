@@ -743,6 +743,23 @@ private fun mergeRows(src: StateDb, dst: StateDb): MergeCounts {
         )
     }
 
+    // UX-19: answers about missing messages travel too (fingerprints only). A bundle from an older app
+    // has no such table, which is fine. This device's own answer stands.
+    val gapRows = try {
+        src.query("SELECT chat_id, hash, answer, answered_at FROM gap_answers")
+    } catch (_: StateDbException) {
+        emptyList()
+    }
+    for (row in gapRows) {
+        // A backup is user-editable input: a row that breaks the table's own rules is left out, never aborts the restore.
+        if (row["chat_id"] !is String || row["hash"] !is String || row["answered_at"] !is String) continue
+        if (row["answer"] != StateRepository.GAP_ADD && row["answer"] != StateRepository.GAP_SKIP) continue
+        dst.exec(
+            "INSERT OR IGNORE INTO gap_answers (chat_id, hash, answer, answered_at) VALUES (?, ?, ?, ?)",
+            listOf(row["chat_id"], row["hash"], row["answer"], row["answered_at"]),
+        )
+    }
+
     var hashesAdded = 0
     var after = Long.MIN_VALUE
     while (true) {
