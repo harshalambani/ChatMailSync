@@ -10,13 +10,13 @@ import com.chatmailsync.app.AppScreenSupport.waitGone
 import com.chatmailsync.core.mail.StateRepository
 import com.chatmailsync.core.mail.extractChatInfo
 import com.chatmailsync.core.mail.parseFile
-import java.io.File
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 
 /**
  * UX-19 (2 of 2): "Add missing messages?" on the real MainActivity. Ask me later keeps the question hidden across a

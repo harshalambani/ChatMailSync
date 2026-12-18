@@ -31,8 +31,7 @@ internal fun gapQuestionKey(q: Map<String, Any?>): String = "gap|${q["chat_id"]}
 internal fun gapCount(q: Map<String, Any?>, field: String): Int = (q[field] as? Number)?.toInt() ?: 0
 
 /** The first open gap question whose chat is not snoozed, or null. */
-internal fun pickOpenGapQuestion(questions: List<Map<String, Any?>>, snoozed: Set<String>): Map<String, Any?>? =
-    questions.firstOrNull { gapQuestionKey(it) !in snoozed }
+internal fun pickOpenGapQuestion(questions: List<Map<String, Any?>>, snoozed: Set<String>): Map<String, Any?>? = questions.firstOrNull { gapQuestionKey(it) !in snoozed }
 
 /** The unticked box is only offered when something may already be filed. */
 internal fun showMaybeBox(q: Map<String, Any?>): Boolean = gapCount(q, "maybe") > 0
@@ -40,8 +39,7 @@ internal fun showMaybeBox(q: Map<String, Any?>): Boolean = gapCount(q, "maybe") 
 internal fun maybeBoxLabel(n: Int): String = "Also add $n that may already be filed with different wording"
 
 /** Queued file names that hold an open gap question (the Home row says "Waiting for your answer"). */
-internal fun gapWaitingFiles(questions: List<Map<String, Any?>>): Set<String> =
-    questions.flatMap { q -> (q["file_names"] as? List<*>).orEmpty().mapNotNull { (it as? String)?.let { n -> File(n).name } } }.toSet()
+internal fun gapWaitingFiles(questions: List<Map<String, Any?>>): Set<String> = questions.flatMap { q -> (q["file_names"] as? List<*>).orEmpty().mapNotNull { (it as? String)?.let { n -> File(n).name } } }.toSet()
 
 /** Reopening from the Home row clears the snooze of every chat that has a question in this file. */
 internal fun reopenGapFor(snoozed: Set<String>, questions: List<Map<String, Any?>>, fileName: String): Set<String> {
@@ -64,11 +62,9 @@ internal fun gapAnswerArgs(choice: GapChoice, maybeTicked: Boolean): Pair<Boolea
  * Stores the answer for a chat through the core and says whether it worked. A refusal (a sync is running) or an
  * error leaves the question open, so it comes back; nothing is dropped.
  */
-internal fun saveGapAnswer(answer: () -> Map<String, Any?>, log: (String) -> Unit): Boolean =
-    try {
-        answer()["ok"] == true
-    } catch (e: Exception) {
-        log("gap answer failed: ${e.javaClass.simpleName}")
-        false
-    }
-
+internal fun saveGapAnswer(answer: () -> Map<String, Any?>, log: (String) -> Unit): Boolean = try {
+    answer()["ok"] == true
+} catch (e: Exception) {
+    log("gap answer failed: ${e.javaClass.simpleName}")
+    false
+}
