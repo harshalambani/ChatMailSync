@@ -69,6 +69,12 @@ fun ChatDetailScreen(
         }
     }
 
+    // UX-19: how many older messages the user chose to leave out ("No, skip"), and the undo that asks again.
+    var skippedGaps by remember { mutableStateOf(0) }
+    LaunchedEffect(chatId, syncInProgress) {
+        skippedGaps = ChatMailApplication.core(context).skippedGapCount(chatId).long("skipped")?.toInt() ?: 0
+    }
+
     LaunchedEffect(chatId) {
         chat = loadChatSummaries().find { it.chatId == chatId }
         // Null here means "no override", which is the same empty field as
@@ -252,6 +258,25 @@ fun ChatDetailScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    }
+
+                    if (skippedGaps > 0) {
+                        // UX-19: the chat's older messages were left out on purpose. The undo forgets that, so the next
+                        // sync asks again. The core refuses it during a sync, so the button is off then.
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                skippedGapsLabel(skippedGaps),
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            TextButton(
+                                onClick = {
+                                    ChatMailApplication.core(context).clearSkippedGaps(chatId)
+                                    skippedGaps = ChatMailApplication.core(context).skippedGapCount(chatId).long("skipped")?.toInt() ?: 0
+                                },
+                                enabled = !syncInProgress,
+                            ) { Text(GAP_UNDO_TEXT) }
+                        }
                     }
 
                     OutlinedButton(

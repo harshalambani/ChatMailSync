@@ -48,6 +48,7 @@ class ChatMailApplication : Application() {
                 openDb = { AndroidStateDb(it) },
                 redact = { SecretStore.getSecret(ctx, AppPrefs.getImapPasswordSecretKey()) },
                 appVersion = BuildConfig.VERSION_NAME,
+                detectGaps = true,
             )
         }
 

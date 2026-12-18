@@ -57,6 +57,8 @@ data class GapQuestion(
     val before: Int,
     val between: Int,
     val maybe: Int,
+    /** Names of the inbox exports that hold these gaps (for the Home queue row); never shown as a chat name. */
+    val fileNames: List<String> = emptyList(),
 )
 
 /** What answering a chat did: how many messages are now approved to be added, and how many are to be left out. */
@@ -71,6 +73,7 @@ private fun moreCautious(a: GapKind, b: GapKind): GapKind = when {
 /** The open (unanswered) gaps of every export waiting in [inboxDir], per chat, merged by fingerprint. */
 private class ChatGaps(val chatId: String, var archiveStart: String, var exportStart: String) {
     val kinds = LinkedHashMap<String, GapKind>()
+    val files = LinkedHashSet<String>()
 }
 
 private fun openGapsByChat(repo: StateRepository, inboxDir: File, appCutoff: String?): LinkedHashMap<String, ChatGaps> {
@@ -84,6 +87,7 @@ private fun openGapsByChat(repo: StateRepository, inboxDir: File, appCutoff: Str
             val open = report.open
             if (open.isEmpty()) continue
             val acc = out.getOrPut(chatId) { ChatGaps(chatId, report.archiveFirstTs ?: "", report.exportFirstTs ?: "") }
+            acc.files.add(file.name)
             if (report.exportFirstTs != null && report.exportFirstTs < acc.exportStart) acc.exportStart = report.exportFirstTs
             for (g in open) {
                 // The same message in two exports is one question; if the exports disagree on how sure it is, the doubtful reading wins.
@@ -110,6 +114,7 @@ fun listGapQuestions(repo: StateRepository, inboxDir: File, appCutoff: String? =
         before = c.kinds.values.count { it == GapKind.BEFORE },
         between = c.kinds.values.count { it == GapKind.BETWEEN },
         maybe = c.kinds.values.count { it == GapKind.MAYBE },
+        fileNames = c.files.toList(),
     )
 }
 

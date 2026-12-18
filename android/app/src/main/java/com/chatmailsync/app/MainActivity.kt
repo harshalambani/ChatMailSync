@@ -16,8 +16,10 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -26,6 +28,7 @@ import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -1256,6 +1259,72 @@ fun ChatMailApp(
     // of the three is the one actually in flight.
     val anySyncRunning = manualSyncRunning || autoSyncRunning || checkNowRunning
 
+    // ---- UX-19: "Add missing messages?" ---------------------------------
+    // New messages go out as always. Older ones the app never filed become ONE question per chat; nothing older is
+    // sent before an answer. The question is read from the core after every sync and after every answer, and "Ask me
+    // later" keeps it in the one saved snooze set (so a rotation does not bring it back).
+    val gapCutoff = AppPrefs.getCutoffDate(context)
+    LaunchedEffect(inbox.inboxFiles, link.linkTick, link.gapTick, anySyncRunning) {
+        link.gapQuestions = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                ChatMailApplication.core(context).gapQuestions(gapCutoff)
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+    }
+    // One question at a time, and the "same chat?" question comes first. Not while a sync runs (the core would refuse the answer).
+    val openGapQuestion = if (openLinkQuestion == null && !anySyncRunning) pickOpenGapQuestion(link.gapQuestions, link.linkSnoozed) else null
+    if (openGapQuestion != null) {
+        val gChat = openGapQuestion["chat_id"] as String
+        val gName = openGapQuestion["display_name"] as String
+        val gKey = gapQuestionKey(openGapQuestion)
+        val gBefore = gapCount(openGapQuestion, "before")
+        val gBetween = gapCount(openGapQuestion, "between")
+        val gMaybe = gapCount(openGapQuestion, "maybe")
+        var maybeTicked by remember(gChat) { mutableStateOf(false) }
+        fun answer(choice: GapChoice) {
+            val (add, includeMaybe) = gapAnswerArgs(choice, maybeTicked)
+            Thread {
+                val ok = saveGapAnswer({ ChatMailApplication.core(context).answerGaps(gChat, add, includeMaybe, gapCutoff) })
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    if (!ok) android.widget.Toast.makeText(context, GAP_ANSWER_FAILED_TEXT, android.widget.Toast.LENGTH_LONG).show()
+                    link.gapTick++
+                }
+            }.start()
+        }
+        AlertDialog(
+            // Back acts like "Ask me later" (nothing is stored); a tap outside does nothing.
+            onDismissRequest = { link.linkSnoozed = snoozePair(link.linkSnoozed, gKey) },
+            properties = androidx.compose.ui.window.DialogProperties(dismissOnClickOutside = false),
+            title = { Text(GAP_DIALOG_TITLE) },
+            text = {
+                Column {
+                    Text("\"$gName\" has older messages in its export that were never added to your mailbox.")
+                    Spacer(Modifier.height(12.dp))
+                    Text("$GAP_BEFORE_LABEL: $gBefore")
+                    Text("$GAP_BETWEEN_LABEL: $gBetween")
+                    if (gMaybe > 0) {
+                        Spacer(Modifier.height(12.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = maybeTicked, onCheckedChange = { maybeTicked = it })
+                            Text(maybeBoxLabel(gMaybe))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { answer(GapChoice.ADD) }) { Text(GAP_BUTTON_ADD) }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { link.linkSnoozed = snoozePair(link.linkSnoozed, gKey) }) { Text(GAP_BUTTON_LATER) }
+                    TextButton(onClick = { answer(GapChoice.SKIP) }) { Text(GAP_BUTTON_SKIP) }
+                }
+            },
+        )
+    }
+
     // Dedicated, always-present status row (this is a sync app — the real
     // estate is worth it) instead of burying "is a sync running right now"
     // inside whichever tab happens to be open. Priority: a manual Home sync
@@ -1338,7 +1407,7 @@ fun ChatMailApp(
         onThemeModeChange = onThemeModeChange,
         workManager = workManager,
         anySyncRunning = anySyncRunning,
-        waitingNames = waitingNames,
+        waitingNames = waitingNames + gapWaitingFiles(link.gapQuestions),
     )
     val navActions = NavActions(
         connectWithStages = ::connectWithStages,

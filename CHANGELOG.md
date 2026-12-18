@@ -4,6 +4,12 @@ This file was started with the 2.2.0 release. Earlier releases are described
 by their own commits and tags (`git log`, `git tag -l`) and by the per-release
 notes in `fastlane/metadata/android/en-US/changelogs/`.
 
+## Unreleased
+
+- UX-19: when an export holds older messages the app never filed (from before the archive starts, or missing in between), the app now asks once per chat, "Add missing messages?", instead of skipping them silently. It shows the two counts and an unticked box for any that may already be filed with different wording. "Add them", "No, skip" and "Ask me later" do what they say; "No, skip" is remembered and can be undone from the chat page ("Skipped older messages"). New messages still go out as before, and nothing older is sent before you answer. A background check posts the "waiting for your answer" notice for this question too, and Help and the user guide explain it (#247 and this change).
+- UX-19: crash recovery of an interrupted run now decides exactly as a fresh sync of the same file would, so it no longer re-sends older messages nobody approved (#247).
+- BUG-31: after an interrupted run is resumed, the rest of the sync plans each file again, so a resume that failed partway no longer makes the same sync send those messages a second time (#248).
+
 ## 3.0.8
 
 Released 2026-12-10 (versionCode 54). Settings is reordered with a new Troubleshooting screen, the Settings paths in Help are taps, a new export saved under an earlier file name is picked up, and Sync progress shows an overall line. The privacy policy and Help now list all ten mail commands the app sends; everything else is checks, documentation and toolchain updates.

@@ -48,6 +48,8 @@ class CoreApi(
     private val sleeper: Sleeper = SystemSleeper,
     /** CUT-02: the app's version, stamped into every archived email's index (Python: set_app_version). */
     private val appVersion: String = UNKNOWN_VERSION,
+    /** UX-19: whether a sync looks for older messages the app never filed and leaves such an export for a question. Off unless the app asks. */
+    private val detectGaps: Boolean = false,
 ) {
     val paths: RootPaths = RootPaths(root)
 
@@ -352,6 +354,11 @@ class CoreApi(
     var lastSyncFilesUnreadable: Int = 0
         private set
 
+    /** UX-19: exports the last [sync] left in the inbox because they hold missing older messages to ask about (0 before any sync). */
+    @Volatile
+    var lastSyncFilesKeptForGaps: Int = 0
+        private set
+
     /**
      * `sync` (android_api.py:302): one full pass over the inbox. [onProgress] gets the
      * files_total / total_messages / syncing / chunk / file_done events, with the secret
@@ -379,12 +386,14 @@ class CoreApi(
             if (externalStop?.invoke() == true) {
                 lastSyncFilesHeld = 0
                 lastSyncFilesUnreadable = 0
+                lastSyncFilesKeptForGaps = 0
                 return stoppedBeforeStart()
             }
         }
         try {
             lastSyncFilesHeld = 0
             lastSyncFilesUnreadable = 0
+            lastSyncFilesKeptForGaps = 0
             return runLocked(transport, chunkSize, dryRun, chatFilter, onProgress, trigger, cutoffDate, externalStop)
         } finally {
             syncLock.unlock()
@@ -435,6 +444,7 @@ class CoreApi(
                 redact = redact(),
                 sleeper = sleeper,
                 appVersion = appVersion,
+                detectGaps = detectGaps,
             )
         }
         activeTransport = transport
@@ -449,6 +459,7 @@ class CoreApi(
         // UX-02: kept out of the result map (it must match Python's keys); the app reads it here.
         lastSyncFilesHeld = stats.filesHeld
         lastSyncFilesUnreadable = stats.filesUnreadable
+        lastSyncFilesKeptForGaps = stats.filesKeptForGaps
         return LinkedHashMap(stats.asMap()).also { it["stopped"] = stopped }
     }
 
@@ -747,6 +758,7 @@ class CoreApi(
                 "before" to it.before,
                 "between" to it.between,
                 "maybe" to it.maybe,
+                "file_names" to it.fileNames,
             )
         }
     }
