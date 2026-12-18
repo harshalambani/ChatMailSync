@@ -444,6 +444,39 @@ fun findGaps(
         }
         return lo < nearSecs.size && nearSecs[lo] <= sec + reach
     }
+    // A date swap together with a time shift is not recognised (neither step matches it). When every date of the export, or every
+    // unexplained row, has a day of 12 or lower, a swap is possible, so a candidate lying near an unexplained row WITH ITS DAY AND
+    // MONTH EXCHANGED is in doubt (the rows are swapped, not the candidate, so a shift across midnight still lines up).
+    fun dayOf(ts: String): Int = ts.substring(8, 10).toIntOrNull() ?: 99
+    val swapPossible = leftover.isNotEmpty() &&
+        (messages.all { it.timestamp.dayOfMonth <= 12 } || leftover.values.all { dayOf(it.ts) <= 12 })
+    val swappedSecs: LongArray = if (!swapPossible) {
+        LongArray(0)
+    } else {
+        leftover.values.mapNotNull { r ->
+            val t = try {
+                LocalDateTime.parse(r.ts)
+            } catch (_: Exception) {
+                null
+            }
+            if (t == null || t.dayOfMonth > 12 || t.dayOfMonth == t.monthValue) {
+                null
+            } else {
+                t.withMonth(1).withDayOfMonth(1).withMonth(t.dayOfMonth).withDayOfMonth(t.monthValue).toEpochSecond(ZoneOffset.UTC)
+            }
+        }.sorted().toLongArray()
+    }
+    fun swappedNearUnexplained(m: ParsedMessage): Boolean {
+        if (swappedSecs.isEmpty() || m.timestamp.dayOfMonth > 12) return false
+        val sec = m.timestamp.toEpochSecond(ZoneOffset.UTC)
+        var lo = 0
+        var hi = swappedSecs.size
+        while (lo < hi) {
+            val mid = (lo + hi) ushr 1
+            if (swappedSecs[mid] < sec - reach) lo = mid + 1 else hi = mid
+        }
+        return lo < swappedSecs.size && swappedSecs[lo] <= sec + reach
+    }
     val leftoverMinutes = HashSet<String>()
     for (r in leftover.values) leftoverMinutes.add(r.ts.take(16))
     var filedKeys: HashSet<String>? = null
@@ -465,6 +498,7 @@ fun findGaps(
             (ts.take(16) + "\u0000" + m.sender + "\u0000" + m.body) in keys -> GapKind.MAYBE
             drifted && (nearStart == null || ts >= nearStart) -> GapKind.MAYBE
             nearUnexplained(ts) -> GapKind.MAYBE
+            swappedNearUnexplained(m) -> GapKind.MAYBE
             ts < archiveFirst -> GapKind.BEFORE
             else -> GapKind.BETWEEN
         }

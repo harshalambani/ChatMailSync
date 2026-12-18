@@ -274,13 +274,32 @@ class GapFinderTest {
     }
 
     @Test
-    fun aDayMonthSwapTogetherWithATimeShiftIsAKnownResidualThatIsAtLeastReportedAsDrifted() {
-        // KNOWN RESIDUAL (reported, not fixed): neither step recognises both at once, so a few rows can still be offered as certain.
-        val filed = (0 until 60).map { i -> msg(LocalDateTime.of(2025, 3, 1, 9, 0).plusHours(i * 5L), if (i % 2 == 0) a else b, "swap-shift $i") }
+    fun aDayMonthSwapTogetherWithATimeShiftIsNeverCertain() {
+        // Filed correctly. The export is a short file (every day 12 or lower) read in the other date order AND 5:30 off.
+        val filed = (0 until 40).map { i -> msg(LocalDateTime.of(2025, 3, 1, 9, 0).plusHours(i * 5L), if (i % 2 == 0) a else b, "swap-shift $i") }
         val export = filed.map { m -> swapDayAndMonth(m).let { msg(it.timestamp.plusMinutes(330), it.sender, it.body) } }
+        assertTrue(export.all { it.timestamp.dayOfMonth <= 12 })
         val r = find(export, rows(filed), baselineOf(filed))
-        assertTrue(r.drifted)
-        assertEquals(0, r.swappedDateMatches)
+        assertTrue(certain(r).isEmpty())
+    }
+
+    @Test
+    fun aDayMonthSwapTogetherWithATimeShiftTheOtherWayIsNeverCertain() {
+        val filed = (0 until 40).map { i -> msg(LocalDateTime.of(2025, 3, 1, 9, 0).plusHours(i * 5L), if (i % 2 == 0) a else b, "swap-shift-back $i") }
+        val export = filed.map { m -> swapDayAndMonth(m).let { msg(it.timestamp.minusMinutes(210), it.sender, it.body) } }
+        val r = find(export, rows(filed), baselineOf(filed))
+        assertTrue(certain(r).isEmpty())
+    }
+
+    @Test
+    fun anExportWithADayAboveTwelveAndNoSwapStillGetsItsRealGapsAsCertain() {
+        val filed = (0 until 40).map { i -> msg(LocalDateTime.of(2025, 3, 10, 9, 0).plusHours(i * 5L), if (i % 2 == 0) a else b, "late $i") }
+        val older = chatOf(10, LocalDateTime.of(2025, 2, 1, 9, 0), 61, "older")
+        val missingBetween = listOf(msg(filed[10].timestamp.plusMinutes(100), a, "between"))
+        val r = find(older + (filed + missingBetween).sortedBy { it.timestampIso }, rows(filed), baselineOf(filed))
+        assertEquals(10, r.count(GapKind.BEFORE))
+        assertEquals(1, r.count(GapKind.BETWEEN))
+        assertEquals(0, r.count(GapKind.MAYBE))
     }
 
     @Test
