@@ -444,6 +444,7 @@ fun findGaps(
         }
         return lo < nearSecs.size && nearSecs[lo] <= sec + reach
     }
+
     // A date swap together with a time shift is not recognised (neither step matches it). When every date of the export, or every
     // unexplained row, has a day of 12 or lower, a swap is possible, so a candidate lying near an unexplained row WITH ITS DAY AND
     // MONTH EXCHANGED is in doubt (the rows are swapped, not the candidate, so a shift across midnight still lines up).

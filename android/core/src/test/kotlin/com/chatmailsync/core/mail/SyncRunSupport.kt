@@ -126,6 +126,7 @@ internal object SyncRunSupport {
                         val actual = got[k]
                         when (v) {
                             is JsonNode.Arr -> assertEquals("$label $k", v.items.map { it.asString() }, actual)
+
                             else -> assertEquals(
                                 "$label $k",
                                 Ux19Differences.expected(differences, label, "stats.$k", v.asInt().toString()),
@@ -157,14 +158,22 @@ internal object SyncRunSupport {
                     // BUG-12: Python completes the run; Kotlin fails it with a plain reason.
                     assertEquals("$label runs (BUG-12)", listOf("failed"), d.runs.map { it[2] })
                     assertEquals("$label run reason (BUG-12)", listOf(true), d.runs.map { r -> r.any { it == "no messages found in this export" } })
-                } else assertEquals("$label runs", Ux19Differences.expected(differences, label, "runs", asRows(ws["runs"]).toString()), d.runs.toString())
+                } else {
+                    assertEquals("$label runs", Ux19Differences.expected(differences, label, "runs", asRows(ws["runs"]).toString()), d.runs.toString())
+                }
                 assertEquals("$label hashes", Ux19Differences.expected(differences, label, "hashes", asRows(ws["hashes"]).toString()), d.hashes.toString())
                 val wantChats = Bug11Differences.chats[label]
-                if (wantChats != null) assertEquals("$label chats (BUG-11)", wantChats, d.chats.toString())
-                else assertEquals("$label chats", asRows(ws["chats"]), d.chats)
+                if (wantChats != null) {
+                    assertEquals("$label chats (BUG-11)", wantChats, d.chats.toString())
+                } else {
+                    assertEquals("$label chats", asRows(ws["chats"]), d.chats)
+                }
                 val wantSenders = Bug11Differences.senders[label]
-                if (wantSenders != null) assertEquals("$label senders (BUG-11)", wantSenders, d.senders.toString())
-                else assertEquals("$label senders", Ux19Differences.expected(differences, label, "senders", asRows(ws["senders"]).toString()), d.senders.toString())
+                if (wantSenders != null) {
+                    assertEquals("$label senders (BUG-11)", wantSenders, d.senders.toString())
+                } else {
+                    assertEquals("$label senders", Ux19Differences.expected(differences, label, "senders", asRows(ws["senders"]).toString()), d.senders.toString())
+                }
                 assertEquals("$label appState", Ux19Differences.expected(differences, label, "appState", asRows(ws["appState"]).toString()), d.appState.toString())
                 if (name == ZERO_MESSAGE_SCENARIO) {
                     assertEquals("$label inbox (BUG-12)", listOf("WhatsApp Chat with Meera Iyer.txt", "notes.md", "pic.jpg"), d.inbox)
