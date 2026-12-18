@@ -192,7 +192,11 @@ class SyncManager(
         keptForGaps.clear()
 
         // Step 1: recover interrupted runs before starting new ones.
+        val hadPending = repo.getPendingRuns().isNotEmpty()
         stats.chatsRecovered = recoverPending(stats)
+        // BUG-31: the pre-scan plans were made before recovery sent anything. Whether recovery finished or failed partway, they are
+        // stale now (a resend of what it delivered), so each file is planned again. With nothing to recover they are kept as they are.
+        if (hadPending) prescanCache.clear()
 
         // Step 2: sync every file currently in the inbox.
         val inbox = listInboxFiles(inboxDir)
@@ -281,7 +285,12 @@ class SyncManager(
         approvedGaps = approvedGaps,
     )
 
+    /** Test seam (BUG-31): how many times an export has been parsed and planned. */
+    internal var plansMade = 0
+        private set
+
     private fun parseAndFilter(file: File, chatId: String, lastSyncedTs: String?): Planned {
+        plansMade++
         val all = parseFile(file, chatId).toList()
         // UX-19: with detection on, the gaps decide which older messages may go out (only once every one is answered).
         val report = if (detectGaps && !lastSyncedTs.isNullOrEmpty()) gapReportFor(repo, chatId, all, cutoffDate) else GapReport.EMPTY
