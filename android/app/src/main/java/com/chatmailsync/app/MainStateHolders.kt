@@ -91,6 +91,10 @@ internal class SyncSettingsState(context: Context) {
 internal class LinkState(private val snoozedState: MutableState<Set<String>>) {
     var linkQuestions by mutableStateOf(listOf<Map<String, Any?>>())
     var linkTick by mutableStateOf(0)
+
+    /** UX-19: the open "Add missing messages?" questions (one per chat) and a counter that reloads them after an answer. */
+    var gapQuestions by mutableStateOf(listOf<Map<String, Any?>>())
+    var gapTick by mutableStateOf(0)
     var linkSnoozed: Set<String>
         get() = snoozedState.value
         set(value) {

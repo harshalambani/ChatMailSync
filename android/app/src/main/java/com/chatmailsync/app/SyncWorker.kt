@@ -233,12 +233,12 @@ class SyncWorker(appContext: Context, params: WorkerParameters) :
                         statsResult.filesUnreadable,
                     )
                 )
-                heldNotice(core.lastSyncFilesHeld, trigger, dryRun)?.let { postHeld(it) }
+                heldNotice(core.lastSyncFilesHeld, trigger, dryRun, core.lastSyncFilesKeptForGaps)?.let { postHeld(it) }
                 Result.success(
                     workDataOf(
                         KEY_RESULT to scrubSecret(
                             statsResult.format() +
-                                withHeldLine(manualHeldLine(core.lastSyncFilesHeld, trigger, dryRun)),
+                                withHeldLine(manualHeldLine(core.lastSyncFilesHeld, trigger, dryRun, core.lastSyncFilesKeptForGaps)),
                             currentSecret(),
                         ),
                         KEY_STOPPED to statsResult.stopped,
@@ -618,11 +618,11 @@ internal data class HeldNotice(val title: String, val text: String)
  * is open and shows the question itself). Only a background sync (any trigger but "manual")
  * returns one.
  */
-internal fun heldNotice(filesHeld: Int, trigger: String, dryRun: Boolean): HeldNotice? {
-    if (filesHeld <= 0 || dryRun || trigger == "manual") return null
+internal fun heldNotice(filesHeld: Int, trigger: String, dryRun: Boolean, filesKeptForGaps: Int = 0): HeldNotice? {
+    if ((filesHeld <= 0 && filesKeptForGaps <= 0) || dryRun || trigger == "manual") return null
     return HeldNotice(
         title = HELD_NOTICE_TITLE,
-        text = HELD_NOTICE_TEXT,
+        text = waitingNoticeText(filesHeld, filesKeptForGaps),
     )
 }
 

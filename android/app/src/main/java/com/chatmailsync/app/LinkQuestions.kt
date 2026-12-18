@@ -53,8 +53,19 @@ private fun sameFile(a: Any?, b: String): Boolean = (a as? String)?.let { File(i
  * The line a sync the user started by hand adds to its result when it held files; null when
  * nothing was held or it was a test run. Same words as the background notice.
  */
-internal fun manualHeldLine(filesHeld: Int, trigger: String, dryRun: Boolean): String? =
-    if (filesHeld > 0 && !dryRun && trigger == "manual") "$HELD_NOTICE_TITLE. $HELD_NOTICE_TEXT" else null
+internal fun manualHeldLine(filesHeld: Int, trigger: String, dryRun: Boolean, filesKeptForGaps: Int = 0): String? =
+    if ((filesHeld > 0 || filesKeptForGaps > 0) && !dryRun && trigger == "manual") {
+        "$HELD_NOTICE_TITLE. ${waitingNoticeText(filesHeld, filesKeptForGaps)}"
+    } else {
+        null
+    }
+
+/** UX-19: the second sentence of the notice: the rename wording, the older-messages wording, or a generic one for both. */
+internal fun waitingNoticeText(filesHeld: Int, filesKeptForGaps: Int): String = when {
+    filesHeld > 0 && filesKeptForGaps > 0 -> HELD_AND_GAP_NOTICE_TEXT
+    filesKeptForGaps > 0 -> GAP_NOTICE_TEXT
+    else -> HELD_NOTICE_TEXT
+}
 
 /** Adds [line] (when there is one) under the result text, after a blank line. */
 internal fun withHeldLine(line: String?): String = if (line == null) "" else "\n\n" + line

@@ -62,7 +62,9 @@ internal fun NavGraphBuilder.homeTabRoutes(
             },
             inboxFiles = inbox.inboxFiles,
             waitingNames = waitingNames,
-            onReopenQuestion = { name -> link.linkSnoozed = reopenFor(link.linkSnoozed, link.linkQuestions, name) },
+            onReopenQuestion = { name ->
+                link.linkSnoozed = reopenGapFor(reopenFor(link.linkSnoozed, link.linkQuestions, name), link.gapQuestions, name)
+            },
             // Goes to our own picker, not the system one. The system
             // picker is still reachable from inside it, one clearly
             // secondary button down, for files outside the granted

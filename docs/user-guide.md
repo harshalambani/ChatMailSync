@@ -743,6 +743,10 @@ first.
 
 ---
 
+### Q. A chat asks "Add missing messages?". What is that?
+
+**A.** New messages in an export always go out as usual. But an export can also hold older messages the app never filed: ones from before the archive starts, or gaps in between (for example when the first export was made without media). The app cannot delete mail, so it never adds those by itself. It asks once per chat, "Add missing messages?", and shows two counts, "Before the archive starts" and "Missing in between". If some messages may already be filed under different wording, an unticked box "Also add N that may already be filed with different wording" appears; tick it only if you accept possible duplicates. "Add them" adds the counted messages (and the boxed ones only if ticked). "No, skip" leaves them out for good and the app does not ask again. "Ask me later", or the Back button, stores nothing and keeps the export waiting; Home marks it "Waiting for your answer" with an "Answer now" button, and a background check posts a notification titled "A chat is waiting for your answer". Tapping outside the box does nothing. Messages before your cutoff date are never counted. Nothing older is sent before you answer. To change your mind after "No, skip", open the chat and tap "Ask again" beside "Skipped older messages: N"; the next sync asks again. That button is off while a sync is running.
+
 ### Q. What does "Cancel sync" do?
 
 **A.** On the sync progress screen, "Cancel sync" asks the app to stop. It stops between emails, so the one being sent finishes first. Whatever has already reached your mailbox stays there and is recorded, so a later sync sends only what is still missing and nothing twice. A file that had not finished stays in the queue. The result then reads "Sync stopped", Home shows "Last sync stopped by you", and it is not counted as a failure. Backing out of the progress screen is not the same thing: the sync keeps running in the background.
