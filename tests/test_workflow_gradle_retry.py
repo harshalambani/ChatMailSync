@@ -190,3 +190,17 @@ def test_emulator_job_name_and_timeouts_unchanged():
     assert "name: Android emulator tests (API ${{ matrix.api-level }})" in t
     assert "timeout-minutes: 50" in t  # QA-12: 40 -> 50 so the retry wait plus a full second attempt fits
     assert "emulator-boot-timeout: 300" in t and "emulator-boot-timeout: 600" in t
+
+
+def test_tests_yml_gradle_job_names_and_timeouts_are_pinned():
+    # QA-12 part 2: the unit-test job went 30 -> 35 min for the 420 s retry wait; the others keep 30.
+    t = _real()["tests.yml"]
+    for job, name, minutes in (
+        ("android-lint", "Android lint", 30),
+        ("release-build", "Release build (unsigned, R8)", 30),
+        ("android-unit-tests", "Android unit tests (Kotlin)", 35),
+    ):
+        body = _jobs(t)[job]
+        text = "\n".join(body)
+        assert f"    name: {name}" in text, job
+        assert f"    timeout-minutes: {minutes}" in text, job

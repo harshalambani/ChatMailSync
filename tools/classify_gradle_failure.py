@@ -22,7 +22,17 @@ from pathlib import Path
 # the older "Starting N tests on <device>" form is kept as an extra alternative.
 # QA-12: the Android lint job uses the same classifier. Lint prints "Lint found N errors" (or warnings) only after the
 # analysis ran, so a real lint finding is "work started" too and is never retried.
-TESTS_STARTED = re.compile(r"\bRunning tests on devices\b|\bStarting \d+ tests? on\b|\bLint found \d+ (?:errors?|warnings?)")
+#
+# QA-12: the Release build and Android unit tests jobs use it too. Work has started, so a later download line is not
+# a reason to retry, when the log has a Kotlin compiler error ("e: file:///..."), a javac error, the R8 banner, the
+# Gradle test summary ("N tests completed, M failed") or a failed test line ("SomeTest > aTest FAILED"). A task header
+# alone proves nothing: a download that fails while Gradle resolves a task's inputs prints "> Task :x FAILED" too.
+TESTS_STARTED = re.compile(
+    r"\bRunning tests on devices\b|\bStarting \d+ tests? on\b|\bLint found \d+ (?:errors?|warnings?)"
+    r"|^e: .+\.kt\b|\.java:\d+: error:|\bERROR: R8:|\b\d+ tests? completed, \d+ failed\b"
+    r"|^(?!> Task).+ > .+ FAILED\s*$",
+    re.M,
+)
 
 DOWNLOAD_FAILURE = re.compile(
     r"was not found in any of the following sources"
