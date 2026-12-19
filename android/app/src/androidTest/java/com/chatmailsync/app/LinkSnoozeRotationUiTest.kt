@@ -10,13 +10,14 @@ import com.chatmailsync.app.AppScreenSupport.waitGone
 import com.chatmailsync.core.mail.StateRepository
 import com.chatmailsync.core.mail.extractChatInfo
 import com.chatmailsync.core.mail.parseFile
-import java.io.File
 import org.junit.After
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 
 /**
  * KT-13 step 3: the one rememberSaveable in MainActivity is the snoozed "same chat?" pairs
@@ -34,9 +35,18 @@ class LinkSnoozeRotationUiTest {
 
     private var scenario: ActivityScenario<MainActivity>? = null
 
+    private companion object {
+        const val OLD_FILE = "WhatsApp Chat with Rohan Mehta.txt"
+        const val NEW_FILE = "WhatsApp Chat with Rohan M.txt"
+        val OLD_ID: String = extractChatInfo(OLD_FILE).chatId
+        val NEW_ID: String = extractChatInfo(NEW_FILE).chatId
+    }
+
     @Before
     fun setUp() {
         AppScreenSupport.clearInbox()
+        // A crashed earlier run must not poison this one.
+        removeSeededChats()
         seedRenamedChat()
     }
 
@@ -45,7 +55,23 @@ class LinkSnoozeRotationUiTest {
         scenario?.let { AppScreenSupport.unrotate(it) }
         scenario?.close()
         AppScreenSupport.clearInbox()
+        removeSeededChats()
         AppScreenSupport.prefs(firstRunDone = true)
+        // Nothing may stay in the app's state DB for the next test class (a leftover chat shows as an extra list row).
+        assertNull("the seeded chat was left behind", repo().getChat(OLD_ID))
+        assertNull("a chat for the new name was left behind", repo().getChat(NEW_ID))
+    }
+
+    private fun repo(): StateRepository {
+        val db = ChatMailApplication.core(AppScreenSupport.context).paths.stateDbPath
+        return StateRepository { AndroidStateDb(db) }.also { it.initDb() }
+    }
+
+    /** Also clears each chat's runs, message hashes, link rows (chat_links, link_declines) and gap answers. */
+    private fun removeSeededChats() {
+        val r = repo()
+        r.deleteChat(OLD_ID)
+        r.deleteChat(NEW_ID)
     }
 
     /**
@@ -58,14 +84,12 @@ class LinkSnoozeRotationUiTest {
             "25/04/25, 09:01 - Rohan Mehta: Snooze check two.",
             "25/04/25, 09:02 - Meera Iyer: Snooze check three.",
         ).joinToString("\n") + "\n"
-        val export = File(ChatMailApplication.inboxDir(AppScreenSupport.context), "WhatsApp Chat with Rohan M.txt")
+        val export = File(ChatMailApplication.inboxDir(AppScreenSupport.context), NEW_FILE)
         export.writeText(text)
 
-        val oldName = "WhatsApp Chat with Rohan Mehta.txt"
-        val oldId = extractChatInfo(oldName).chatId
-        val db = ChatMailApplication.core(AppScreenSupport.context).paths.stateDbPath
-        val repo = StateRepository { AndroidStateDb(db) }
-        repo.initDb()
+        val oldName = OLD_FILE
+        val oldId = OLD_ID
+        val repo = repo()
         repo.upsertChat(oldId, "Rohan Mehta", oldName)
         val run = repo.startSyncRun(oldId)
         val entries = parseFile(export, oldId).toList().map {
