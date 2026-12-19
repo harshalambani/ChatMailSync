@@ -35,6 +35,11 @@
 # library, before any test ran, and the marker rule above called that "a real failure". The marker rule
 # is unchanged; the job-level GRADLE_OPTS now makes Gradle itself wait and retry a refused download
 # inside the script, so such a refusal no longer fails the step. A compile or test failure still does.
+#
+# QA-09: twice on 18 Dec that wait (254 s per repository) was not long enough and Gradle gave up on the
+# Kotlin plugin before any test ran. Attempt 1 now keeps its Gradle log (.github/emulator/run-gradle-tests.sh)
+# and tools/classify_gradle_failure.py reads it: when no test ran and a download failed, the emulator step
+# is run once more. A failure after a test started is never retried.
 
 name: Emulator tests
 
@@ -133,7 +138,7 @@ jobs:
           working-directory: android
           script: |
             touch "$RUNNER_TEMP/emulator-booted"
-            ./gradlew :app:connectedDebugAndroidTest -PciEmulatorAbi=x86_64 --console=plain
+            sh "$GITHUB_WORKSPACE/.github/emulator/run-gradle-tests.sh" "$RUNNER_TEMP/gradle-attempt1.log" ./gradlew :app:connectedDebugAndroidTest -PciEmulatorAbi=x86_64 --console=plain
 
       # Did attempt 1 get as far as running `script`? The marker is its first line.
       - name: Did the emulator boot on attempt 1
@@ -148,6 +153,19 @@ jobs:
             echo "Attempt 1 never reached the test script (boot timeout): retrying once."
           fi
 
+      # QA-09: attempt 1 booted but Gradle may have died before any test ran because a download failed
+      # (Maven Central or the plugin portal refused for longer than GRADLE_OPTS waits: a 429 earlier, and
+      # twice on 18 Dec "Plugin org.jetbrains.kotlin.android was not found" after 4 min 22 s of
+      # Gradle's own retries). tools/classify_gradle_failure.py says retry=true only when no instrumented
+      # test ran AND the log shows a failed download. A test failure, a compile error or anything unknown
+      # is retry=false and fails the job at once, as before.
+      - name: Did Gradle fail on attempt 1 before any test ran
+        id: gradlecls
+        if: steps.emu1.outcome == 'failure' && steps.boot.outputs.booted == 'true'
+        run: |
+          python3 tools/classify_gradle_failure.py "$RUNNER_TEMP/gradle-attempt1.log" android/app/build/outputs/androidTest-results >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+
       # D77: forced check b2 (run 39991604810) showed the retry on API 30 can hit the very same
       # never-published input service. In its log both boots loaded the quickboot snapshot
       # 'default_boot', and the first emulator was killed about 6 s before the second started.
@@ -157,7 +175,7 @@ jobs:
       # snapshot state the failed boot may have left behind. The AVD cache step is not touched.
       # Every command tolerates "nothing to kill / nothing to remove".
       - name: Clean up before the retry
-        if: steps.emu1.outcome == 'failure' && steps.boot.outputs.booted == 'false'
+        if: steps.emu1.outcome == 'failure' && (steps.boot.outputs.booted == 'false' || steps.gradlecls.outputs.retry == 'true')
         run: |
           pkill -f 'qemu-[s]ystem' || true
           pkill -f 'emulator/[e]mulator' || true
@@ -184,8 +202,26 @@ jobs:
             touch "$RUNNER_TEMP/emulator-booted"
             ./gradlew :app:connectedDebugAndroidTest -PciEmulatorAbi=x86_64 --console=plain
 
+      # QA-09: the one retry for a Gradle download failure before any test. Same cold boot as the retry above.
+      # If this attempt fails for any reason the job is red; there is no third attempt.
+      - name: Retry the emulator step once (Gradle download failed before any test)
+        if: steps.emu1.outcome == 'failure' && steps.boot.outputs.booted == 'true' && steps.gradlecls.outputs.retry == 'true'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api-level }}
+          arch: x86_64
+          target: google_apis
+          force-avd-creation: false
+          emulator-boot-timeout: 600
+          pre-emulator-launch-script: sh "$GITHUB_WORKSPACE/.github/emulator/install-adb-gate.sh"
+          emulator-options: -no-snapshot-load -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-animations: true
+          working-directory: android
+          script: |
+            sh "$GITHUB_WORKSPACE/.github/emulator/run-gradle-tests.sh" "$RUNNER_TEMP/gradle-attempt2.log" ./gradlew :app:connectedDebugAndroidTest -PciEmulatorAbi=x86_64 --console=plain
+
       - name: Fail the job on a real test failure
-        if: steps.emu1.outcome == 'failure' && steps.boot.outputs.booted == 'true'
+        if: steps.emu1.outcome == 'failure' && steps.boot.outputs.booted == 'true' && steps.gradlecls.outputs.retry != 'true'
         run: |
           echo "The emulator booted and the instrumented tests failed on attempt 1."
           exit 1
