@@ -55,11 +55,25 @@ internal object AppScreenSupport {
         ChatMailApplication.inboxDir(context).listFiles()?.forEach { it.delete() }
     }
 
+    /** The app's own state DB, opened the same way the app does. */
+    fun repo(): StateRepository {
+        val db = ChatMailApplication.core(context).paths.stateDbPath
+        return StateRepository { AndroidStateDb(db) }.also { it.initDb() }
+    }
+
+    /**
+     * QA-11: removes the chat [seedChatAndRun] seeds, with its runs, hashes, link rows and gap answers. Every test that
+     * seeds it calls this in its @Before and @After: the DB is shared by every later test class in the same emulator
+     * run, and a leftover chat shows as an extra "Meera Iyer" row.
+     */
+    fun removeSeededChat() {
+        repo().deleteChat(CHAT_ID)
+    }
+
     /** One chat with one completed run in the app's own ledger, so the chat and run screens have a row. */
     fun seedChatAndRun() {
-        val db = ChatMailApplication.core(context).paths.stateDbPath
-        val repo = StateRepository { AndroidStateDb(db) }
-        repo.initDb()
+        val repo = repo()
+        repo.deleteChat(CHAT_ID) // a crashed earlier run must not leave a second copy
         repo.upsertChat(CHAT_ID, CHAT_NAME, "WhatsApp Chat with $CHAT_NAME.txt")
         val run = repo.startSyncRun(CHAT_ID)
         repo.completeSyncRun(run, "2025-03-14T10:10:00", null, 2, 2, 0, 0)
