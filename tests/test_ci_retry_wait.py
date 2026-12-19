@@ -70,6 +70,12 @@ def test_both_jobs_use_the_same_wait():
     assert _wait_seconds(EMU, "emulator") == _wait_seconds(TESTS, "android-lint")
 
 
+def test_every_retry_wait_in_the_two_workflows_is_the_same_600():
+    values = re.findall(r'^      RETRY_WAIT_SECONDS: "(\d+)"$', EMU + TESTS, re.M)
+    assert len(values) == 4  # the emulator job, Android lint, Release build, Android unit tests
+    assert set(values) == {"600"}
+
+
 def test_the_wait_step_passes_the_variable_not_a_literal():
     for text in (EMU, TESTS):
         run = _step(text, WAIT_NAME)

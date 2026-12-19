@@ -28,14 +28,14 @@ JOBS = {
         first_name="Build the unsigned release APK",
         cls_name="Did Gradle fail before the build started because a download failed",
         again="Build the unsigned release APK once more",
-        fail="Fail the job on a real release build failure", minutes=30, gradle=":app:assembleRelease",
+        fail="Fail the job on a real release build failure", minutes=33, gradle=":app:assembleRelease",
     ),
     "android-unit-tests": dict(
         name="Android unit tests (Kotlin)", first="unit1", cls="unitcls",
         first_name="Run Kotlin unit tests",
         cls_name="Did Gradle fail before any work started because a download failed",
         again="Run Kotlin unit tests once more",
-        fail="Fail the job on a real unit test or compile failure", minutes=35, gradle=":app:testDebugUnitTest :core:test",
+        fail="Fail the job on a real unit test or compile failure", minutes=38, gradle=":app:testDebugUnitTest :core:test",
     ),
 }
 
@@ -136,7 +136,7 @@ def test_the_job_name_and_timeout_are_pinned(job):
 def test_the_wait_variable_is_in_the_allowed_band_and_equals_the_other_jobs(job):
     m = re.search(r'^      RETRY_WAIT_SECONDS: "(\d+)"$', _job(job), re.M)
     assert m and 300 <= int(m.group(1)) <= 600
-    assert m.group(1) == "420"
+    assert m.group(1) == "600"
 
 
 @pytest.mark.parametrize("job", sorted(JOBS))
