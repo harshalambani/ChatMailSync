@@ -17,8 +17,9 @@ import re
 import sys
 from pathlib import Path
 
-# A run that started tests prints e.g. "Starting 41 tests on <device>" (AGP's connected test task).
-TESTS_STARTED = re.compile(r"\bStarting \d+ tests? on\b")
+# A run that started tests prints "Running tests on devices: <device>" (what AGP prints, seen on API 30 and 34);
+# the older "Starting N tests on <device>" form is kept as an extra alternative.
+TESTS_STARTED = re.compile(r"\bRunning tests on devices\b|\bStarting \d+ tests? on\b")
 
 DOWNLOAD_FAILURE = re.compile(
     r"was not found in any of the following sources"

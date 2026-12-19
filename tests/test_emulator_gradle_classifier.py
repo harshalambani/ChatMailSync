@@ -204,3 +204,20 @@ def test_the_workflow_files_are_ascii_only():
     for p in (ROOT / ".github" / "workflows" / "emulator-tests.yml", ROOT / ".github" / "emulator" / "run-gradle-tests.sh",
               ROOT / "tools" / "classify_gradle_failure.py"):
         p.read_bytes().decode("ascii")
+
+
+# ---- QA-09 review: the real AGP line that says tests started ------------------------------------
+
+def test_the_real_agp_running_tests_line_means_a_test_started_so_no_retry(tmp_path):
+    # AGP prints this (API 30 and API 34 emulator logs); there is no "Starting N tests on" line.
+    log = "> Task :app:connectedDebugAndroidTest\nRunning tests on devices: test(AVD) - 11\n" + LIB_429
+    empty = tmp_path / "androidTest-results"
+    empty.mkdir()
+    assert cls.should_retry(log, str(empty)) is False
+    assert cls.should_retry(log.replace("test(AVD) - 11", "test(AVD) - 14"), str(empty)) is False
+
+
+def test_the_same_download_failure_without_that_line_is_still_retried(tmp_path):
+    empty = tmp_path / "androidTest-results"
+    empty.mkdir()
+    assert cls.should_retry(LIB_429, str(empty)) is True
