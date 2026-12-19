@@ -1,6 +1,7 @@
 """QA-09: did Gradle fail before any instrumented test ran, because a download failed?
 
-Used by .github/workflows/emulator-tests.yml after attempt 1 booted the emulator and then failed.
+Used by .github/workflows/emulator-tests.yml after attempt 1 booted the emulator and then failed, and (QA-12) by the
+Android lint job in tests.yml after its first run failed (pass a folder that does not exist as TEST_RESULTS_DIR).
 Prints one line, `retry=true` or `retry=false`, for $GITHUB_OUTPUT. Only `retry=true` when BOTH hold:
 
   1. no instrumented test ran (no result file under the test-results folder and no "Starting N tests"
@@ -19,7 +20,9 @@ from pathlib import Path
 
 # A run that started tests prints "Running tests on devices: <device>" (what AGP prints, seen on API 30 and 34);
 # the older "Starting N tests on <device>" form is kept as an extra alternative.
-TESTS_STARTED = re.compile(r"\bRunning tests on devices\b|\bStarting \d+ tests? on\b")
+# QA-12: the Android lint job uses the same classifier. Lint prints "Lint found N errors" (or warnings) only after the
+# analysis ran, so a real lint finding is "work started" too and is never retried.
+TESTS_STARTED = re.compile(r"\bRunning tests on devices\b|\bStarting \d+ tests? on\b|\bLint found \d+ (?:errors?|warnings?)")
 
 DOWNLOAD_FAILURE = re.compile(
     r"was not found in any of the following sources"

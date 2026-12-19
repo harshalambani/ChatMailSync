@@ -188,5 +188,5 @@ def test_emulator_retry_only_before_the_tests_start_unchanged():
 def test_emulator_job_name_and_timeouts_unchanged():
     t = _emu()
     assert "name: Android emulator tests (API ${{ matrix.api-level }})" in t
-    assert "timeout-minutes: 40" in t
+    assert "timeout-minutes: 50" in t  # QA-12: 40 -> 50 so the retry wait plus a full second attempt fits
     assert "emulator-boot-timeout: 300" in t and "emulator-boot-timeout: 600" in t
