@@ -178,6 +178,8 @@ jobs:
     # downloads and are never retried. CI only: android/gradle.properties is deliberately untouched.
     env:
       GRADLE_OPTS: -Dorg.gradle.internal.repository.max.tentatives=8 -Dorg.gradle.internal.repository.initial.backoff=2000
+      # QA-12: seconds to wait before the one Gradle-download retry (Maven Central rate limit). Keep 300 to 600.
+      RETRY_WAIT_SECONDS: "420"
 
     steps:
       - name: Check out
@@ -197,9 +199,36 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
 
+      # QA-12: the same one wait-and-retry as Android lint, for a dependency download that failed before the build
+      # did any work (a Maven Central 429). A real compile or R8 error fails the job at once.
       - name: Build the unsigned release APK
+        id: release1
+        continue-on-error: true
+        working-directory: android
+        run: sh "$GITHUB_WORKSPACE/.github/emulator/run-gradle-tests.sh" "$RUNNER_TEMP/gradle-release1.log" ./gradlew :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Did Gradle fail before the build started because a download failed
+        id: releasecls
+        if: steps.release1.outcome == 'failure'
+        run: |
+          python3 tools/classify_gradle_failure.py "$RUNNER_TEMP/gradle-release1.log" "$RUNNER_TEMP/no-test-results" >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+
+      - name: Wait before the retry (Maven Central rate limit)
+        if: steps.release1.outcome == 'failure' && steps.releasecls.outputs.retry == 'true'
+        run: sh .github/emulator/wait-before-retry.sh "$RETRY_WAIT_SECONDS" "a dependency download failed before the release build started"
+
+      # If this run fails for any reason the job is red; there is no third run.
+      - name: Build the unsigned release APK once more
+        if: steps.release1.outcome == 'failure' && steps.releasecls.outputs.retry == 'true'
         working-directory: android
         run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Fail the job on a real release build failure
+        if: steps.release1.outcome == 'failure' && steps.releasecls.outputs.retry != 'true'
+        run: |
+          echo "The release build failed and it was not a download failure: no retry."
+          exit 1
 
       - name: Check the unsigned APK was produced
         run: test -s android/app/build/outputs/apk/release/app-release-unsigned.apk
@@ -219,13 +248,15 @@ jobs:
   android-unit-tests:
     name: Android unit tests (Kotlin)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     # QA-08: a refused library download (Maven Central 429, a 5xx, a dropped connection) is retried by
     # Gradle itself: 8 attempts per file, waiting 2 s, 4 s, 8 s ... 128 s between them (254 s at most per
     # repository) instead of the default 3 attempts and 3 s. Compile, lint and test failures are not
     # downloads and are never retried. CI only: android/gradle.properties is deliberately untouched.
     env:
       GRADLE_OPTS: -Dorg.gradle.internal.repository.max.tentatives=8 -Dorg.gradle.internal.repository.initial.backoff=2000
+      # QA-12: seconds to wait before the one Gradle-download retry (Maven Central rate limit). Keep 300 to 600.
+      RETRY_WAIT_SECONDS: "420"
 
     steps:
       - name: Check out
@@ -265,9 +296,36 @@ jobs:
           find ~/.m2/repository/org/robolectric -name '*.jar' -ls 2>/dev/null || true
           echo "listing done"
 
+      # QA-12: the same one wait-and-retry as Android lint, for a dependency download that failed before any test
+      # or compile work started (a Maven Central 429). A compile error or a failing test fails the job at once.
       - name: Run Kotlin unit tests
+        id: unit1
+        continue-on-error: true
+        working-directory: android
+        run: sh "$GITHUB_WORKSPACE/.github/emulator/run-gradle-tests.sh" "$RUNNER_TEMP/gradle-unit1.log" ./gradlew :app:testDebugUnitTest :core:test --no-daemon --stacktrace
+
+      - name: Did Gradle fail before any work started because a download failed
+        id: unitcls
+        if: steps.unit1.outcome == 'failure'
+        run: |
+          python3 tools/classify_gradle_failure.py "$RUNNER_TEMP/gradle-unit1.log" "$RUNNER_TEMP/no-test-results" >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+
+      - name: Wait before the retry (Maven Central rate limit)
+        if: steps.unit1.outcome == 'failure' && steps.unitcls.outputs.retry == 'true'
+        run: sh .github/emulator/wait-before-retry.sh "$RETRY_WAIT_SECONDS" "a dependency download failed before any unit test or compile work started"
+
+      # If this run fails for any reason the job is red; there is no third run.
+      - name: Run Kotlin unit tests once more
+        if: steps.unit1.outcome == 'failure' && steps.unitcls.outputs.retry == 'true'
         working-directory: android
         run: ./gradlew :app:testDebugUnitTest :core:test --no-daemon --stacktrace
+
+      - name: Fail the job on a real unit test or compile failure
+        if: steps.unit1.outcome == 'failure' && steps.unitcls.outputs.retry != 'true'
+        run: |
+          echo "The Kotlin unit tests failed and it was not a download failure: no retry."
+          exit 1
 
       # LIC-02: junit:junit is EPL-1.0 and test-only. JunitTestOnlyGuardTest reads the build files;
       # this checks what Gradle actually resolves for the shipped (release) runtime classpaths.
