@@ -54,4 +54,31 @@ class AndroidTestSeedCleanupGuardTest {
         assertFalse(gap.contains("Rohan Mehta"))
         assertFalse(link.contains("Tara Deshpande"))
     }
+
+    @Test
+    fun theSharedSeedHelperDeletesBeforeSeedingAndOffersARemover() {
+        val support = androidTestSource("AppScreenSupport.kt")
+        val seed = section(support, "fun seedChatAndRun()", "/** Rotates")
+        assertTrue("seedChatAndRun clears an old copy first", seed.indexOf("deleteChat(CHAT_ID)") in 0 until seed.indexOf("upsertChat("))
+        assertTrue("a remover exists", section(support, "fun removeSeededChat()", "}").contains("deleteChat(CHAT_ID)"))
+    }
+
+    @Test
+    fun everyTestThatCallsSeedChatAndRunRemovesTheChatBeforeAndAfterAndChecksIt() {
+        val dir = generateSequence(File("").absoluteFile) { it.parentFile }
+            .flatMap { sequenceOf(File(it, "src/androidTest/java/com/chatmailsync/app"), File(it, "app/src/androidTest/java/com/chatmailsync/app")) }
+            .first { it.isDirectory }
+        val callers = dir.listFiles { f -> f.name.endsWith(".kt") && f.name != "AppScreenSupport.kt" }!!
+            .filter { it.readText().contains("seedChatAndRun()") }
+        assertTrue("RouteSmokeTest is a caller", callers.any { it.name == "RouteSmokeTest.kt" })
+        for (f in callers) {
+            val src = f.readText()
+            assertTrue("${f.name} removes before seeding", section(src, "@Before", "@After").contains("removeSeededChat()"))
+            val after = section(src, "@After", "@Test")
+            assertTrue("${f.name} removes after the test", after.contains("removeSeededChat()"))
+            assertTrue("${f.name} asserts the chat is gone", after.contains("getChat(AppScreenSupport.CHAT_ID)"))
+            assertTrue("${f.name} asserts with assertNull", after.contains("assertNull"))
+            assertFalse("${f.name} must not use println", after.contains("println"))
+        }
+    }
 }

@@ -7,6 +7,7 @@ import com.chatmailsync.app.AppScreenSupport.hop
 import com.chatmailsync.app.AppScreenSupport.openTab
 import com.chatmailsync.app.AppScreenSupport.waitForText
 import org.junit.After
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -31,6 +32,8 @@ class RouteSmokeTest {
     @Before
     fun setUp() {
         AppScreenSupport.clearInbox()
+        // A crashed earlier run must not poison this one.
+        AppScreenSupport.removeSeededChat()
         AppScreenSupport.seedChatAndRun()
     }
 
@@ -38,7 +41,10 @@ class RouteSmokeTest {
     fun tearDown() {
         scenario?.close()
         AppScreenSupport.clearInbox()
+        AppScreenSupport.removeSeededChat()
         AppScreenSupport.prefs(firstRunDone = true, dryRun = false)
+        // Nothing may stay in the app's state DB for the next test class (a leftover chat shows as an extra list row).
+        assertNull("the seeded chat was left behind", AppScreenSupport.repo().getChat(AppScreenSupport.CHAT_ID))
     }
 
     private fun launch(firstRunDone: Boolean = true, dryRun: Boolean = false, exports: Int = 0) {
