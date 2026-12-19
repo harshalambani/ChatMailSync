@@ -173,6 +173,7 @@ def _run_wait(tmp_path, *args):
     # SLEEP_CMD is one word in the script, so give it a wrapper that is a single path
     wrapper = tmp_path / "sleep-wrapper.sh"
     wrapper.write_text(f'#!/bin/sh\nexec sh "{_stub_sleep(tmp_path).as_posix()}" "$@"\n', encoding="utf-8")
+    wrapper.chmod(0o755)  # the script execs it directly; a file without the execute bit fails with 126 on Linux
     env["SLEEP_CMD"] = wrapper.as_posix()
     r = subprocess.run(["sh", str(WAIT_SH), *args], capture_output=True, text=True, env=env, cwd=tmp_path)
     return r, (out.read_text().strip() if out.exists() else None)
