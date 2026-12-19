@@ -40,6 +40,11 @@
 # Kotlin plugin before any test ran. Attempt 1 now keeps its Gradle log (.github/emulator/run-gradle-tests.sh)
 # and tools/classify_gradle_failure.py reads it: when no test ran and a download failed, the emulator step
 # is run once more. A failure after a test started is never retried.
+#
+# QA-12: that retry came at once and hit the same Maven Central 429. It now waits RETRY_WAIT_SECONDS (420 s, the
+# one named variable below; 300 to 600 s is the allowed band) first, in .github/emulator/wait-before-retry.sh,
+# and only on the Gradle-download path: a boot timeout keeps its old immediate retry and a test failure still
+# fails at once. timeout-minutes went 40 -> 50 so the wait plus a full second attempt fits.
 
 name: Emulator tests
 
@@ -60,13 +65,15 @@ jobs:
   emulator:
     name: Android emulator tests (API ${{ matrix.api-level }})
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     # QA-08: a refused library download (Maven Central 429, a 5xx, a dropped connection) is retried by
     # Gradle itself: 8 attempts per file, waiting 2 s, 4 s, 8 s ... 128 s between them (254 s at most per
     # repository) instead of the default 3 attempts and 3 s. Compile, lint and test failures are not
     # downloads and are never retried. CI only: android/gradle.properties is deliberately untouched.
     env:
       GRADLE_OPTS: -Dorg.gradle.internal.repository.max.tentatives=8 -Dorg.gradle.internal.repository.initial.backoff=2000
+      # QA-12: seconds to wait before the one Gradle-download retry (Maven Central rate limit). Keep 300 to 600.
+      RETRY_WAIT_SECONDS: "420"
 
     strategy:
       fail-fast: false
@@ -184,6 +191,12 @@ jobs:
           sleep 25
           find "$HOME/.android/avd" -name '*.lock' -print -exec rm -rf {} + || true
           pgrep -fl 'qemu-system|emulator/emulator' || echo "no emulator process left"
+
+      # QA-12: only for a Gradle download failure (the classifier said retry=true). A boot timeout is not a
+      # rate limit and retries at once; a test failure never gets here.
+      - name: Wait before the retry (Maven Central rate limit)
+        if: steps.emu1.outcome == 'failure' && steps.boot.outputs.booted == 'true' && steps.gradlecls.outputs.retry == 'true'
+        run: sh .github/emulator/wait-before-retry.sh "$RETRY_WAIT_SECONDS" "a dependency download failed before any test ran"
 
       - name: Retry the emulator step once (failure before tests start)
         if: steps.emu1.outcome == 'failure' && steps.boot.outputs.booted == 'false'
