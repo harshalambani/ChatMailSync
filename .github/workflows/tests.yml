@@ -114,6 +114,8 @@ jobs:
     # downloads and are never retried. CI only: android/gradle.properties is deliberately untouched.
     env:
       GRADLE_OPTS: -Dorg.gradle.internal.repository.max.tentatives=8 -Dorg.gradle.internal.repository.initial.backoff=2000
+      # QA-12: seconds to wait before the one Gradle-download retry (Maven Central rate limit). Keep 300 to 600.
+      RETRY_WAIT_SECONDS: "420"
 
     steps:
       - name: Check out
@@ -133,9 +135,36 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
 
+      # QA-12: the same one wait-and-retry as the emulator job, for a dependency download that failed before lint
+      # ran (a Maven Central 429). A real lint finding prints "Lint found N errors" and fails the job at once.
       - name: Run Android lint
+        id: lint1
+        continue-on-error: true
+        working-directory: android
+        run: sh "$GITHUB_WORKSPACE/.github/emulator/run-gradle-tests.sh" "$RUNNER_TEMP/gradle-lint1.log" ./gradlew :app:lintDebug --no-daemon --stacktrace
+
+      - name: Did Gradle fail before lint ran because a download failed
+        id: lintcls
+        if: steps.lint1.outcome == 'failure'
+        run: |
+          python3 tools/classify_gradle_failure.py "$RUNNER_TEMP/gradle-lint1.log" "$RUNNER_TEMP/no-test-results" >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+
+      - name: Wait before the retry (Maven Central rate limit)
+        if: steps.lint1.outcome == 'failure' && steps.lintcls.outputs.retry == 'true'
+        run: sh .github/emulator/wait-before-retry.sh "$RETRY_WAIT_SECONDS" "a dependency download failed before lint ran"
+
+      # If this run fails for any reason the job is red; there is no third run.
+      - name: Run Android lint once more
+        if: steps.lint1.outcome == 'failure' && steps.lintcls.outputs.retry == 'true'
         working-directory: android
         run: ./gradlew :app:lintDebug --no-daemon --stacktrace
+
+      - name: Fail the job on a real lint failure
+        if: steps.lint1.outcome == 'failure' && steps.lintcls.outputs.retry != 'true'
+        run: |
+          echo "Android lint failed and it was not a download failure: no retry."
+          exit 1
 
   # QA-06: the release variant (R8 shrinking and resource shrinking on) must build. No keystore is
   # present in CI, so the APK is unsigned; nothing is uploaded.
