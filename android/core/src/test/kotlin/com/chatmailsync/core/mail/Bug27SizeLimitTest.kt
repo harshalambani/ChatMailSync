@@ -1,13 +1,13 @@
 package com.chatmailsync.core.mail
 
-import java.io.IOException
-import java.time.LocalDateTime
-import java.time.OffsetDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import java.io.IOException
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
 
 /**
  * BUG-27 / D284: the email size limit is the SMALLER of the server's APPENDLIMIT and the provider preset,
@@ -44,12 +44,14 @@ class Bug27SizeLimitTest {
             val number = ++connections
             return object : ImapConnection {
                 override val capabilities: List<String> = caps
-                override fun list(reference: String, pattern: String) =
-                    ImapResult("OK", listOf("(\\HasNoChildren) \"/\" \"INBOX\"", "(\\HasNoChildren) \"/\" \"WhatsApp/Meera Iyer\""))
+                override fun list(reference: String, pattern: String) = ImapResult("OK", listOf("(\\HasNoChildren) \"/\" \"INBOX\"", "(\\HasNoChildren) \"/\" \"WhatsApp/Meera Iyer\""))
                 override fun create(mailboxWireArg: String) = ImapResult("OK", listOf("Completed"))
                 override fun subscribe(mailboxWireArg: String) = ImapResult("OK", listOf("Completed"))
                 override fun append(
-                    mailboxWireArg: String, flags: String?, internalDate: OffsetDateTime?, message: ByteArray,
+                    mailboxWireArg: String,
+                    flags: String?,
+                    internalDate: OffsetDateTime?,
+                    message: ByteArray,
                 ): ImapResult {
                     appendCalls++
                     if (number in deadConnections) throw IOException("connection reset (idle drop)")
@@ -71,7 +73,10 @@ class Bug27SizeLimitTest {
     }
 
     private fun transport(host: String, server: Server) = ImapTransport(
-        host = host, port = 993, email = "me@example.com", password = "s3cret",
+        host = host,
+        port = 993,
+        email = "me@example.com",
+        password = "s3cret",
         connectionFactory = { server.connect() },
     )
 
