@@ -299,6 +299,8 @@ fun pushChunks(
     val results = mutableListOf<PushResult>()
     var currentAnchor = anchorMessageId
     var currentThread = threadId
+    // BUG-27: connect first (real runs only) so the limit never depends on whether a connection was open.
+    if (!dryRun) transport.prepare()
     var limitBytes = transport.maxMessageBytes
     val lookedUp = mutableMapOf<String, Boolean>()
 
