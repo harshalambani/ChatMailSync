@@ -25,6 +25,13 @@ interface MailTransport {
     val maxMessageBytes: Long
         get() = DEFAULT_MAX_MESSAGE_BYTES
 
+    /**
+     * BUG-27: called once at the start of a real push (never a dry run), before [maxMessageBytes] is read,
+     * so a transport that learns its size limit from the server has connected by then. Must not throw.
+     * The default does nothing.
+     */
+    fun prepare() {}
+
     fun labelsList(): List<ImapTransport.Label>
 
     /** Creates the label/folder [name] and returns its id. An existing one is success. */

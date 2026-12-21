@@ -342,8 +342,8 @@ val ATTACHMENT_PATTERNS: List<String> = listOf(
  * APPENDLIMIT nor appears in [PROVIDER_MAX_MESSAGE_BYTES]. */
 const val DEFAULT_MAX_MESSAGE_BYTES = 25_000_000L
 
-/** Per-provider wire limits, keyed to match [IMAP_PROVIDERS]. Only consulted
- * when the server does not advertise APPENDLIMIT. Deliberately has no entry
+/** Per-provider wire limits, keyed to match [IMAP_PROVIDERS]. BUG-27: the limit a
+ * push uses is the smaller of this and the server's APPENDLIMIT (when advertised). Deliberately has no entry
  * for "custom" (its host is user-supplied and unknown) — callers must fall
  * through to [DEFAULT_MAX_MESSAGE_BYTES] for it, same as Python. */
 val PROVIDER_MAX_MESSAGE_BYTES: Map<String, Long> = mapOf(

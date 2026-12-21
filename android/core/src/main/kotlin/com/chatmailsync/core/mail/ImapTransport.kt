@@ -91,21 +91,44 @@ class ImapTransport(
     internal fun probeConnect(): ImapConnection = getConn()
 
     /**
-     * Mirrors `max_message_bytes`: APPENDLIMIT from the live connection, then
-     * [PROVIDER_MAX_MESSAGE_BYTES] by hostname, then [DEFAULT_MAX_MESSAGE_BYTES].
+     * BUG-27 / D284: the SMALLER of the server's APPENDLIMIT (when a connection is open and it is above
+     * zero) and the [PROVIDER_MAX_MESSAGE_BYTES] preset for this host; whichever exists if only one does;
+     * else [DEFAULT_MAX_MESSAGE_BYTES]. Kotlin differs from the frozen Python (advertised first) on purpose.
+     * The advertised value is only known once connected, so a real push calls [prepare] before reading this.
      */
     override val maxMessageBytes: Long
         get() {
             // `if advertised:` -- a zero limit is falsy in Python and falls through (PAR-06).
-            appendLimit()?.takeIf { it > 0 }?.let { return it }
-            val h = host.lowercase()
-            for ((key, preset) in IMAP_PROVIDERS) {
-                if (preset.host != null && preset.host.lowercase() == h) {
-                    PROVIDER_MAX_MESSAGE_BYTES[key]?.let { return it }
-                }
+            val advertised = appendLimit()?.takeIf { it > 0 }
+            val preset = presetLimit()
+            return when {
+                advertised != null && preset != null -> minOf(advertised, preset)
+                else -> advertised ?: preset ?: DEFAULT_MAX_MESSAGE_BYTES
             }
-            return DEFAULT_MAX_MESSAGE_BYTES
         }
+
+    private fun presetLimit(): Long? {
+        val h = host.lowercase()
+        for ((key, preset) in IMAP_PROVIDERS) {
+            if (preset.host != null && preset.host.lowercase() == h) {
+                PROVIDER_MAX_MESSAGE_BYTES[key]?.let { return it }
+            }
+        }
+        return null
+    }
+
+    /**
+     * BUG-27: opens the connection (reusing a live one) so [maxMessageBytes] sees the server's APPENDLIMIT.
+     * A failed connect is not raised here: the first upload connects again and fails exactly as it does
+     * today (same error, same retries), and the limit is then the preset alone.
+     */
+    override fun prepare() {
+        try {
+            getConn()
+        } catch (_: Exception) {
+            // see above
+        }
+    }
 
     /** Mirrors `_appendlimit`: never opens a connection just to ask -- returns null if not yet connected. */
     private fun appendLimit(): Long? {
