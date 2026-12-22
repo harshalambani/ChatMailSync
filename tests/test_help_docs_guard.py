@@ -92,3 +92,42 @@ def test_readme_does_not_claim_a_python_runtime_in_the_app() -> None:
     assert "carries a Python runtime" not in flat
     assert "will not install on an emulator" not in flat
     assert "to `processed/`" not in flat
+
+
+# DOC-07: three behaviours shipped without a Help entry or a guide answer. Each phrase below must be
+# in BOTH surfaces, so removing it from one of them fails here.
+_DOC07_PHRASES = (
+    # BUG-30: the lost-folder notice, the status line, and the way out.
+    "The app says the watched folder can no longer be read. What do I do?",
+    "The watched folder can no longer be read. Pick it again in Settings > Advanced > Watched folder.",
+    "instead of a plain \"Check failed\"",
+    "open Settings -> Advanced -> Watched folder and pick the folder again",
+    "a quiet notification says so once, until the folder reads again",
+    # UX-17: the two lines under Check interval.
+    "What do \"next check around\" and \"Last checked\" under Check interval mean?",
+    "next check around 14:30",
+    "\"next check due now\" means that time has passed or a check is running",
+    "\"automatic checks are off\" means Auto-import is off",
+    "you see the interval alone, with no time",
+    "It tells you when the app looked, not whether anything was imported.",
+    # UX-18: Reset all chats.
+    "\"Reset all chats...\"",
+    "then asks you to type RESET",
+    "All chats or none are reset",
+    "While a sync is running both this item and each chat's own Reset button are off",
+    "the item is hidden when there are no chats",
+)
+
+
+def test_doc07_help_and_guide_explain_the_lost_folder_the_check_times_and_reset_all() -> None:
+    help_text = _flat(HELP).replace('\\"', '"')
+    guide_text = " ".join(_read(GUIDE).split())
+    for phrase in _DOC07_PHRASES:
+        assert phrase in help_text, f"missing from HelpScreen.kt: {phrase}"
+        assert phrase in guide_text, f"missing from user-guide.md: {phrase}"
+
+
+def test_doc07_the_lost_folder_text_matches_the_code() -> None:
+    worker = (HELP.parent / "WatchFolderWorker.kt").read_text(encoding="utf-8")
+    flat = " ".join(worker.replace('" +\n', "").replace('        "', "").split())
+    assert 'FOLDER_LOST_TEXT = "The watched folder can no longer be read. Pick it again in Settings > Advanced > Watched folder."' in flat

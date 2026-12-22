@@ -563,6 +563,18 @@ while you watch.
 
 ---
 
+### Q. The app says the watched folder can no longer be read. What do I do?
+
+**A.** That happens when the watched folder is gone, or when Android no longer lets the app read it (for example the access you gave it was taken back). The check then cannot look anywhere, so it ends as a failed check and nothing is imported. The app tells you once: a quiet notification from "Chat Mail Sync" that says "The watched folder can no longer be read. Pick it again in Settings > Advanced > Watched folder." It is not repeated on every later check, and you only see it if notifications are allowed. If you tap "Check and sync", the status line shows the same sentence instead of a plain "Check failed". To fix it, open Settings -> Advanced -> Watched folder and pick the folder again (the same one or another). Once the app can read a folder again, checks work as before, and if it is lost again later you are told again. The schedule keeps running in the meantime. Having no folder chosen at all is not this error.
+
+---
+
+### Q. What do "next check around" and "Last checked" under Check interval mean?
+
+**A.** Under Settings -> Advanced -> Check interval the app shows your interval and, once a folder is chosen, when the next automatic check is due, for example "Once a day - next check around 14:30" (also "14:30 tomorrow", or a date such as "20 Dec 14:30"; the clock follows your phone, 24-hour or am/pm). It says "around" because Android may run a background check late to save power. "next check due now" means that time has passed or a check is running. "automatic checks are off" means Auto-import is off. If no folder is chosen, or Android has no check scheduled to report, you see the interval alone, with no time. A second line, for example "Last checked 09:05" (or "09:05 yesterday"), appears after the first check and shows when the folder was last looked at. Every check counts, the automatic ones and "Check and sync", including one that found the folder lost; a run with no folder chosen does not. It tells you when the app looked, not whether anything was imported.
+
+---
+
 ### Q. Can I stop it sending messages from before a certain date?
 
 **A.** Yes. Set a **cutoff date** in Settings -> Advanced and nothing older than that day is
@@ -723,6 +735,8 @@ clear and asks you to confirm you have cleared it before it will reset.
 > sync still counts them as duplicates. Open the label, select every conversation,
 > delete them, then empty the Bin.
 
+**Reset all chats.** The Chats screen also has a menu (the "More" button) with "Reset all chats...", which does the same for every chat in one step: it clears what the app remembers about each chat's sent messages and thread, and keeps the chats in your list, their cutoff dates, sender choices, same-chat links and answers, and your settings. All chats or none are reset, and no mail is sent. If any mail is already archived it shows the count and tells you to delete that mail first (the same steps as above), asks "Have you already deleted that mail?" and then asks you to type RESET (capitals, nothing else) before the "Reset all chats" button works; with nothing archived, one confirmation is enough. Afterwards export each chat again from WhatsApp and share it to the app. While a sync is running both this item and each chat's own Reset button are off and say "A sync is running"; the item is hidden when there are no chats.
+
 ---
 
 ### Q. I removed a chat from the list by mistake.
@@ -761,7 +775,7 @@ first.
 
 ### Q. What notifications does the app show?
 
-**A.** While a sync runs, a progress notification keeps it going in the background. When it finishes, a "Sync results" notification says, for example, "Sync complete - 12 message(s) synced". A plain success, or a sync you stopped yourself, is quiet; a failure or a kept export alerts. If a background check holds an export for the same-chat question, "A chat is waiting for your answer" appears. If the watched folder holds an export over 600 MB, which a sync cannot read, a notification says how many were skipped, once until the set changes. None of them carries a chat name. On Android 13 or newer you may be asked to allow notifications; if you decline, syncing still works but you will not see these.
+**A.** While a sync runs, a progress notification keeps it going in the background. When it finishes, a "Sync results" notification says, for example, "Sync complete - 12 message(s) synced". A plain success, or a sync you stopped yourself, is quiet; a failure or a kept export alerts. If a background check holds an export for the same-chat question, "A chat is waiting for your answer" appears. If the watched folder holds an export over 600 MB, which a sync cannot read, a notification says how many were skipped, once until the set changes. If the watched folder can no longer be read, a quiet notification says so once, until the folder reads again. None of them carries a chat name. On Android 13 or newer you may be asked to allow notifications; if you decline, syncing still works but you will not see these.
 
 ---
 
