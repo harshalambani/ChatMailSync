@@ -72,7 +72,14 @@ class WatchedFolderLostTest {
 
     @Test
     fun theTextNamesTheFixAndNoFolderName() {
-        assertTrue(FOLDER_LOST_TEXT.contains("Settings > Advanced > Watched folder"))
+        assertTrue(FOLDER_LOST_TEXT.contains("Settings -> Advanced -> Watched folder"))
         assertFalse(FOLDER_LOST_TEXT.contains("content:"))
+    }
+
+    // REL-3.0.9: the notice writes the path the way Help does, "Settings -> ...". The old "Settings >" form is gone.
+    @Test
+    fun theNoticeUsesTheArrowFormAndNeverSettingsGreaterThan() {
+        assertFalse(FOLDER_LOST_TEXT.contains("Settings >"))
+        assertTrue(FOLDER_LOST_TEXT.contains("Settings -> Advanced -> Watched folder"))
     }
 }

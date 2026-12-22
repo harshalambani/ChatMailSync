@@ -4,11 +4,23 @@ This file was started with the 2.2.0 release. Earlier releases are described
 by their own commits and tags (`git log`, `git tag -l`) and by the per-release
 notes in `fastlane/metadata/android/en-US/changelogs/`.
 
-## Unreleased
+## 3.0.9
 
-- UX-19: when an export holds older messages the app never filed (from before the archive starts, or missing in between), the app now asks once per chat, "Add missing messages?", instead of skipping them silently. It shows the two counts and an unticked box for any that may already be filed with different wording. "Add them", "No, skip" and "Ask me later" do what they say; "No, skip" is remembered and can be undone from the chat page ("Skipped older messages"). New messages still go out as before, and nothing older is sent before you answer. A background check posts the "waiting for your answer" notice for this question too, and Help and the user guide explain it (#247 and this change).
+Released 2026-12-22 (versionCode 55). The app now asks before adding older messages it never filed, says when the watched folder can no longer be read, shows when the next automatic check is due and when it last ran, and can reset all chats in one step. A resumed run no longer sends messages twice, and the email size limit is the same on every run. The rest is checks, documentation and toolchain updates.
+
+- UX-19: when an export holds older messages the app never filed (from before the archive starts, or missing in between), the app now asks once per chat, "Add missing messages?", instead of skipping them silently. It shows the two counts and an unticked box for any that may already be filed with different wording. "Add them", "No, skip" and "Ask me later" do what they say; "No, skip" is remembered and can be undone from the chat page ("Skipped older messages"). New messages still go out as before, and nothing older is sent before you answer. A background check posts the "waiting for your answer" notice for this question too, and Help and the user guide explain it (#247 and #249).
 - UX-19: crash recovery of an interrupted run now decides exactly as a fresh sync of the same file would, so it no longer re-sends older messages nobody approved (#247).
 - BUG-31: after an interrupted run is resumed, the rest of the sync plans each file again, so a resume that failed partway no longer makes the same sync send those messages a second time (#248).
+- BUG-30: when the watched folder is gone, or Android no longer lets the app read it, the check now fails with a clear message instead of saying nothing is new. A quiet notification tells you once, and "Check and sync" shows the same sentence. Pick the folder again in Settings -> Advanced -> Watched folder (#243).
+- UX-17: Settings -> Advanced -> Check interval shows when the next automatic check is due ("next check around 14:30") and a "Last checked" line (#244).
+- UX-18: "Reset all chats..." in the Chats menu resets every chat in one step. It asks you to type RESET when mail is already archived. It and the per-chat Reset are off while a sync is running (#245).
+- BUG-27: the email size limit is now the smaller of the server's advertised limit and the provider's, read after connecting, so one day of messages is packed the same way on every run (#257).
+- DOC-07: Help and the user guide now explain the lost-folder notice, the check times and Reset all chats (#258).
+- REL-3.0.9: the lost-folder notice writes the path as "Settings -> Advanced -> Watched folder", like Help, instead of "Settings > Advanced > Watched folder".
+- PRIV-07: a new CI check keeps credentials and personal data out of the repository. Nothing changes for users (#242).
+- QA-08, QA-09, QA-12: CI retries a refused library download, retries the emulator job once on a download failure, and waits up to 600 s and retries when Maven Central rate-limits. Nothing changes for users (#246, #250, #254, #255, #256).
+- QA-10, QA-11: two UI tests remove the chats they seed. Nothing changes for users (#252, #253).
+- Toolchain: the codeql-action group updated (#251). Nothing changes for users.
 
 ## 3.0.8
 

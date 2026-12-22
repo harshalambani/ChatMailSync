@@ -532,7 +532,7 @@ internal fun oversizeNoticeText(count: Int, maxBytes: Long = MAX_SHARED_EXPORT_B
 
 /** What the user is told, and what a failed check reports, when the watched folder cannot be read. */
 internal const val FOLDER_LOST_TEXT =
-    "The watched folder can no longer be read. Pick it again in Settings > Advanced > Watched folder."
+    "The watched folder can no longer be read. Pick it again in Settings -> Advanced -> Watched folder."
 
 /** The folder is usable only if it is there, readable, and the saved permission still covers it. */
 internal fun isWatchedFolderReadable(

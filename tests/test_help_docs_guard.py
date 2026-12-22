@@ -130,4 +130,12 @@ def test_doc07_help_and_guide_explain_the_lost_folder_the_check_times_and_reset_
 def test_doc07_the_lost_folder_text_matches_the_code() -> None:
     worker = (HELP.parent / "WatchFolderWorker.kt").read_text(encoding="utf-8")
     flat = " ".join(worker.replace('" +\n', "").replace('        "', "").split())
-    assert 'FOLDER_LOST_TEXT = "The watched folder can no longer be read. Pick it again in Settings > Advanced > Watched folder."' in flat
+    assert 'FOLDER_LOST_TEXT = "The watched folder can no longer be read. Pick it again in Settings -> Advanced -> Watched folder."' in flat
+
+
+def test_rel309_the_lost_folder_notice_never_uses_settings_greater_than() -> None:
+    worker = (HELP.parent / "WatchFolderWorker.kt").read_text(encoding="utf-8")
+    flat = " ".join(worker.replace('" +\n', "").replace('        "', "").split())
+    notice = flat.split("FOLDER_LOST_TEXT = ", 1)[1].split('"', 2)[1]
+    assert "Settings >" not in notice
+    assert "Settings -> Advanced -> Watched folder" in notice

@@ -1,0 +1,5 @@
+Settings shows when the next automatic check is due and when it last ran.
+A quiet notice tells you once if the watched folder can no longer be read.
+New: Reset all chats, in the Chats menu.
+The app now asks before adding older messages it never filed (Add missing messages?).
+Fixed: a resumed sync no longer sends messages twice; the email size limit is the same every run.
