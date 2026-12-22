@@ -230,8 +230,8 @@ internal val FAQ = listOf(
         "That happens when the watched folder is gone, or when Android no longer lets the app read it (for " +
         "example the access you gave it was taken back). The check then cannot look anywhere, so it ends as a " +
         "failed check and nothing is imported. The app tells you once: a quiet notification from \"Chat Mail " +
-        "Sync\" that says \"The watched folder can no longer be read. Pick it again in Settings > Advanced > " +
-        "Watched folder.\" It is not repeated on every later check, and you only see it if notifications are " +
+        "Sync\" that says the watched folder can no longer be read and to pick it again in Advanced settings, " +
+        "under Watched folder. It is not repeated on every later check, and you only see it if notifications are " +
         "allowed. If you tap \"Check and sync\", the status line shows the same sentence instead of a plain " +
         "\"Check failed\". To fix it, open Settings -> Advanced -> Watched folder and pick the folder again " +
         "(the same one or another). Once the app can read a folder again, checks work as before, and if it is " +

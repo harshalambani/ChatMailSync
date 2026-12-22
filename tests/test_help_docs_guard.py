@@ -99,7 +99,7 @@ def test_readme_does_not_claim_a_python_runtime_in_the_app() -> None:
 _DOC07_PHRASES = (
     # BUG-30: the lost-folder notice, the status line, and the way out.
     "The app says the watched folder can no longer be read. What do I do?",
-    "The watched folder can no longer be read. Pick it again in Settings > Advanced > Watched folder.",
+    "says the watched folder can no longer be read and to pick it again in Advanced settings, under Watched folder",
     "instead of a plain \"Check failed\"",
     "open Settings -> Advanced -> Watched folder and pick the folder again",
     "a quiet notification says so once, until the folder reads again",
