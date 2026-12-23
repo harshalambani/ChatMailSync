@@ -91,7 +91,7 @@ bump (or a Dependabot Gradle pull request), regenerate it from `android/`:
 
 ```
 ./gradlew --write-verification-metadata sha256 assembleDebug assembleRelease :app:testDebugUnitTest :core:test :app:assembleDebugAndroidTest
-./gradlew --write-verification-metadata sha256 :app:lintDebug :app:lintRelease -x :app:generateDebugAndroidTestLintModel
+./gradlew --write-verification-metadata sha256 :app:lintDebug :app:lintRelease
 ```
 
 Review the diff: only the bumped artifacts should change. Windows writes only the
