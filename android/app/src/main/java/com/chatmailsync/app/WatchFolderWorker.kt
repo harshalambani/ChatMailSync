@@ -384,8 +384,8 @@ class WatchFolderWorker(appContext: Context, params: WorkerParameters) :
             // *something* is saved, so a clear notification fires instead of
             // silently enqueuing a run that's guaranteed to fail.
             if (!AppPrefs.hasImapPassword(applicationContext) || AppPrefs.getImapHost(applicationContext).isBlank()) {
-                notify("$lead — open Settings > Mail account and save your IMAP app password to sync")
-                return "$lead — save an IMAP app password in Settings > Mail account to sync"
+                notify("$lead — open Settings -> Mail account and save your IMAP app password to sync")
+                return "$lead — save an IMAP app password in Settings -> Mail account to sync"
             }
         }
 

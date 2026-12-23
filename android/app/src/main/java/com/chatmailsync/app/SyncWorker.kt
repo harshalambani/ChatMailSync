@@ -126,7 +126,7 @@ class SyncWorker(appContext: Context, params: WorkerParameters) :
             if (host.isBlank() || email.isBlank() || password.isNullOrEmpty()) {
                 return Result.failure(
                     workDataOf(
-                        KEY_ERROR to "No saved IMAP app password — open Settings > Mail account and save your email app password."
+                        KEY_ERROR to "No saved IMAP app password — open Settings -> Mail account and save your email app password.",
                     )
                 )
             }

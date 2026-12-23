@@ -253,7 +253,7 @@ fun ChatMailApp(
                         "7 days and only 100 listed accounts could use it at " +
                         "all.\n\nNothing already archived is affected - your " +
                         "chats stay in your mailbox exactly as they are.\n\nTo " +
-                        "keep syncing, open Settings > Mail account and connect " +
+                        "keep syncing, open Settings -> Mail account and connect " +
                         "with an app password instead."
                 )
             },
@@ -932,7 +932,7 @@ fun ChatMailApp(
                     "The backup you restored had \"Delete after import\" switched on. With it on, each " +
                         "export file is deleted from this phone once its chat has been mailed.\n\n" +
                         "This phone is set to \"${SYNCED_FILE_POLICY_LABELS[AppPrefs.getSyncedFilePolicy(context)] ?: AppPrefs.getSyncedFilePolicy(context)}\" " +
-                        "and stays that way unless you switch it on here. You can change it any time in Settings > Advanced.",
+                        "and stays that way unless you switch it on here. You can change it any time in Settings -> Advanced.",
                 )
             },
             confirmButton = {
@@ -1075,7 +1075,7 @@ fun ChatMailApp(
         // SyncWorker reads host/email from AppPrefs and the password from
         // SecretStore itself, same as the watched-folder auto-sync path.
         if (!mail.imapPasswordSaved) {
-            inbox.lastResult = "Save your IMAP app password in Settings > Mail account first."
+            inbox.lastResult = "Save your IMAP app password in Settings -> Mail account first."
             return
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&

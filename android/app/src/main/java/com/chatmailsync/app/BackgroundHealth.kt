@@ -108,7 +108,7 @@ val BackgroundIssue.title: String
  * by name.
  */
 const val BACKGROUND_HEALTH_TURN_OFF_HINT: String =
-    "Don't need automatic sync? Turn off Auto-import in Settings > Advanced and this card goes away."
+    "Don't need automatic sync? Turn off Auto-import in Settings -> Advanced and this card goes away."
 
 /** What to do once the system screen opens, since neither of these lands on a
  *  single switch and both screens are a list of every app on the phone. */
