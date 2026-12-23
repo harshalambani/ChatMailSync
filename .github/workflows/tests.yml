@@ -132,8 +132,11 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2"
 
+      # QA-13: keep the Gradle cache whole; the default clean-up deletes every file a job did not use, so the next run downloads them again.
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+        with:
+          cache-cleanup: never
 
       # QA-12: the same one wait-and-retry as the emulator job, for a dependency download that failed before lint
       # ran (a Maven Central 429). A real lint finding prints "Lint found N errors" and fails the job at once.
@@ -196,8 +199,11 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2"
 
+      # QA-13: keep the Gradle cache whole; the default clean-up deletes every file a job did not use, so the next run downloads them again.
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+        with:
+          cache-cleanup: never
 
       # QA-12: the same one wait-and-retry as Android lint, for a dependency download that failed before the build
       # did any work (a Maven Central 429). A real compile or R8 error fails the job at once.
@@ -275,8 +281,11 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2"
 
+      # QA-13: keep the Gradle cache whole; the default clean-up deletes every file a job did not use, so the next run downloads them again.
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+        with:
+          cache-cleanup: never
 
       # Robolectric 4.18 (MavenDependencyResolver.getLocalRepositoryDir) keeps the
       # android-all jar it downloads in the local Maven repository: -Dmaven.repo.local,

@@ -104,8 +104,11 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2"
 
+      # QA-13: keep the Gradle cache whole; the default clean-up deletes every file a job did not use, so the next run downloads them again.
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+        with:
+          cache-cleanup: never
 
       - name: Cache the AVD
         id: avd-cache
