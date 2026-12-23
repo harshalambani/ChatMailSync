@@ -678,7 +678,7 @@ internal fun restoreSummary(
     if (!passwordSaved) notRestored += "Your app password (enter it once)"
     // Always -- Android's SAF folder permission is granted per-device and
     // cannot travel in a backup file regardless of what the bundle carries.
-    notRestored += "Watched folder (choose it again in Settings > Advanced)"
+    notRestored += "Watched folder (choose it again in Settings -> Advanced)"
     if (deleteAfterImportHeld) notRestored += "Delete after import (waits for your confirmation)"
 
     return RestoreSummaryLines(restored, notRestored)

@@ -128,7 +128,7 @@ class RestoreSummaryTest {
         assertTrue(summary.restored.contains("After import: Delete after import"))
         assertTrue(summary.restored.contains("Rehearse without sending: On"))
         assertTrue(summary.notRestored.contains("Your app password (enter it once)"))
-        assertTrue(summary.notRestored.contains("Watched folder (choose it again in Settings > Advanced)"))
+        assertTrue(summary.notRestored.contains("Watched folder (choose it again in Settings -> Advanced)"))
     }
 
     @Test
