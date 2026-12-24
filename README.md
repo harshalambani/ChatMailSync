@@ -80,8 +80,12 @@ inbox  ->  parser  ->  dedup (SQLite)  ->  mail push (IMAP APPEND)
   chats. That is *any* second instance: another phone, or a reinstall that did
   not restore its data. The app can add mail but never remove it, so the cleanup
   is manual. Replacing an instance is fine: carry the backup across.
-- A fully successful sync deletes the app's copy of the export from its inbox; no
-  copy is kept. A file that could not be read stays in the inbox and is reported.
+- When a sync of a chat completes, the app deletes its own copy of the export,
+  unless that chat has an unanswered "Add missing messages?" question: then the
+  copy stays until you answer it and a later sync completes. A failed or stopped
+  sync keeps it too. A file that cannot be read is reported; one whose chat text
+  cannot be read, or that holds no messages, moves to a "Cannot be read" list on
+  Home until you remove it.
 - Every provider caps the size of a single message (25 MB at Gmail/Yahoo,
   20 MB at iCloud; RFC 7889 `APPENDLIMIT` is honoured when advertised, and a
   refusal in flight lowers the ceiling for the rest of the run). A chunk that

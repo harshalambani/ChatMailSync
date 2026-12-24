@@ -202,7 +202,8 @@ internal val FAQ = listOf(
         "Your original is never touched at import time; the \"After import\" setting only takes " +
         "effect once the file has actually reached your mailbox, so a sync that fails or that you " +
         "stop leaves everything where it was. Once a sync completes, the app deletes its own " +
-        "queued copy of the export; it keeps no second copy.",
+        "queued copy of the export, unless the chat has an unanswered \"Add missing messages?\" " +
+        "question: then the copy stays until you answer it and a later sync completes.",
     "How do I make it sync on a schedule?" to
         "The watched folder is the schedule — there is no separate \"sync every N hours\" setting, " +
         "because with nothing new in the inbox there would be nothing to do. Point Settings -> " +
@@ -375,14 +376,17 @@ internal val FAQ = listOf(
         "running in the background.",
     "The sync said an export could not be read and was kept." to
         "The result begins with a line such as \"1 export could not be read and was kept - see " +
-        "Sync log\", and the notification alerts you. This happens when an export reads as zero " +
-        "messages (the log says \"no messages found - kept in the inbox\") or cannot be handled. " +
-        "Nothing was sent from that file and it is not deleted. Check that you exported the chat " +
-        "itself as a .txt or .zip, open Settings -> Troubleshooting -> Sync log for the reason, then " +
-        "remove the kept file from the queue with its X and import a fresh export. When the " +
-        "chat text itself could not be read, the file is moved out of the queue to a \"Cannot " +
-        "be read\" list on Home and the Sync queue screen, and the result says so; Remove there " +
-        "clears it, and sharing a good copy with the same name queues it fresh.",
+        "Sync log\", or, for a file moved aside, \"1 export could not be read and was moved out " +
+        "of the queue to Cannot be read on Home - Remove clears it\". The notification alerts " +
+        "you. Nothing was sent from that file. An export whose chat text could not be read, or " +
+        "that reads as zero messages, is moved out of the queue to a \"Cannot be read\" list on " +
+        "Home and on the Sync queue screen, and the result says so. (For a zero-message export " +
+        "the log still says \"no messages found - kept in the inbox\"; the file has in fact " +
+        "been moved.) Remove there clears it, and sharing a good copy with the same name queues " +
+        "it fresh. Any other file that could not be handled stays in the queue, and the result " +
+        "says \"was kept - see Sync log\". Check that you exported the chat itself as a .txt or " +
+        ".zip, open Settings -> Troubleshooting -> Sync log for the reason, then remove the " +
+        "file (with its X in the queue, or Remove in the list) and import a fresh export.",
     "What notifications does the app show?" to
         "While a sync runs, a progress notification keeps it going in the background. When it " +
         "finishes, a \"Sync results\" notification says, for example, \"Sync complete - 12 " +
