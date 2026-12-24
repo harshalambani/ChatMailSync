@@ -348,7 +348,8 @@ else wants to verify it: [github.com/harshalambani/ChatMailSync](https://github.
 phone's Android Keystore, which never leaves the phone's secure hardware. It is
 never written into the app's settings file, never shown back to you in the
 password box after saving, and never included in a log line or an error
-message.
+message. It is only ever sent to the mail server you entered it for: if you
+change the provider, server or address, the app asks for it again.
 
 ---
 

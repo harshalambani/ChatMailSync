@@ -25,6 +25,9 @@ internal class MailAccountState(context: Context) {
     var imapHost by mutableStateOf(AppPrefs.getImapHost(context))
     var imapPort by mutableStateOf(AppPrefs.getImapPort(context))
     var imapEmail by mutableStateOf(AppPrefs.getImapEmail(context))
+
+    /** The address the saved password belongs to (what is saved, not what is being typed in [imapEmail]). */
+    var savedImapEmail by mutableStateOf(AppPrefs.getImapEmail(context))
     var imapPasswordSaved by mutableStateOf(AppPrefs.hasImapPassword(context))
     var imapProviders by mutableStateOf(listOf<ImapProviderInfo>())
     var stagePlan by mutableStateOf(listOf<WizardStage>())

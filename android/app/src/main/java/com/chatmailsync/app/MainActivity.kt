@@ -380,19 +380,30 @@ fun ChatMailApp(
             onResult(false, "Enter the email address to connect with.")
             return
         }
-        // Blank password field means "keep the currently saved password" —
-        // the field is deliberately never pre-filled with the real value
-        // (see SettingsScreen), so this is the only way to re-save
-        // provider/host/email without re-entering an unchanged password.
-        val existingPassword = SecretStore.getSecret(context, AppPrefs.getImapPasswordSecretKey())
-        // Normalized here, at the point the freshly typed password is used --
-        // not as the user types -- so a copy-pasted Gmail app password
-        // ("abcd efgh ijkl mnop") works whether or not the spaces came along.
-        val normalizedInput = normalizeAppPassword(provider, password)
-        val effectivePassword = normalizedInput.ifBlank { existingPassword ?: "" }
-        if (effectivePassword.isBlank()) {
-            onResult(false, "Enter the app password to connect with.")
-            return
+        // A blank password field means "keep the currently saved password" -- the field is
+        // deliberately never pre-filled with the real value (see MailAccountScreen) -- but only
+        // for the SAME account. SEC-29: decideSavePassword compares the saved provider, address
+        // and host (AppPrefs, never the typed mail.* values) with the ones being saved, and
+        // refuses before any connection starts when they differ, so the saved password never
+        // goes to another provider, server or address. The typed password is normalized inside
+        // it, at the point it is used, so a copy-pasted Gmail app password works with its spaces.
+        val decision = decideSavePassword(
+            provider = provider,
+            typedPassword = password,
+            savedPassword = SecretStore.getSecret(context, AppPrefs.getImapPasswordSecretKey()),
+            savedProvider = AppPrefs.getImapProvider(context),
+            savedEmail = AppPrefs.getImapEmail(context),
+            savedHost = AppPrefs.getImapHost(context),
+            email = email,
+            effectiveHost = effectiveHost,
+        )
+        val effectivePassword = when (decision) {
+            is SavePasswordDecision.Refuse -> {
+                onResult(false, decision.message)
+                return
+            }
+
+            is SavePasswordDecision.Use -> decision.password
         }
         runConnectionCheck(
             context = context,
@@ -412,6 +423,7 @@ fun ChatMailApp(
                     mail.imapHost = effectiveHost
                     mail.imapPort = port
                     mail.imapEmail = email
+                    mail.savedImapEmail = email
                     mail.imapPasswordSaved = true
                     onResult(true, "Connected — settings saved.")
                 } else {
@@ -492,6 +504,7 @@ fun ChatMailApp(
                     mail.imapHost = effectiveHost
                     mail.imapPort = port
                     mail.imapEmail = email
+                    mail.savedImapEmail = email
                     mail.imapPasswordSaved = true
                 }
                 onResult(connected, text)
@@ -521,6 +534,7 @@ fun ChatMailApp(
         mail.imapHost = ""
         mail.imapPort = 993
         mail.imapEmail = ""
+        mail.savedImapEmail = ""
     }
 
     /**
@@ -1040,6 +1054,7 @@ fun ChatMailApp(
         mail.imapHost = restored.imapHost
         mail.imapPort = restored.imapPort
         mail.imapEmail = restored.imapEmail
+        mail.savedImapEmail = AppPrefs.getImapEmail(context)
         syncCfg.chunkSize = restored.chunkSize
         watch.watchIntervalMinutes = restored.watchIntervalMinutes
         watch.syncedFilePolicy = restored.syncedFilePolicy

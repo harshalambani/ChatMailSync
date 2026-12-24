@@ -92,7 +92,9 @@ internal val FAQ = listOf(
     "Where is my email app password kept?" to
         "Encrypted on this device, with a key held in the Android Keystore that never leaves the " +
         "phone's secure hardware. It's never written into the app's settings, never shown in the " +
-        "password box again after you save it, and never included in any log or error message.",
+        "password box again after you save it, and never included in any log or error message. " +
+        "It is only ever sent to the mail server you entered it for: if you change the provider, " +
+        "server or address, the app asks for it again.",
     "The app says \"Not connected\", or authorising fails." to
         "Open Settings -> Mail account and check the host, port and email address, then enter " +
         "your app password again and save. The app password is the usual culprit — providers " +
