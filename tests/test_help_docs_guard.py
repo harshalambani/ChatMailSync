@@ -7,6 +7,7 @@ fail if one of them comes back, and pin the corrected statements that matter mos
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -146,13 +147,10 @@ def test_rel309_the_lost_folder_notice_never_uses_settings_greater_than() -> Non
 SYNC_MANAGER = (
     REPO / "android" / "core" / "src" / "main" / "kotlin" / "com" / "chatmailsync" / "core" / "mail" / "SyncManager.kt"
 )
-_NO_MESSAGES = "no messages found - "
 
 
 def _code_endings(code: str) -> set[str]:
     """Endings of "no messages found - <ending>" lines the code can write."""
-    import re
-
     endings = set(re.findall(r'no messages found - ([^"$]+)"', code))
     m = re.search(r'no messages found - \$(\w+)"', code)
     if m:
@@ -164,8 +162,6 @@ def _code_endings(code: str) -> set[str]:
 
 def _quoted_endings(text: str) -> set[str]:
     """Endings of every "no messages found - <ending>" a text quotes (Kotlin escapes removed)."""
-    import re
-
     return set(re.findall(r'"no messages found - ([^"]+)"', text.replace('\\"', '"')))
 
 
