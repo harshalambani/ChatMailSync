@@ -205,4 +205,54 @@ class UnreadableExportTest {
         assertEquals(1, stats.filesSynced)
         assertEquals(0, stats.filesUnreadable)
     }
+
+    // BUG-32: the error line follows what really happened to a zero-message export.
+
+    @Test
+    fun aMovedZeroMessageExportGivesOneLineSayingItWasMoved() {
+        val s = setup()
+        File(s.inbox, textName).writeText("")
+        val stats = manager(s).run()
+        assertTrue(File(s.unreadable, textName).isFile)
+        assertEquals(listOf("$textName: no messages found - moved to Cannot be read"), stats.errors)
+        assertFalse(stats.errors.any { it.contains("kept in the inbox") })
+        assertEquals(1, stats.filesFailed)
+        assertEquals(1, stats.filesUnreadable)
+    }
+
+    @Test
+    fun aMovedZipWithAnEmptyChatTextGivesOneLineSayingItWasMoved() {
+        val s = setup()
+        SyncRunSupport.writeZip(File(s.inbox, zipName), mapOf("_chat.txt" to ""))
+        val stats = manager(s).run()
+        assertTrue(File(s.unreadable, zipName).isFile)
+        assertEquals(listOf("$zipName: no messages found - moved to Cannot be read"), stats.errors)
+        assertFalse(stats.errors.any { it.contains("kept in the inbox") })
+    }
+
+    @Test
+    fun aZeroMessageExportWhoseMoveFailsStaysAndSaysSo() {
+        val s = setup()
+        File(s.inbox, textName).writeText("")
+        // A folder with a file in it under the export's name cannot be replaced by the move.
+        File(s.unreadable, textName).also { it.mkdirs() }
+        File(File(s.unreadable, textName), "keep.txt").writeText("x")
+        val stats = manager(s).run()
+        assertTrue("stays in the inbox", File(s.inbox, textName).isFile)
+        assertEquals(0, stats.filesUnreadable)
+        assertEquals(1, stats.filesFailed)
+        assertEquals(listOf("$textName: no messages found - kept in the inbox"), stats.errors)
+        assertFalse(stats.errors.any { it.contains("moved") })
+    }
+
+    @Test
+    fun aZeroMessageExportInADryRunStaysAndSaysSo() {
+        val s = setup()
+        File(s.inbox, textName).writeText("")
+        val stats = manager(s, dryRun = true).run()
+        assertTrue(File(s.inbox, textName).isFile)
+        assertEquals(0, stats.filesUnreadable)
+        assertEquals(listOf("$textName: no messages found - kept in the inbox"), stats.errors)
+        assertFalse(stats.errors.any { it.contains("moved") })
+    }
 }

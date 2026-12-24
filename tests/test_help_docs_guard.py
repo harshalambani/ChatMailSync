@@ -7,6 +7,7 @@ fail if one of them comes back, and pin the corrected statements that matter mos
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -139,3 +140,58 @@ def test_rel309_the_lost_folder_notice_never_uses_settings_greater_than() -> Non
     notice = flat.split("FOLDER_LOST_TEXT = ", 1)[1].split('"', 2)[1]
     assert "Settings >" not in notice
     assert "Settings -> Advanced -> Watched folder" in notice
+
+
+# BUG-32: the sync log's "no messages found - ..." line. Help and the guide may only quote
+# endings the code can really produce.
+SYNC_MANAGER = (
+    REPO / "android" / "core" / "src" / "main" / "kotlin" / "com" / "chatmailsync" / "core" / "mail" / "SyncManager.kt"
+)
+
+
+def _code_endings(code: str) -> set[str]:
+    """Endings of "no messages found - <ending>" lines the code can write."""
+    endings = set(re.findall(r'no messages found - ([^"$]+)"', code))
+    m = re.search(r'no messages found - \$(\w+)"', code)
+    if m:
+        var = re.escape(m.group(1))
+        for decl in re.finditer(rf'val {var}\s*=\s*if\s*\([^)]*\)\s*"([^"]+)"\s*else\s*"([^"]+)"', code):
+            endings.update(decl.groups())
+    return endings
+
+
+def _quoted_endings(text: str) -> set[str]:
+    """Endings of every "no messages found - <ending>" a text quotes (Kotlin escapes removed)."""
+    return set(re.findall(r'"no messages found - ([^"]+)"', text.replace('\\"', '"')))
+
+
+def _unproducible(code: str, text: str) -> set[str]:
+    return _quoted_endings(text) - _code_endings(code)
+
+
+def test_bug32_help_and_guide_quote_only_lines_the_code_can_write() -> None:
+    code = _read(SYNC_MANAGER)
+    produced = _code_endings(code)
+    assert produced, "found no 'no messages found - ...' line in SyncManager.kt"
+    for label, path in (("HelpScreen.kt", HELP), ("docs/user-guide.md", GUIDE)):
+        quoted = _quoted_endings(_flat(path))
+        assert quoted, f"{label} quotes no 'no messages found - ...' line"
+        assert not (quoted - produced), f"{label} quotes lines the code cannot write: {sorted(quoted - produced)}"
+        assert "moved to Cannot be read" in quoted, label
+
+
+def test_bug32_the_guard_can_fail_on_made_up_text() -> None:
+    code = (
+        'val where = if (moved) "moved to Cannot be read" else "kept in the inbox"\n'
+        'stats.errors.add(clean("${file.name}: no messages found - $where"))\n'
+    )
+    assert _code_endings(code) == {"moved to Cannot be read", "kept in the inbox"}
+    ok = 'the log says "no messages found - moved to Cannot be read".'
+    assert _unproducible(code, ok) == set()
+    bad = 'the log says \\"no messages found - deleted for good\\".'
+    assert _unproducible(code, bad) == {"deleted for good"}
+    # Code with no such line produces nothing, so every quote is unproducible and the floor trips.
+    assert _code_endings("val x = 1") == set()
+    assert _unproducible("val x = 1", ok) == {"moved to Cannot be read"}
+    # A text that quotes nothing is found out by the floor in the real test.
+    assert _quoted_endings("nothing quoted here") == set()
