@@ -29,14 +29,15 @@ import androidx.compose.ui.unit.dp
 // really "in the app", so this screen holds the text itself. It renders with
 // no network, no browser and no permissions.
 //
-// PARITY: the section headings and the "Last updated" line below are kept in
-// step with docs/privacy.html and with gui.py's PRIVACY_POLICY on Windows.
-// tests/test_privacy_parity.py fails the build if the three drift apart. The
-// wording is shared too -- unlike the FAQ, a policy is a statement about
-// behaviour, and the two platforms must not say different things about it.
+// PARITY: the words below are kept the same as docs/privacy.html, section by
+// section. tests/test_privacy_parity.py fails the build if the two drift apart,
+// and if the database or the backup settings gain something the policy does not
+// mention. (The Windows app, which had a third copy in gui.py, is retired.)
+// Unlike the FAQ, a policy is a statement about behaviour, and the two copies
+// must not say different things about it.
 
 internal const val PRIVACY_LAST_UPDATED =
-    "Last updated: December 7, 2026 - corrected to list every mail command the app sends (the same ten since version 3.0.6)."
+    "Last updated: December 24, 2026 - corrected to say when an export stays on your device after its sync, and to list everything the app keeps."
 
 internal val PRIVACY_POLICY: List<Pair<String, List<String>>> = listOf(
     "Summary" to listOf(
@@ -49,7 +50,7 @@ internal val PRIVACY_POLICY: List<Pair<String, List<String>>> = listOf(
             "IMAP provider, including Gmail, Yahoo, iCloud and Fastmail.",
         "None of this has to be taken on trust. The app is open source, and every claim on " +
             "this page can be checked against the code that is supposed to keep it: " +
-            "github.com/harshalambani/ChatMailSync",
+            "github.com/harshalambani/ChatMailSync.",
     ),
     "How connecting to your mailbox works" to listOf(
         "No account is created, and nothing is registered with the developer or with any " +
@@ -81,31 +82,51 @@ internal val PRIVACY_POLICY: List<Pair<String, List<String>>> = listOf(
     ),
     "Data retention and deletion" to listOf(
         "The developer retains nothing, because the developer never receives anything. This is " +
-            "everything version 2.9.0 keeps on your own device:",
-        "\u2022 The export you import, until its sync is finished. The app holds its own copy of " +
-            "the export file (the text, and any media if it is a zip) in its private storage. " +
-            "When a sync of that chat completes, the app deletes that copy. If the sync fails, " +
-            "is stopped, or finds no messages in the file, the copy is kept so you can try " +
-            "again, and it is deleted when a later sync of it completes. The original file, " +
-            "wherever you keep it, is not touched by this; the only thing that acts on it is " +
-            "the watched-folder setting you choose (leave it, move it, or delete it).",
+            "everything the app keeps on your own device:",
+        "\u2022 The export you import, until its sync is finished and nothing about it is still " +
+            "open. The app holds its own copy of the export file (the text, and any media if it " +
+            "is a zip) in its private storage. When a sync of that chat completes, the app " +
+            "deletes that copy, with one exception: if the app has asked you \"Add missing " +
+            "messages?\" about that chat, the copy stays until you have answered and a later " +
+            "sync of it completes. There is no time limit on that. If the sync fails or is " +
+            "stopped, if Android cannot delete the file, or if the app is waiting for your " +
+            "answer to \"Is this the same chat?\", the copy is kept so it can be tried again, " +
+            "and it is deleted when a later sync of it completes. An export whose text cannot " +
+            "be read, or in which the app finds no messages, moves to a list called \"Cannot be " +
+            "read\" and stays there until you remove it. You can remove a waiting copy yourself " +
+            "at any time, on Home or in the Sync queue. The original file, wherever you keep " +
+            "it, is not touched by this; the only thing that acts on it is the watched-folder " +
+            "setting you choose (leave it, move it, or delete it).",
         "\u2022 A small database, until you uninstall or clear the app's data. It holds the names " +
             "of the chats you have synced and the export filenames; for each message sent, a " +
             "one-way hash and the message's time; for each chat, the names or phone numbers of " +
             "the people who appear in it, with the first and last time each was seen and how " +
             "many messages each sent; the history of sync runs (times, counts and any error " +
-            "text); and the identifiers of the mailbox folder, conversation and message the " +
-            "app uses to continue a chat in the same place. It holds neither message text nor " +
-            "attachments.",
+            "text); the identifiers of the mailbox folder, conversation and message the app " +
+            "uses to continue a chat in the same place; any cutoff date set for a chat; which " +
+            "name is your own; your answers to the app's questions (which chats are the same or " +
+            "are not, and a one-way hash of each older message you chose to add or to skip); " +
+            "for an upload whose result the app did not learn, that email's Message-ID, a " +
+            "one-way hash of each message in it and the time; and which backup files were " +
+            "restored on this phone. It holds neither message text nor attachments.",
         "\u2022 Your settings. Your email address, IMAP host and port, the folder you watch, your " +
-            "theme and batch choices, and the saved app password (encrypted), which is kept " +
-            "until you clear it in the app or uninstall.",
+            "cutoff date, theme, batch and other choices, and the saved app password " +
+            "(encrypted), which is kept until you clear it in the app or uninstall. Next to " +
+            "them the app keeps small notes for itself, such as which files in the watched " +
+            "folder it has already imported, when it last checked that folder and your mailbox " +
+            "connection, and when you last saved a backup.",
+        "\u2022 A list of your chats, if you export one. \"Export list as CSV\" writes a file with " +
+            "each chat's id and name, status, the number of messages in its last sync, its last " +
+            "sync time and its export filename, for you to share. The app's own copy of that " +
+            "file stays in its private cache until you export the list again, or until the " +
+            "cache is cleared.",
         "If you have version 2.2.0 or earlier: those versions kept a copy of every export " +
             "after it had synced, in the app's private storage (a folder named processed), " +
             "with no time limit. It was the whole export, message text and any media " +
             "included, one copy per chat (versions before 2.0.0 could keep more than one). " +
-            "You could not see that folder from outside the app. Version 2.9.0 deletes those " +
-            "copies: the first time a sync runs after you update, it clears that folder. " +
+            "You could not see that folder from outside the app. Version 2.9.0 and later delete " +
+            "those copies: the first time a sync runs after you update, the app clears that " +
+            "folder. " +
             "Until that sync has run, the copies are still there. Uninstalling the app or " +
             "clearing its data removes them too.",
         "Emails the app has added to your mailbox are yours - delete them like any other " +
@@ -122,7 +143,8 @@ internal val PRIVACY_POLICY: List<Pair<String, List<String>>> = listOf(
             "attachments, or credentials ever pass through.",
         "The app also keeps a small local database on your device, described under \"Data " +
             "retention and deletion\" above, purely to avoid sending the same message twice. " +
-            "Apart from the backup routes in the next section, it stays on your device. " +
+            "Apart from the backup routes in the next section, and a list of your chats that " +
+            "you choose to export, it stays on your device. " +
             "Uninstalling the app, or clearing its data, deletes this database from your " +
             "phone. A copy already in Android's own backup, or in a backup file you wrote, is " +
             "not deleted by that.",
@@ -140,8 +162,9 @@ internal val PRIVACY_POLICY: List<Pair<String, List<String>>> = listOf(
             "carry across. The app writes this file only when you ask it to, and only to the place you " +
             "pick.",
         "What the file contains is fixed and deliberately narrow: the dedup database described " +
-            "above, and a short list of preferences - theme, batch size, mail provider, port " +
-            "and email address. It contains no password and no credential of any kind. The app " +
+            "above, and a short list of preferences - theme, batch size, how often the watched " +
+            "folder is checked, what happens to a file after import, the test-run switch, the " +
+            "connection type, mail provider, port and email address. It contains no password and no credential of any kind. The app " +
             "builds it from a list of keys that are permitted to travel rather than by removing " +
             "ones known to be secret, and it refuses to write the file at all if a key that " +
             "looks like a credential ever appears on that list. Your new device asks you for " +
@@ -167,10 +190,12 @@ internal val PRIVACY_POLICY: List<Pair<String, List<String>>> = listOf(
             "server you named, and never written to a log line or an error message.",
         "\u2022 Limited local footprint. Apart from your settings, the app keeps a small " +
             "on-device database (chat names, the people in each chat, sync history and " +
-            "message hashes), used purely to avoid re-sending the same message, and it keeps " +
-            "your export file only until its sync is finished. The database contains neither " +
-            "message text nor attachments. It leaves your device only in a backup you " +
-            "export yourself, or in a phone-to-phone transfer described above.",
+            "message hashes), used to carry each chat on where it left off without sending " +
+            "the same message twice, and it keeps your export file only until its sync is " +
+            "finished and nothing about it is still open (see Data retention and deletion " +
+            "above). The database contains neither message text nor attachments. It leaves " +
+            "your device only in a backup or a chat list you export yourself, or in a " +
+            "phone-to-phone transfer described above.",
         "\u2022 You control access and can revoke it instantly. An app password is issued by " +
             "your provider for one application and can be revoked there at any time, without " +
             "changing your real password (see the next section).",

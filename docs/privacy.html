@@ -76,7 +76,7 @@
   <p class="eyebrow">Privacy Policy</p>
   <h1>Chat Mail Sync</h1>
   <p class="updated">
-    Last updated: December 7, 2026 &mdash; corrected to list every mail command the app sends (the same ten since version 3.0.6).
+    Last updated: December 24, 2026 &mdash; corrected to say when an export stays on your device after its sync, and to list everything the app keeps.
     Previously published as &ldquo;WhatsApp Chat Sync to Gmail&rdquo;; the app
     is the same, renamed because it is no longer Gmail-only.
   </p>
@@ -151,18 +151,26 @@
   <h2>Data retention and deletion</h2>
   <p>
     The developer retains nothing, because the developer never receives
-    anything. This is everything version 2.9.0 keeps on your own device:
+    anything. This is everything the app keeps on your own device:
   </p>
   <ul>
     <li>
-      <strong>The export you import, until its sync is finished.</strong> The app
-      holds its own copy of the export file (the text, and any media if it is a
-      zip) in its private storage. When a sync of that chat completes, the app
-      deletes that copy. If the sync fails, is stopped, or finds no messages in
-      the file, the copy is kept so you can try again, and it is deleted when a
-      later sync of it completes. The original file, wherever you keep it, is not
-      touched by this; the only thing that acts on it is the watched-folder
-      setting you choose (leave it, move it, or delete it).
+      <strong>The export you import, until its sync is finished and nothing
+      about it is still open.</strong> The app holds its own copy of the export
+      file (the text, and any media if it is a zip) in its private storage. When
+      a sync of that chat completes, the app deletes that copy, with one
+      exception: if the app has asked you &ldquo;Add missing messages?&rdquo; about
+      that chat, the copy stays until you have answered and a later sync of it
+      completes. There is no time limit on that. If the sync fails or is stopped,
+      if Android cannot delete the file, or if the app is waiting for your answer
+      to &ldquo;Is this the same chat?&rdquo;, the copy is kept so it can be tried
+      again, and it is deleted when a later sync of it completes. An export whose
+      text cannot be read, or in which the app finds no messages, moves to a list
+      called &ldquo;Cannot be read&rdquo; and stays there until you remove it. You
+      can remove a waiting copy yourself at any time, on Home or in the Sync
+      queue. The original file, wherever you keep it, is not touched by this; the
+      only thing that acts on it is the watched-folder setting you choose (leave
+      it, move it, or delete it).
     </li>
     <li>
       <strong>A small database, until you uninstall or clear the app's
@@ -170,15 +178,31 @@
       export filenames; for each message sent, a one-way hash and the message's
       time; for each chat, the names or phone numbers of the people who appear in
       it, with the first and last time each was seen and how many messages each
-      sent; the history of sync runs (times, counts and any error text); and the
+      sent; the history of sync runs (times, counts and any error text); the
       identifiers of the mailbox folder, conversation and message the app uses to
-      continue a chat in the same place. It holds <strong>neither message text nor
-      attachments</strong>.
+      continue a chat in the same place; any cutoff date set for a chat; which
+      name is your own; your answers to the app's questions (which chats are the
+      same or are not, and a one-way hash of each older message you chose to add
+      or to skip); for an upload whose result the app did not learn, that email's
+      Message-ID, a one-way hash of each message in it and the time; and which
+      backup files were restored on this phone. It holds <strong>neither message
+      text nor attachments</strong>.
     </li>
     <li>
       <strong>Your settings.</strong> Your email address, IMAP host and port, the
-      folder you watch, your theme and batch choices, and the saved app password
-      (encrypted), which is kept until you clear it in the app or uninstall.
+      folder you watch, your cutoff date, theme, batch and other choices, and the
+      saved app password (encrypted), which is kept until you clear it in the app
+      or uninstall. Next to them the app keeps small notes for itself, such as
+      which files in the watched folder it has already imported, when it last
+      checked that folder and your mailbox connection, and when you last saved a
+      backup.
+    </li>
+    <li>
+      <strong>A list of your chats, if you export one.</strong> &ldquo;Export list
+      as CSV&rdquo; writes a file with each chat's id and name, status, the number
+      of messages in its last sync, its last sync time and its export filename,
+      for you to share. The app's own copy of that file stays in its private cache
+      until you export the list again, or until the cache is cleared.
     </li>
   </ul>
   <p>
@@ -187,8 +211,8 @@
     folder named <code>processed</code>), with no time limit. It was the whole
     export, message text and any media included, one copy per chat (versions
     before 2.0.0 could keep more than one). You could not see that folder from
-    outside the app. Version 2.9.0 deletes those copies: the first time a sync
-    runs after you update, it clears that folder. Until that sync has run, the
+    outside the app. Version 2.9.0 and later delete those copies: the first time a
+    sync runs after you update, the app clears that folder. Until that sync has run, the
     copies are still there. Uninstalling the app or clearing its data removes
     them too.
   </p>
@@ -212,8 +236,8 @@
   <p>
     The app also keeps a small local database on your device, described under
     &ldquo;Data retention and deletion&rdquo; above, purely to avoid sending the
-    same message twice. Apart from the backup routes in the next section, it stays
-    on your device. Uninstalling the app, or clearing its data, deletes this
+    same message twice. Apart from the backup routes in the next section, and a list
+    of your chats that you choose to export, it stays on your device. Uninstalling the app, or clearing its data, deletes this
     database from your phone. A copy already in Android's own backup, or in a
     backup file you wrote, is not deleted by that.
   </p>
@@ -238,8 +262,9 @@
   </p>
   <p>
     What the file contains is fixed and deliberately narrow: the dedup database
-    described above, and a short list of preferences &mdash; theme, batch size,
-    mail provider, port and email address. It contains <strong>no password and no
+    described above, and a short list of preferences &mdash; theme, batch size, how
+    often the watched folder is checked, what happens to a file after import, the
+    test-run switch, the connection type, mail provider, port and email address. It contains <strong>no password and no
     credential of any kind</strong>. The app builds it from a list of keys that
     are permitted to travel rather than by removing ones known to be secret, and
     it refuses to write the file at all if a key that looks like a credential
@@ -275,11 +300,12 @@
       written to a log line or an error message.</li>
     <li><strong>Limited local footprint.</strong> Apart from your settings, the
       app keeps a small on-device database (chat names, the people in each chat,
-      sync history and message hashes), used purely to avoid re-sending the same
-      message, and it keeps your export file only until its sync is finished. The
-      database contains neither message text nor attachments. It leaves your device
-      only in a backup you export yourself, or in a phone-to-phone transfer
-      described above.</li>
+      sync history and message hashes), used to carry each chat on where it left
+      off without sending the same message twice, and it keeps your export file
+      only until its sync is finished and nothing about it is still open (see
+      Data retention and deletion above). The database contains neither message
+      text nor attachments. It leaves your device only in a backup or a chat list
+      you export yourself, or in a phone-to-phone transfer described above.</li>
     <li><strong>You control access and can revoke it instantly.</strong> An app
       password is issued by your provider for one application and can be revoked
       there at any time, without changing your real password (see the next
@@ -293,7 +319,7 @@
 
   <h2>Account connection and revoking access</h2>
   <p>
-    Clear the saved password in the app (Settings &rarr; Forget saved password),
+    Clear the saved password in the app (Settings, then Mail account, then Forget saved password),
     and revoke the app password with your mail provider so it cannot be used
     again.
   </p>
@@ -312,7 +338,7 @@
 
   <h2>Changes to this policy</h2>
   <p>
-    If this policy changes, the updated version is published at this
+    If this policy changes, the updated version is published at the
     same address with a new "Last updated" date, and is carried in the app
     from the next release.
   </p>
@@ -325,7 +351,8 @@
     <a href="https://github.com/harshalambani/ChatMailSync/issues">GitHub
     repository</a>. The
     <a href="https://github.com/harshalambani/ChatMailSync">full source</a> is
-    there too, for anyone who would rather read the code than the promise.
+    there too, for anyone who would rather read the code than the promise:
+    <a href="https://github.com/harshalambani/ChatMailSync">github.com/harshalambani/ChatMailSync</a>
   </p>
 
   <footer>

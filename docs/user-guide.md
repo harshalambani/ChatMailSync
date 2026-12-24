@@ -143,8 +143,10 @@ one. That is section 6.
 
 When it's done, the result appears on Home under **Last result**, and each
 synced chat is browsable under the **Chats** tab. Once a sync completes, the app
-deletes its own queued copy of each export; your original is left alone unless
-**After import** says otherwise.
+deletes its own queued copy of each export, unless that chat has an unanswered
+"Add missing messages?" question: then the copy stays until you answer it and a
+later sync completes. Your original is left alone unless **After import** says
+otherwise.
 
 If a **cutoff date** is set (in Settings -> Advanced), a card above the inbox says so, and
 nothing older than that day is sent. The card stays there for as long as the
@@ -538,7 +540,10 @@ left alone, and each file is picked up only once, so leaving it switched on
 costs you nothing. Your original is never touched at import time: the
 **After import** setting takes effect only once a file has
 actually reached your mailbox, so a sync that fails, or one you stop, leaves
-everything exactly where it was. Section 6 covers it in full.
+everything exactly where it was. Once a sync completes, the app deletes its own
+queued copy of the export, unless the chat has an unanswered "Add missing
+messages?" question: then the copy stays until you answer it and a later sync
+completes. Section 6 covers it in full.
 
 ---
 
@@ -769,7 +774,7 @@ first.
 
 ### Q. The sync said an export could not be read and was kept.
 
-**A.** The result begins with a line such as "1 export could not be read and was kept - see Sync log", and the notification alerts you. This happens when an export reads as zero messages (the log says "no messages found - kept in the inbox") or cannot be handled. Nothing was sent from that file and it is not deleted. Check that you exported the chat itself as a .txt or .zip, open Settings -> Troubleshooting -> Sync log for the reason, then remove the kept file from the queue with its X and import a fresh export.
+**A.** The result begins with a line such as "1 export could not be read and was kept - see Sync log", or, for a file moved aside, "1 export could not be read and was moved out of the queue to Cannot be read on Home - Remove clears it". The notification alerts you. Nothing was sent from that file. An export whose chat text could not be read, or that reads as zero messages, is moved out of the queue to a "Cannot be read" list on Home and on the Sync queue screen, and the result says so. (For a zero-message export the log still says "no messages found - kept in the inbox"; the file has in fact been moved.) Remove there clears it, and sharing a good copy with the same name queues it fresh. Any other file that could not be handled stays in the queue, and the result says "was kept - see Sync log". Check that you exported the chat itself as a .txt or .zip, open Settings -> Troubleshooting -> Sync log for the reason, then remove the file (with its X in the queue, or Remove in the list) and import a fresh export.
 
 ---
 
