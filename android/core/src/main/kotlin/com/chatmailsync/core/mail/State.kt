@@ -550,12 +550,19 @@ class StateRepository(
                 .toSet()
         }
 
-    /** The newest message time archived for [chatId], whatever run it belonged to; null if none. */
-    fun newestArchivedTs(chatId: String): String? =
-        withDb { db ->
-            db.query("SELECT MAX(message_ts) AS ts FROM message_hashes WHERE chat_id = ?", listOf(chatId))
-                .firstOrNull()?.get("ts") as String?
-        }
+    /**
+     * The newest message time archived for [chatId], whatever run it belonged to; null if none.
+     * SEC-30: a time that is not usable, or lies more than two days ahead of the phone's clock, is never
+     * the answer (a database restored from an edited backup, or by an older version, may hold one):
+     * as a mark it would skip every new message. The fingerprint rows stay; only the time is not trusted.
+     * [now] is the phone's clock (a parameter so that tests can set it; not the repository's stamp clock).
+     */
+    fun newestArchivedTs(chatId: String, now: LocalDateTime = LocalDateTime.now()): String? = withDb { db ->
+        db.query("SELECT message_ts AS ts FROM message_hashes WHERE chat_id = ?", listOf(chatId))
+            .map { it["ts"] }
+            .filter { StoredTime.isTrustedMark(it, now) }
+            .maxOfOrNull { it as String }
+    }
 
     /** Shows [displayName] (and the export it came from) for [chatId]; nothing else about the chat changes. */
     fun setChatDisplayName(chatId: String, displayName: String, sourceFilename: String) {
@@ -762,7 +769,10 @@ class StateRepository(
         since == null || at == null || at < since
     }
 
-    /** UX-19: one archived row as the gap finder needs it: fingerprint, message time, and whether it predates numbering of copies. */
+    /**
+     * UX-19: one archived row as the gap finder needs it: fingerprint, message time, and whether it predates numbering of copies.
+     * SEC-30: [ts] is "" when the stored time is not usable (see [StoredTime]); the row still stands for its fingerprint.
+     */
     class ArchivedRow(val hash: String, val ts: String, val legacy: Boolean)
 
     /**
@@ -779,7 +789,9 @@ class StateRepository(
             listOf(chatId),
         ).map {
             val started = it["started_at"] as String?
-            ArchivedRow(it["hash"] as String, it["ts"] as String, since == null || started == null || started < since)
+            // SEC-30: an unusable time (empty, short, not text) is kept as "" so the row still accounts for its fingerprint.
+            val ts = it["ts"].let { v -> if (StoredTime.isUsable(v)) v as String else "" }
+            ArchivedRow(it["hash"] as String, ts, since == null || started == null || started < since)
         }
     }
 

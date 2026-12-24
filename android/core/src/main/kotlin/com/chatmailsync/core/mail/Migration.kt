@@ -602,7 +602,12 @@ private fun placeholders(n: Int) = List(n) { "?" }.joinToString(", ")
 private fun StateDb.changes(): Int = (query("SELECT changes() AS n").first()["n"] as Number).toInt()
 
 /** Additively merges [incoming] into [target], in one transaction. Returns what was added. */
-internal fun mergeDb(target: File, incoming: File, openDb: OpenDb): MergeCounts {
+internal fun mergeDb(
+    target: File,
+    incoming: File,
+    openDb: OpenDb,
+    now: LocalDateTime = LocalDateTime.now(),
+): MergeCounts {
     val src = openDb(incoming)
     try {
         val dst = openDb(target)
@@ -612,7 +617,7 @@ internal fun mergeDb(target: File, incoming: File, openDb: OpenDb): MergeCounts 
             dst.exec("PRAGMA foreign_keys = ON")
             dst.beginTransaction()
             try {
-                val counts = mergeRows(src, dst)
+                val counts = mergeRows(src, dst, now)
                 dst.commit()
                 return counts
             } catch (t: Throwable) {
@@ -635,7 +640,25 @@ internal val IMPORTABLE_APP_STATE_KEYS: Set<String> = setOf(
     "owner_override",
 )
 
-private fun mergeRows(src: StateDb, dst: StateDb): MergeCounts {
+/**
+ * SEC-30: the natural key of an incoming run, with its last time checked. A run is always kept (its fingerprints hang
+ * on it), but when its last_synced_ts is not usable or lies more than two days ahead, it would become the dedup mark
+ * and skip every new message: then last_synced_ts and last_synced_hash are stored empty (NULL, which the reader ignores).
+ * An empty value is already "no mark" and stays as it is. Compared with the stored runs in this checked form, so
+ * restoring the same backup twice adds no second run.
+ */
+internal fun checkedRunKey(key: List<Any?>, now: LocalDateTime): List<Any?> {
+    val tsAt = RUN_COLUMNS.indexOf("last_synced_ts")
+    val hashAt = RUN_COLUMNS.indexOf("last_synced_hash")
+    val ts = key[tsAt]
+    if (ts == null || ts == "" || StoredTime.isTrustedMark(ts, now)) return key
+    return key.toMutableList().also {
+        it[tsAt] = null
+        it[hashAt] = null
+    }
+}
+
+private fun mergeRows(src: StateDb, dst: StateDb, now: LocalDateTime): MergeCounts {
     val chatCols = CHAT_COLUMNS.joinToString(", ")
     var chatsAdded = 0
     for (row in src.query("SELECT $chatCols FROM chats")) {
@@ -660,7 +683,7 @@ private fun mergeRows(src: StateDb, dst: StateDb): MergeCounts {
     var runsAdded = 0
     for (row in src.query("SELECT run_id, $runCols, messages_cutoff, stopped FROM sync_runs")) {
         val oldId = historyLong(row["run_id"])
-        val key = RUN_COLUMNS.map { row[it] }
+        val key = checkedRunKey(RUN_COLUMNS.map { row[it] }, now)
         var local = existingRuns[key]
         if (local == null) {
             // BUG-09: messages_cutoff is carried across (Python drops it) but is not part of the
@@ -775,9 +798,12 @@ private fun mergeRows(src: StateDb, dst: StateDb): MergeCounts {
             // run: which run it belonged to is bookkeeping, and inventing a link would
             // corrupt the bookkeeping to save a row we cannot place honestly.
             val newRun = runIdMap[historyLong(row["run_id"])] ?: continue
+            // SEC-30: the row is always kept (its fingerprint is how the app knows the message is filed); only a
+            // time that is not usable is stored as "" (the column is NOT NULL). A usable time in the future stays.
+            val ts = row["message_ts"].let { if (StoredTime.isUsable(it)) it else "" }
             dst.exec(
                 "INSERT OR IGNORE INTO message_hashes (hash, chat_id, message_ts, run_id) VALUES (?, ?, ?, ?)",
-                listOf(row["hash"], row["chat_id"], row["message_ts"], newRun),
+                listOf(row["hash"], row["chat_id"], ts, newRun),
             )
             hashesAdded += dst.changes()
         }

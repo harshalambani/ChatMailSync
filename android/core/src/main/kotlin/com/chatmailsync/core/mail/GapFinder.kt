@@ -222,6 +222,10 @@ private class Hit(val shiftMinutes: Int, val rowHash: String)
  *     candidate from 26 hours before the archive's first row onward is MAYBE.
  *  f. The rest are certain: [GapKind.BEFORE] when earlier than the archive's first row, otherwise [GapKind.BETWEEN].
  *
+ * SEC-30: an archived row whose time is unusable (empty, short, not a real date; [StoredTime]) never fails the finder.
+ * It still accounts for its message by fingerprint (step a). If it stays unaccounted for, its time is unknown, so every
+ * candidate is [GapKind.MAYBE], never certain. It never sets the archive's first or last time (all rows unusable: null).
+ *
  * Nothing is offered for [LEGACY_CHAT_ID] (several chats share that record), for a chat with nothing archived,
  * or without a [baseline] (a first sync: there is nothing older than a mark).
  */
@@ -415,14 +419,18 @@ fun findGaps(
         if (m.timestampIso < exportFirst) exportFirst = m.timestampIso
         if (m.timestampIso > exportLast) exportLast = m.timestampIso
     }
-    var archiveFirst = rows[0].ts
-    var archiveLast = archiveFirst
+    // SEC-30: only rows with a usable time set the archive's first and last time or count for the span.
+    var archiveFirstOrNull: String? = null
+    var archiveLast: String? = null
     for (r in rows) {
-        if (r.ts < archiveFirst) archiveFirst = r.ts
-        if (r.ts > archiveLast) archiveLast = r.ts
+        if (!StoredTime.isUsable(r.ts)) continue
+        if (archiveFirstOrNull == null || r.ts < archiveFirstOrNull) archiveFirstOrNull = r.ts
+        if (archiveLast == null || r.ts > archiveLast) archiveLast = r.ts
     }
-    val leftoverInSpan = leftover.values.count { it.ts >= exportFirst && it.ts <= exportLast }
-    val archivedInSpan = rows.count { it.ts >= exportFirst && it.ts <= exportLast }
+    val archiveFirst: String = archiveFirstOrNull ?: ""
+    val unknownTimeLeft = leftover.values.any { !StoredTime.isUsable(it.ts) }
+    val leftoverInSpan = leftover.values.count { StoredTime.isUsable(it.ts) && it.ts >= exportFirst && it.ts <= exportLast }
+    val archivedInSpan = rows.count { StoredTime.isUsable(it.ts) && it.ts >= exportFirst && it.ts <= exportLast }
     val drifted = leftoverInSpan >= maxOf(GAP_LEFTOVER_MANY, ceilPercent(archivedInSpan, GAP_LEFTOVER_PERCENT))
     val nearStart: String? = try {
         LocalDateTime.parse(archiveFirst).minusMinutes(GAP_SHIFT_MAX_MINUTES.toLong()).format(GAP_TS_FORMAT)
@@ -448,7 +456,7 @@ fun findGaps(
     // A date swap together with a time shift is not recognised (neither step matches it). When every date of the export, or every
     // unexplained row, has a day of 12 or lower, a swap is possible, so a candidate lying near an unexplained row WITH ITS DAY AND
     // MONTH EXCHANGED is in doubt (the rows are swapped, not the candidate, so a shift across midnight still lines up).
-    fun dayOf(ts: String): Int = ts.substring(8, 10).toIntOrNull() ?: 99
+    fun dayOf(ts: String): Int = if (ts.length < 10) 99 else ts.substring(8, 10).toIntOrNull() ?: 99
     val swapPossible = leftover.isNotEmpty() &&
         (messages.all { it.timestamp.dayOfMonth <= 12 } || leftover.values.all { dayOf(it.ts) <= 12 })
     val swappedSecs: LongArray = if (!swapPossible) {
@@ -495,6 +503,7 @@ fun findGaps(
         }
         val kind = when {
             i in swapMaybe -> GapKind.MAYBE
+            unknownTimeLeft -> GapKind.MAYBE
             ts.take(16) in leftoverMinutes -> GapKind.MAYBE
             (ts.take(16) + "\u0000" + m.sender + "\u0000" + m.body) in keys -> GapKind.MAYBE
             drifted && (nearStart == null || ts >= nearStart) -> GapKind.MAYBE
@@ -507,7 +516,7 @@ fun findGaps(
         out.add(Gap(i, m, h, kind, answers[h]))
     }
     return GapReport(
-        out, archiveFirst, archiveLast, exportFirst, exportLast,
+        out, archiveFirstOrNull, archiveLast, exportFirst, exportLast,
         leftoverInSpan, drifted, shifts, renamed, budgetExhausted, swappedMatches,
     )
 }
