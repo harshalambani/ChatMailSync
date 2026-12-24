@@ -76,7 +76,7 @@
   <p class="eyebrow">Privacy Policy</p>
   <h1>Chat Mail Sync</h1>
   <p class="updated">
-    Last updated: December 24, 2026 &mdash; corrected to say when an export stays on your device after its sync, and to list everything the app keeps.
+    Last updated: December 24, 2026 &mdash; corrected to say when an export stays on your device after its sync, to list everything the app keeps, and to say exactly why it cannot delete your mail.
     Previously published as &ldquo;WhatsApp Chat Sync to Gmail&rdquo;; the app
     is the same, renamed because it is no longer Gmail-only.
   </p>
@@ -168,7 +168,8 @@
       text cannot be read, or in which the app finds no messages, moves to a list
       called &ldquo;Cannot be read&rdquo; and stays there until you remove it. You
       can remove a waiting copy yourself at any time, on Home or in the Sync
-      queue. The original file, wherever you keep it, is not touched by this; the
+      queue. If the app is closed in the middle of an import, the unfinished copy
+      stays in its private storage until a later import clears it. The original file, wherever you keep it, is not touched by this; the
       only thing that acts on it is the watched-folder setting you choose (leave
       it, move it, or delete it).
     </li>
@@ -219,9 +220,8 @@
   <p>
     Emails the app has added to your mailbox are yours &mdash; delete them like any
     other mail at any time. <strong>The app cannot do it for you</strong>, and
-    that is by design rather than an omission: it holds no permission to delete
-    anything in your mailbox, so nothing it could be told to do, and no defect in
-    it, can remove mail you already have.
+    that is by design rather than an omission: none of the ten mail commands it
+    uses can delete or change a message that is already in your mailbox.
   </p>
 
   <h2>Where your data goes</h2>
@@ -235,7 +235,7 @@
   </p>
   <p>
     The app also keeps a small local database on your device, described under
-    &ldquo;Data retention and deletion&rdquo; above, purely to avoid sending the
+    &ldquo;Data retention and deletion&rdquo; above, to carry each chat on where it left off without sending the
     same message twice. Apart from the backup routes in the next section, and a list
     of your chats that you choose to export, it stays on your device. Uninstalling the app, or clearing its data, deletes this
     database from your phone. A copy already in Android's own backup, or in a

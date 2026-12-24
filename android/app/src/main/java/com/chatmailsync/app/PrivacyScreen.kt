@@ -37,7 +37,9 @@ import androidx.compose.ui.unit.dp
 // must not say different things about it.
 
 internal const val PRIVACY_LAST_UPDATED =
-    "Last updated: December 24, 2026 - corrected to say when an export stays on your device after its sync, and to list everything the app keeps."
+    "Last updated: December 24, 2026 - corrected to say when an export stays on your device " +
+        "after its sync, to list everything the app keeps, and to say exactly why it cannot " +
+        "delete your mail."
 
 internal val PRIVACY_POLICY: List<Pair<String, List<String>>> = listOf(
     "Summary" to listOf(
@@ -94,7 +96,9 @@ internal val PRIVACY_POLICY: List<Pair<String, List<String>>> = listOf(
             "and it is deleted when a later sync of it completes. An export whose text cannot " +
             "be read, or in which the app finds no messages, moves to a list called \"Cannot be " +
             "read\" and stays there until you remove it. You can remove a waiting copy yourself " +
-            "at any time, on Home or in the Sync queue. The original file, wherever you keep " +
+            "at any time, on Home or in the Sync queue. If the app is closed in the middle of " +
+            "an import, the unfinished copy stays in its private storage until a later import " +
+            "clears it. The original file, wherever you keep " +
             "it, is not touched by this; the only thing that acts on it is the watched-folder " +
             "setting you choose (leave it, move it, or delete it).",
         "\u2022 A small database, until you uninstall or clear the app's data. It holds the names " +
@@ -131,9 +135,8 @@ internal val PRIVACY_POLICY: List<Pair<String, List<String>>> = listOf(
             "clearing its data removes them too.",
         "Emails the app has added to your mailbox are yours - delete them like any other " +
             "mail at any time. The app cannot do it for you, and that is by design rather " +
-            "than an omission: it holds no permission to delete anything in your mailbox, so " +
-            "nothing it could be told to do, and no defect in it, can remove mail you already " +
-            "have.",
+            "than an omission: none of the ten mail commands it uses can delete or change a " +
+            "message that is already in your mailbox.",
     ),
     "Where your data goes" to listOf(
         "Nowhere but your own device and your own mailbox. The WhatsApp export file you share " +
@@ -142,7 +145,8 @@ internal val PRIVACY_POLICY: List<Pair<String, List<String>>> = listOf(
             "There is no intermediate server operated by the developer that your messages, " +
             "attachments, or credentials ever pass through.",
         "The app also keeps a small local database on your device, described under \"Data " +
-            "retention and deletion\" above, purely to avoid sending the same message twice. " +
+            "retention and deletion\" above, to carry each chat on where it left off without " +
+            "sending the same message twice. " +
             "Apart from the backup routes in the next section, and a list of your chats that " +
             "you choose to export, it stays on your device. " +
             "Uninstalling the app, or clearing its data, deletes this database from your " +

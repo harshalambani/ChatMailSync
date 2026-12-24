@@ -383,6 +383,9 @@ _RETIRED_POLICY_PHRASES = (
     "settings -> forget saved password",
     "version 2.9.0 deletes those copies",
     "your theme and batch choices",
+    "purely to avoid sending the same message twice",
+    "it holds no permission to delete anything",
+    "and no defect in it",
 )
 _RETIRED_ELSEWHERE = {
     "README.md": ("no copy is kept", "stays in the inbox and is reported"),
@@ -409,6 +412,10 @@ _NEW_POLICY_PHRASES = (
     "version 2.9.0 and later delete those copies",
     "in a backup or a chat list you export yourself",
     "(settings, then mail account, then forget saved password)",
+    "to carry each chat on where it left off without sending the same message twice",
+    "none of the ten mail commands it uses can delete or change a message that is already in your mailbox",
+    "if the app is closed in the middle of an import, the unfinished copy stays in its private storage "
+    "until a later import clears it",
 )
 
 
