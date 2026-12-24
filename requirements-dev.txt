@@ -1,6 +1,8 @@
 # Dev/test-only dependencies - not bundled into the Android app (the APK ships
 # no Python at all since CUT-03); pytest runs against src/, the parity reference.
-# Install with: pip install -r requirements.txt -r requirements-dev.txt
+# Install with: python -m pip install --require-hashes -r requirements-dev-lock.txt
+# (after requirements-lock.txt). Make the lock again: pip-compile --generate-hashes
+# --output-file=requirements-dev-lock.txt requirements-dev.txt, on Python 3.13.
 pytest==9.2.0
 # tools/render_icons.py (icon and store-asset generator, not a test). 8.2.0 is the
 # first Pillow with ImageDraw.rounded_rectangle, the newest API the script calls.
