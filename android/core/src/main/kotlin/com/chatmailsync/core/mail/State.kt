@@ -1254,6 +1254,11 @@ class StateRepository(
             db.exec("DELETE FROM chat_cutoffs WHERE chat_id = ?", listOf(chatId))
             db.exec("DELETE FROM chat_senders WHERE chat_id = ?", listOf(chatId))
             db.exec("DELETE FROM gap_answers WHERE chat_id = ?", listOf(chatId))
+            // N-05: the ids of emails whose upload outcome was never learned. pending_messages is the one in use;
+            // pending_uploads is no longer written, but an upgraded phone can still hold rows. Their chat_id is
+            // made from the chat's name, so a chat of the same name added later would inherit them. This chat only.
+            db.exec("DELETE FROM pending_messages WHERE chat_id = ?", listOf(chatId))
+            db.exec("DELETE FROM pending_uploads WHERE chat_id = ?", listOf(chatId))
             db.exec("DELETE FROM chats WHERE chat_id = ?", listOf(chatId))
         }
     }
