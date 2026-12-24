@@ -380,9 +380,8 @@ internal val FAQ = listOf(
         "of the queue to Cannot be read on Home - Remove clears it\". The notification alerts " +
         "you. Nothing was sent from that file. An export whose chat text could not be read, or " +
         "that reads as zero messages, is moved out of the queue to a \"Cannot be read\" list on " +
-        "Home and on the Sync queue screen, and the result says so. (For a zero-message export " +
-        "the log still says \"no messages found - kept in the inbox\"; the file has in fact " +
-        "been moved.) Remove there clears it, and sharing a good copy with the same name queues " +
+        "Home and on the Sync queue screen, and the result says so. For a zero-message export " +
+        "the log says \"no messages found - moved to Cannot be read\". Remove there clears it, and sharing a good copy with the same name queues " +
         "it fresh. Any other file that could not be handled stays in the queue, and the result " +
         "says \"was kept - see Sync log\". Check that you exported the chat itself as a .txt or " +
         ".zip, open Settings -> Troubleshooting -> Sync log for the reason, then remove the " +

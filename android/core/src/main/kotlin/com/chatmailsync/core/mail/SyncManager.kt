@@ -347,12 +347,16 @@ class SyncManager(
 
     /**
      * BUG-19: after the failed run is recorded, moves an unreadable export out of the queue.
-     * Only the read failures call this. Never in a dry run, and never throws.
+     * Only the read failures and the zero-message exports call this. Never in a dry run, and
+     * never throws. Returns true only when the file really was moved; false in every other case
+     * (no unreadable folder, dry run, move refused or failed), where the file stays in the inbox.
      */
-    private fun moveOutOfQueue(file: File, stats: SyncStats) {
-        val dest = unreadableDir ?: return
-        if (dryRun) return
-        if (moveUnreadableExport(file, inboxDir, dest)) stats.filesUnreadable += 1
+    private fun moveOutOfQueue(file: File, stats: SyncStats): Boolean {
+        val dest = unreadableDir ?: return false
+        if (dryRun) return false
+        val moved = moveUnreadableExport(file, inboxDir, dest)
+        if (moved) stats.filesUnreadable += 1
+        return moved
     }
 
     private fun syncFileCore(file: File, chatId: String, displayName: String, stats: SyncStats) {
@@ -406,13 +410,16 @@ class SyncManager(
         stats.messagesSkipped += nSkipped
         stats.messagesCutoff += nCutoff
 
-        // BUG-12: an export that reads as zero messages is NOT a finished sync. It is kept in
-        // inbox/, counted as a failed file and reported, never deleted without a word.
+        // BUG-12: an export that reads as zero messages is NOT a finished sync. It is counted as
+        // a failed file and reported, never deleted without a word. BUG-32: the error line follows
+        // what really happened to the file: moved to the Cannot be read list when that folder is
+        // in use and the move worked, otherwise kept in inbox/.
         if (all.isEmpty()) {
             stats.filesFailed += 1
-            stats.errors.add(clean("${file.name}: no messages found - kept in the inbox"))
             if (runId != null) repo.failSyncRun(runId, "no messages found in this export")
-            moveOutOfQueue(file, stats)
+            val moved = moveOutOfQueue(file, stats)
+            val where = if (moved) "moved to Cannot be read" else "kept in the inbox"
+            stats.errors.add(clean("${file.name}: no messages found - $where"))
             return
         }
         if (!dryRun && deferChat) recordChat(file, chatId, displayName)
