@@ -90,7 +90,7 @@ class Gap(
 class GapReport(
     /** Every gap, in file order, answered or not. */
     val gaps: List<Gap>,
-    /** Time of the archive's first and last row, or null when nothing is archived. */
+    /** Time of the archive's first and last row, or null when nothing is archived or no archived row has a usable time. */
     val archiveFirstTs: String?,
     val archiveLastTs: String?,
     /** Time of the export's first and last message. */

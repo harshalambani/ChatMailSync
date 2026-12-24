@@ -504,7 +504,7 @@ fun importBundle(
                 incoming.outputStream().buffered().use { copyChecked(zf, dbEntry, it, maxDbBytes) }
                 // Brought forward before it is read: an older install's DB can be short a column.
                 StateRepository { openDb(incoming) }.initDb()
-                added = mergeDb(db, incoming, openDb)
+                added = mergeDb(db, incoming, openDb, markClock(importedAt, createdAt))
             }
         }
     } catch (e: BundleError) {
@@ -600,6 +600,20 @@ internal fun importableFolderId(value: Any?): String? {
 private fun placeholders(n: Int) = List(n) { "?" }.joinToString(", ")
 
 private fun StateDb.changes(): Int = (query("SELECT changes() AS n").first()["n"] as Number).toInt()
+
+/**
+ * SEC-30: the moment a run's last time is measured against, to tell a believable mark from a made-up one.
+ * The LATER of the phone's clock ([importedAt], the moment of the import) and the backup's own creation time
+ * ([createdAt], from its manifest), so a proper backup restored on a phone whose clock is far behind (a new
+ * phone before it has the network time) keeps every mark. When [createdAt] is missing or not usable, or
+ * [importedAt] is not, the other one decides, and the phone's real clock when neither is. Known limit: someone
+ * who edits the creation time in the file as well is believed.
+ */
+internal fun markClock(importedAt: String, createdAt: String): LocalDateTime {
+    val phone = StoredTime.parse(importedAt) ?: LocalDateTime.now()
+    val made = StoredTime.parse(createdAt) ?: return phone
+    return if (made.isAfter(phone)) made else phone
+}
 
 /** Additively merges [incoming] into [target], in one transaction. Returns what was added. */
 internal fun mergeDb(

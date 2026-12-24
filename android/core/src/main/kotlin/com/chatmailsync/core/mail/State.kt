@@ -558,6 +558,12 @@ class StateRepository(
      * [now] is the phone's clock (a parameter so that tests can set it; not the repository's stamp clock).
      */
     fun newestArchivedTs(chatId: String, now: LocalDateTime = LocalDateTime.now()): String? = withDb { db ->
+        // The common case in one cheap query: the largest value is null (no rows) or already a trusted mark.
+        // It may be a blob (SQLite sorts blobs above text), so only a trusted one is returned as it is.
+        val top = db.query("SELECT MAX(message_ts) AS ts FROM message_hashes WHERE chat_id = ?", listOf(chatId))
+            .firstOrNull()?.get("ts")
+        if (top == null) return@withDb null
+        if (StoredTime.isTrustedMark(top, now)) return@withDb top as String
         db.query("SELECT message_ts AS ts FROM message_hashes WHERE chat_id = ?", listOf(chatId))
             .map { it["ts"] }
             .filter { StoredTime.isTrustedMark(it, now) }

@@ -315,7 +315,7 @@ class RestoreBadValuesTest {
         assertNull(r.archiveFirstTs)
         assertNull(r.archiveLastTs)
         assertEquals(listOf(10 to GapKind.MAYBE, 12 to GapKind.MAYBE), kinds(r))
-        // All four matched by fingerprint and one stray unusable row: still no failure on the shortest time.
+        // A single stray row with a one-character time on its own: still no failure.
         assertNotNull(gaps(listOf(StateRepository.ArchivedRow("2".repeat(64), "x", false))))
     }
 
