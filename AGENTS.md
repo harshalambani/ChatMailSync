@@ -308,10 +308,12 @@ Python (`tests/`):
   equal the documented list of ten, and the privacy policy (app and site), the
   help, the user guide, the README and rule 12 above list exactly those.
 - `test_dev_requirements.py`: `requirements-dev.txt` declares what the dev
-  tools import; `requirements-dev-lock.txt` holds every one of them (and its
-  dependencies) pinned with SHA-256 hashes; every `pip install` in a workflow and
-  the documented install command use `--require-hashes`; Dependabot waits 7 days
-  before taking a new pip version.
+  tools import.
+- `test_dev_lock.py`: `requirements-dev-lock.txt` holds every package of
+  `requirements-dev.txt` (and its dependencies, colorama included) pinned with
+  SHA-256 hashes; every `pip install` in a workflow and the documented install
+  command use `--require-hashes`; Dependabot waits 7 days before taking a new
+  pip version.
 - `test_state_kotlin_fixture.py` and `test_migration_kotlin_bundle.py`: files
   written by the Kotlin code are readable by the Python reference.
 - `test_ktlint_changed_lines.py`: the ktlint filter fails on a changed line and

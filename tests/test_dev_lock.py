@@ -54,6 +54,8 @@ def lock_problems(dev_text: str, lock_text: str) -> list:
             problems.append(f"{name} is in requirements-dev.txt but not in the lock")
         elif entries[name][0] != version:
             problems.append(f"{name}: dev file says {version}, lock says {entries[name][0]}")
+    if "colorama" not in entries:
+        problems.append("colorama is not in the lock: it was made again on Linux, but pytest needs it on Windows")
     for name, (version, hashes) in entries.items():
         if version is None:
             problems.append(f"{name} is not pinned with ==")
@@ -65,11 +67,18 @@ def lock_problems(dev_text: str, lock_text: str) -> list:
     return problems
 
 
-def unhashed_installs(text: str) -> list:
-    """Every `pip install` line without --require-hashes."""
+PIP_INSTALL_RE = re.compile(r"\bpip3?\b[^\n#|;&]*\binstall\b")
+
+
+def install_lines(text: str) -> list:
+    """Every non-comment line that runs pip install (pip3, extra spaces, options between)."""
     return [ln.strip() for ln in text.splitlines()
-            if re.search(r"pip install\b", ln) and not ln.strip().startswith("#")
-            and "--require-hashes" not in ln]
+            if not ln.strip().startswith("#") and PIP_INSTALL_RE.search(ln)]
+
+
+def unhashed_installs(text: str) -> list:
+    """Every pip install line without --require-hashes."""
+    return [ln for ln in install_lines(text) if "--require-hashes" not in ln]
 
 
 def pip_cooldown_days(text: str):
@@ -104,7 +113,7 @@ def test_every_workflow_pip_install_uses_require_hashes():
     installs = 0
     for path in files:
         text = path.read_text(encoding="utf-8")
-        installs += len(re.findall(r"(?m)^\s*(?!#).*pip install\b", text))
+        installs += len(install_lines(text))
         assert unhashed_installs(text) == [], path.name
     assert installs >= 2, "expected the two installs in tests.yml"
 
@@ -126,11 +135,18 @@ def test_agents_and_dev_requirements_name_the_same_install_command():
 
 H1 = "--hash=sha256:" + "a" * 64
 DEV = "pytest==9.2.0\nPillow==13.0.0\n"
-GOOD_LOCK = f"pillow==13.0.0 \\\n    {H1}\npytest==9.2.0 \\\n    {H1} \\\n    {H1}\n"
+GOOD_LOCK = f"colorama==0.4.6 \\\n    {H1}\npillow==13.0.0 \\\n    {H1}\npytest==9.2.0 \\\n    {H1} \\\n    {H1}\n"
 
 
 def test_negative_a_good_lock_has_no_problems():
     assert lock_problems(DEV, GOOD_LOCK) == []
+
+
+def test_negative_lock_without_colorama_is_reported():
+    lock = GOOD_LOCK.replace(f"colorama==0.4.6 \\\n    {H1}\n", "")
+    assert "colorama" not in lock
+    assert any(p.startswith("colorama is not in the lock") and "Linux" in p
+               for p in lock_problems(DEV, lock))
 
 
 def test_negative_missing_hash_is_reported():
@@ -163,6 +179,19 @@ def test_negative_plain_pip_install_is_reported():
     assert unhashed_installs(text) == [text.strip()]
     ok = "      - run: python -m pip install --require-hashes -r requirements-dev-lock.txt\n"
     assert unhashed_installs(ok) == []
+
+
+def test_negative_other_pip_install_spellings_are_reported():
+    for cmd in ("pip3 install x", "python -m pip --no-cache-dir install x", "pip  install x"):
+        text = f"      - run: {cmd}\n"
+        assert unhashed_installs(text) == [text.strip()], cmd
+
+
+def test_negative_non_installs_are_not_reported():
+    for text in ("      - run: python -m pip check\n",
+                 "      - name: Install pinned dependencies\n",
+                 "      # python -m pip install x\n"):
+        assert install_lines(text) == [], text
 
 
 def test_negative_pip_entry_without_cooldown_is_reported():
