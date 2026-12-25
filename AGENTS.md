@@ -24,7 +24,7 @@ files exported WhatsApp chats into the user's own mailbox over IMAP APPEND.
 
 | Part | Version | Where it is set |
 |---|---|---|
-| Gradle | 9.9.3 (use the wrapper, `android/gradlew` or `android/gradlew.bat`) | `android/gradle/wrapper/gradle-wrapper.properties` |
+| Gradle | 9.9.4 (use the wrapper, `android/gradlew` or `android/gradlew.bat`) | `android/gradle/wrapper/gradle-wrapper.properties` |
 | Android Gradle Plugin | 9.5.3 | `android/build.gradle.kts` |
 | Kotlin | 2.4.21 (also the Compose compiler plugin and `kotlin("jvm")` for `:core`) | `android/build.gradle.kts` |
 | JDK | 17 (Temurin in CI); `jvmTarget` and source/target compatibility are 17 | `android/app/build.gradle.kts`, `android/core/build.gradle.kts` |
@@ -47,6 +47,21 @@ tools from the hash-pinned `requirements-dev-lock.txt`.
 CI is `.github/workflows/tests.yml` (Python tests, golden fixtures, Kotlin format on changed lines, Kotlin unit
 tests, Android lint, the unsigned release build) and `.github/workflows/emulator-tests.yml` (instrumented tests on API 30
 and API 34). Run the first set locally before every push.
+
+GitHub's rule for main asks for ten checks by name:
+
+- `Analyze (java-kotlin)`
+- `Analyze (python)`
+- `Android emulator tests (API 30)`
+- `Android emulator tests (API 34)`
+- `Android lint`
+- `Android unit tests (Kotlin)`
+- `CodeQL`
+- `Kotlin format (changed lines)`
+- `Linux (3.13, matches Chaquopy)`
+- `Release build (unsigned, R8)`
+
+CodeQL (`.github/workflows/codeql.yml`) is part of CI too. Its check "CodeQL" comes from GitHub's code scanning, not from a job.
 
 Linux or macOS:
 
@@ -145,11 +160,13 @@ Notes:
    and store listings: the application id `com.chatmailsync.app`, the
    SharedPreferences file `chatmailsync_prefs`, the key alias
    `chatmailsync_imap_key`, the WorkManager unique work names and worker class
-   names, and the CI job and check names. `FrozenIdentifiersTest` pins only the
+   names, and the CI job and check names. `FrozenIdentifiersTest` pins the
    app-side identifiers (application id, prefs file, key alias, Python root
    directory name, WorkManager names, worker classes, notification channel id and
-   the `AppPrefs` keys). Nothing tests the CI job and check names, so keep them
-   unchanged by hand.
+   the `AppPrefs` keys). `tests/test_ci_check_names.py` pins the names of the CI
+   checks. GitHub's rule for main asks for them by name: a renamed check never
+   reports and every pull request then waits for ever, so a rename needs that
+   rule changed in the same step, by the maintainer.
 10. **The IMAP app password never goes into logs, exception messages,
     WorkManager `Data`, `rememberSaveable` or navigation arguments.** It lives
     only in `SecretStore` (Android KeyStore ciphertext) and is passed to the
@@ -202,9 +219,13 @@ Notes:
 21. **Merges are squash merges, on the maintainer's go.** Each step runs alone
     and is checked, never chained, and is pinned to the head SHA that was
     reviewed. No `--auto` and no `--delete-branch`. Main's CI is watched to
-    green before the next merge. `main` has no required checks, so `--auto`
-    merges at once, and a chained step can merge a PR after an earlier step has
-    failed.
+    green before the next merge. GitHub enforces a part of this: main takes only
+    a squash merge of a pull request with all ten checks green, and nobody can
+    move or delete main or a `v*` tag. That is a net, not the check: GitHub
+    counts a skipped or neutral check as passed, and a pull request may be behind
+    main. So look at all ten by name before each merge. `--auto` would merge
+    without the maintainer's go at that moment, and a chained step can still
+    merge a pull request after an earlier step has failed.
 22. **Never rewrite history, push or delete a tag, or delete a release, without
     the maintainer's word.** History and tags are what a regression is traced
     back to, and F-Droid's update check reads the tags: a tag newer than the
@@ -318,6 +339,10 @@ Python (`tests/`):
   written by the Kotlin code are readable by the Python reference.
 - `test_ktlint_changed_lines.py`: the ktlint filter fails on a changed line and
   passes on an unchanged one (new file, rename, two hunks, CRLF, base choice).
+- `test_ci_check_names.py`: the three workflows give exactly the ten check names
+  GitHub's rule for main asks for (nine from jobs, plus CodeQL from code
+  scanning), the list in "Build and test" says the same, no workflow filters
+  `pull_request`, and no job has a job-level `if:` or `needs:`.
 
 CI steps in `.github/workflows/`:
 

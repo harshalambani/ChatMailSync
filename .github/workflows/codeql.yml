@@ -13,8 +13,9 @@
 # left behind. Python needs no build; only the Kotlin half pays for a compile.
 #
 # Cost, so it is not a surprise later: the java-kotlin job runs a real Gradle
-# assembleDebug. That is the slow job. It is scoped to
-# pushes/PRs touching android/ plus a weekly run, rather than every commit.
+# assembleDebug. That is the slow job. It runs on every push to main, on every
+# pull request and once a week. There is no path filter, because GitHub's rule
+# for main asks for its check by name and a filtered run never reports.
 
 name: CodeQL
 
