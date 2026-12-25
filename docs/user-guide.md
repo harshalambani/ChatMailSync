@@ -753,7 +753,7 @@ chat's messages were already archived. If you ever import that export again, the
 app has no record of what it already sent and files a second copy of every
 message, unless you first delete the old mail in your mailbox. To send a chat
 again on purpose, use **Reset** instead: it asks you to clear the mailbox folder
-first.
+first. The button is off while a sync is running.
 
 ---
 

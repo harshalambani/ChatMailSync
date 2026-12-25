@@ -282,6 +282,7 @@ fun ChatDetailScreen(
                     OutlinedButton(
                         onClick = { showDeleteConfirm = true },
                         modifier = Modifier.fillMaxWidth(),
+                        enabled = !syncInProgress,
                         colors = ButtonDefaults.outlinedButtonColors(
                             contentColor = MaterialTheme.colorScheme.error,
                         ),
@@ -406,7 +407,11 @@ fun ChatDetailScreen(
             onConfirm = {
                 showDeleteConfirm = false
                 val result = ChatMailApplication.core(context).deleteChat(chatId)
-                if (result.flag("ok")) onDeleted() else resetMessage = "Delete failed: ${result.str("error")}"
+                if (result.flag("ok")) {
+                    onDeleted()
+                } else {
+                    resetMessage = deleteChatFailureMessage(result.flag("sync_running"), result.str("error"))
+                }
             },
             onDismiss = { showDeleteConfirm = false },
         ) {

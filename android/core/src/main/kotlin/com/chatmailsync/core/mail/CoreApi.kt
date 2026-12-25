@@ -678,16 +678,22 @@ class CoreApi(
 
     /** `delete_chat` (android_api.py:491): remove a chat and its history entirely. */
     fun deleteChat(chatIdOrName: String): Map<String, Any?> = guarded {
-        val r = ready()
-        val chat = r.resolveChat(chatIdOrName)
-            ?: return@guarded linkedMapOf(
-                "ok" to false,
-                "chat_id" to null,
-                "display_name" to null,
-                "error" to noChat(chatIdOrName),
-            )
-        r.deleteChat(chat.chatId)
-        linkedMapOf("ok" to true, "chat_id" to chat.chatId, "display_name" to chat.displayName, "error" to null)
+        // BUG-34: like reset, never delete under a running sync (it would write its records back). Never waits.
+        if (!syncLock.tryLock()) return@guarded syncRunningResult()
+        try {
+            val r = ready()
+            val chat = r.resolveChat(chatIdOrName)
+                ?: return@guarded linkedMapOf(
+                    "ok" to false,
+                    "chat_id" to null,
+                    "display_name" to null,
+                    "error" to noChat(chatIdOrName),
+                )
+            r.deleteChat(chat.chatId)
+            linkedMapOf("ok" to true, "chat_id" to chat.chatId, "display_name" to chat.displayName, "error" to null)
+        } finally {
+            syncLock.unlock()
+        }
     }
 
     // ------------------------------------------------------------------

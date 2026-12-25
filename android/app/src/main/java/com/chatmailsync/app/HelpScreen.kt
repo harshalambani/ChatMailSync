@@ -353,7 +353,7 @@ internal val FAQ = listOf(
         "emails are safe. But if you ever import that export again, the app has no record of " +
         "what it already sent and files a second copy of every message, unless you first delete " +
         "the old mail in your mailbox. To send a chat again on purpose, use Reset instead: it " +
-        "asks you to clear the mailbox folder first.",
+        "asks you to clear the mailbox folder first. The button is off while a sync is running.",
     "A chat is waiting for my answer. What is \"Is this the same chat?\"" to
         "When you share an export whose chat looks like one you already archived under another " +
         "name, the app holds the file in the queue and asks \"Is this the same chat?\" instead of " +

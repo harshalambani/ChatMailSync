@@ -57,3 +57,6 @@ fun resetAllResultMessage(ok: Boolean, syncRunning: Boolean, error: String?): St
 
 /** The per-chat Reset result, now aware of the sync guard. */
 fun resetChatResultMessage(ok: Boolean, syncRunning: Boolean, error: String?): String = if (syncRunning) "$SYNC_RUNNING_LABEL. Wait for it to finish, or stop it, then try again." else resetResultMessage(ok, error)
+
+/** BUG-34: what a refused or failed "Delete from list" says; a running sync reads the same as for Reset. */
+fun deleteChatFailureMessage(syncRunning: Boolean, error: String?): String = if (syncRunning) "$SYNC_RUNNING_LABEL. Wait for it to finish, or stop it, then try again." else "Delete failed: $error"
