@@ -18,7 +18,12 @@ import androidx.compose.runtime.setValue
  *  - the app password is not here and never will be: only a Boolean saying one is stored.
  */
 
-/** The mail backend and the IMAP account fields shown by first run, Home, Settings and the mailbox wizard. */
+/**
+ * The mail backend and the IMAP account fields shown by first run, Home, Settings and the mailbox wizard.
+ * BUG-33: imapProvider, imapHost, imapPort and imapEmail are the SAVED account. They are written only where the saved
+ * account really changes (save, wizard, forget, restore, and the retired-provider step at launch); what is being typed
+ * on the Mail account screen lives in [MailAccountDraft].
+ */
 internal class MailAccountState(context: Context) {
     var mailBackend by mutableStateOf(AppPrefs.resolveMailBackend(context))
     var imapProvider by mutableStateOf(AppPrefs.getImapProvider(context))

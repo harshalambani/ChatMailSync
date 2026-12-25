@@ -441,7 +441,7 @@ fun MailAccountScreen(
             // provider's host/port is filled in and locked automatically, so
             // showing two disabled, pre-filled fields for Gmail/Yahoo/iCloud/
             // AOL/Fastmail was clutter with no decision behind it. The values
-            // are still set (see onImapProviderChange) whether or not the
+            // are still set (see MailAccountDraft.pickProvider) whether or not the
             // fields are on screen.
             if (showCustomServerFields(imapProvider)) {
                 OutlinedTextField(

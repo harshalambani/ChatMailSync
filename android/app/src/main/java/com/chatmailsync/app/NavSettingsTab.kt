@@ -53,6 +53,11 @@ internal fun NavGraphBuilder.settingsTabRoutes(
         // just Settings -- so unlike most rows here, "Settings" is
         // not a safe default.
         val from = navController.previousBackStackEntry?.destination?.route
+        // BUG-33: what is typed lives in a draft that ends with this screen; the keys are the saved values, so a save,
+        // a forget, a restore or the wizard give a fresh draft.
+        val draft = remember(mail.imapProvider, mail.imapHost, mail.imapPort, mail.imapEmail) {
+            MailAccountDraft(mail.imapProvider, mail.imapHost, mail.imapPort, mail.imapEmail)
+        }
         MailAccountScreen(
             onBack = { navController.popBackStack() },
             backLabel = backLabelForRoute(from),
@@ -66,14 +71,14 @@ internal fun NavGraphBuilder.settingsTabRoutes(
             // copy of this logic, not two that can drift apart.
             onTestConnection = a.testImapConnection,
             imapProviders = mail.imapProviders,
-            imapProvider = mail.imapProvider,
-            onImapProviderChange = a.onImapProviderChange,
-            imapHost = mail.imapHost,
-            onImapHostChange = { mail.imapHost = it },
-            imapPort = mail.imapPort,
-            onImapPortChange = { mail.imapPort = it },
-            imapEmail = mail.imapEmail,
-            onImapEmailChange = { mail.imapEmail = it },
+            imapProvider = draft.imapProvider,
+            onImapProviderChange = { draft.pickProvider(it, mail.imapProviders) },
+            imapHost = draft.imapHost,
+            onImapHostChange = { draft.imapHost = it },
+            imapPort = draft.imapPort,
+            onImapPortChange = { draft.imapPort = it },
+            imapEmail = draft.imapEmail,
+            onImapEmailChange = { draft.imapEmail = it },
             imapPasswordSaved = mail.imapPasswordSaved,
             savedImapEmail = mail.savedImapEmail,
             onSaveImapSettings = a.saveImapSettings,

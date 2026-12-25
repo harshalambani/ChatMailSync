@@ -33,8 +33,8 @@ internal fun NavGraphBuilder.homeTabRoutes(
         LaunchedEffect(Unit) { a.refreshSelfSenderBanner() }
         // The pair HomeScreen's connection chip and Sync-now gating
         // are driven by.
-        val homeAccountLabel = mail.imapEmail.ifBlank { null }
         val homeBackendReady = mail.imapPasswordSaved && mail.imapHost.isNotBlank()
+        val homeAccountLabel = homeAccountLabelFor(homeBackendReady, mail.imapEmail)
         val homeConnectActionLabel = if (homeBackendReady) "Change" else "Set up"
         // Re-read on entry (remember is recreated when this
         // destination is re-composed after navigation) and whenever a

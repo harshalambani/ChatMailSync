@@ -342,16 +342,6 @@ fun ChatMailApp(
         if (shouldShowFirstRun(AppPrefs.isFirstRunDone(context), hasMailAccount)) "first_run" else "home"
     }
 
-    fun onImapProviderChange(provider: String) {
-        mail.imapProvider = provider
-        if (provider != "custom") {
-            mail.imapProviders.firstOrNull { it.key == provider }?.let {
-                mail.imapHost = it.host
-                mail.imapPort = it.port
-            }
-        }
-    }
-
     /**
      * Save & connect: the same bounded, exactly-once path as "Test
      * connection" and the wizard's connectWithStages ([runConnectionCheck]
@@ -1447,7 +1437,6 @@ fun ChatMailApp(
         setSyncedFilePolicy = ::setSyncedFilePolicy,
         testImapConnection = ::testImapConnection,
         importMany = ::importMany,
-        onImapProviderChange = ::onImapProviderChange,
         saveImapSettings = ::saveImapSettings,
         forgetImapPassword = ::forgetImapPassword,
         listChatSenders = ::listChatSenders,
