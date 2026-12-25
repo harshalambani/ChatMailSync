@@ -278,6 +278,175 @@ class Bug35MisreadChatTest {
         assertEquals("only the 4 messages the old version left out", 4, s.messagesSynced)
     }
 
+    // ---- corrections: the corrected mark counts the misread messages themselves ---------------------
+
+    @Test
+    fun theLostMessagesGoOutWithoutAQuestionAndTheExportIsDeleted() {
+        val e = Env()
+        val all = days(3, 1..31)
+        e.seed(all.filter { it.day <= 12 }, "2026-06-01T10:00:00")
+        e.now = syncClock
+        e.write(all, dayFirst = false)
+        val s = e.sync(detect = true)
+        assertEquals(19, s.messagesSynced)
+        assertEquals(0, s.gapsOpen)
+        assertFalse(e.exists())
+        assertEquals(31, e.rows())
+    }
+
+    @Test
+    fun aMessageTheOldVersionNeverFiledIsAskedAboutAndNothingElseIs() {
+        val e = Env()
+        val all = days(3, 1..31)
+        e.seed(all.filter { it.day <= 12 && it.day != 9 }, "2026-06-01T10:00:00")
+        e.now = syncClock
+        e.write(all, dayFirst = false)
+        val s1 = e.sync(detect = true)
+        assertEquals("NEGATIVE: the 9th is not sent unasked", 19, s1.messagesSynced)
+        assertEquals("exactly one question", 1, s1.gapsOpen)
+        assertTrue("the export stays in the queue", e.exists())
+        answerGaps(e.repo, e.inbox, null, chatId, add = true, includeMaybe = true)
+        val s2 = e.sync(detect = true)
+        assertEquals("exactly one more message", 1, s2.messagesSynced)
+        assertEquals(31, e.rows())
+        assertFalse(e.exists())
+    }
+
+    // ---- corrections: answers under the exchanged fingerprint ------------------------------------------
+
+    private fun answeredUnderExchanged(e: Env, m: M, answer: String, at: String = "2026-06-01T12:00:00") {
+        val before = e.now
+        e.now = at
+        e.repo.setGapAnswers(chatId, mapOf(computeMessageHash(chatId, m.oldTs, m.who, m.body) to answer))
+        e.now = before
+    }
+
+    private fun misreadChatWithoutDay9(e: Env): List<M> {
+        val all = days(3, 1..31)
+        e.seed(all.filter { it.day <= 12 && it.day != 9 }, "2026-06-01T10:00:00")
+        return all
+    }
+
+    @Test
+    fun anOldSkipUnderTheExchangedFingerprintInAMisreadChatIsNotAskedAndNotSent() {
+        val e = Env()
+        val all = misreadChatWithoutDay9(e)
+        answeredUnderExchanged(e, all.first { it.day == 9 }, StateRepository.GAP_SKIP)
+        e.now = syncClock
+        e.write(all, dayFirst = false)
+        val s = e.sync(detect = true)
+        assertEquals("no question", 0, s.gapsOpen)
+        assertEquals("only the lost ones, not the 9th", 19, s.messagesSynced)
+        assertFalse(e.exists())
+        assertEquals(30, e.rows())
+    }
+
+    @Test
+    fun anAddUnderTheOwnFingerprintBeatsAnOldSkipUnderTheExchangedOne() {
+        val e = Env()
+        val all = misreadChatWithoutDay9(e)
+        val d9 = all.first { it.day == 9 }
+        answeredUnderExchanged(e, d9, StateRepository.GAP_SKIP)
+        e.repo.setGapAnswers(chatId, mapOf(computeMessageHash(chatId, d9.realTs, d9.who, d9.body) to StateRepository.GAP_ADD))
+        e.now = syncClock
+        e.write(all, dayFirst = false)
+        val s = e.sync(detect = true)
+        assertEquals("the 9th is sent, once, with the 19", 20, s.messagesSynced)
+        assertEquals(31, e.rows())
+        assertEquals(0, e.sync(detect = true).messagesSynced)
+    }
+
+    @Test
+    fun anOldAddUnderTheExchangedFingerprintSendsTheMessageOnceWithoutAQuestion() {
+        val e = Env()
+        val all = misreadChatWithoutDay9(e)
+        answeredUnderExchanged(e, all.first { it.day == 9 }, StateRepository.GAP_ADD)
+        e.now = syncClock
+        e.write(all, dayFirst = false)
+        val s = e.sync(detect = true)
+        assertEquals(0, s.gapsOpen)
+        assertEquals(20, s.messagesSynced)
+        assertEquals(31, e.rows())
+        assertEquals(0, e.sync(detect = true).messagesSynced)
+    }
+
+    @Test
+    fun anOldAddUnderTheExchangedFingerprintIsSentOnceAlsoWithAnInterruptedRunOfTheOldVersion() {
+        val e = Env()
+        val all = days(3, 1..31)
+        e.seed(all.filter { it.day in listOf(1, 2, 4, 5) }, "2026-06-01T10:00:00")
+        e.seed(all.filter { it.day in listOf(6, 7, 8, 10, 11, 12) }, "2026-06-01T10:30:00", complete = false)
+        answeredUnderExchanged(e, all.first { it.day == 9 }, StateRepository.GAP_ADD)
+        e.now = syncClock
+        e.write(all, dayFirst = false)
+        val s = e.sync(detect = true)
+        assertTrue("the interrupted run is closed", e.repo.getPendingRuns().isEmpty())
+        assertEquals(20, s.messagesSynced)
+        assertEquals(31, e.rows())
+    }
+
+    @Test
+    fun anAnswerGivenLongBeforeTheMessageWasSentDoesNotCount() {
+        val e = Env()
+        val all = misreadChatWithoutDay9(e)
+        answeredUnderExchanged(e, all.first { it.day == 9 }, StateRepository.GAP_SKIP, at = "2026-01-01T00:00:00")
+        e.now = syncClock
+        e.write(all, dayFirst = false)
+        val s = e.sync(detect = true)
+        assertEquals("the 9th is asked about like any other", 1, s.gapsOpen)
+        assertEquals(19, s.messagesSynced)
+    }
+
+    @Test
+    fun aSkipForOneMessageDoesNotDropANewOneOfAnotherDayInAnHonestChat() {
+        val e = Env()
+        val early = days(3, 1..4)
+        val skipped = M(3, 5, "07:30", rohan, "good morning")
+        val later = M(5, 3, "07:30", rohan, "good morning")
+        e.now = "2026-03-10T10:00:00"
+        e.repo.setAppState(StateRepository.OCCURRENCE_SINCE_KEY, "2026-01-01T00:00:00")
+        e.repo.upsertChat(chatId, meera, fileName)
+        val run = e.repo.startSyncRun(chatId)
+        e.repo.insertMessageHashes(early.map { StateRepository.HashEntry(computeMessageHash(chatId, it.realTs, it.who, it.body), chatId, it.realTs, run) })
+        e.repo.completeSyncRun(run, early.last().realTs, null, 4, 4, 0, 0)
+        e.repo.setGapAnswers(chatId, mapOf(computeMessageHash(chatId, skipped.realTs, skipped.who, skipped.body) to StateRepository.GAP_SKIP))
+        e.now = "2026-05-04T10:00:00"
+        e.write(early + skipped + later, dayFirst = false)
+        val s = e.sync()
+        assertEquals("NEGATIVE: the new message of 3 May is sent", 1, s.messagesSynced)
+        assertEquals(5, e.rows())
+    }
+
+    // ---- corrections: a wrong mark whose message is no longer in the export -----------------------
+
+    @Test
+    fun aWrongMarkIsRecognisedEvenWhenItsMessageIsGoneFromTheExport() {
+        val e = Env()
+        val all = days(3, 1..31)
+        e.seed(all.filter { it.day <= 12 }, "2026-06-01T10:00:00")
+        e.now = syncClock
+        e.write(all.filter { it.day != 12 }, dayFirst = false)
+        val s = e.sync()
+        assertEquals("the lost messages still go out", 19, s.messagesSynced)
+        assertEquals(31, e.rows())
+        assertEquals(0, e.sync().messagesSynced)
+    }
+
+    private fun anyRow(ts: String, body: String, run: Long, end: String) = row(ts, body, run, end)
+
+    @Test
+    fun onlyTheRowsOfARunWithAnAcceptedMisreadMessageAreWrongDates() {
+        val ms = listOf(1, 2, 4, 5, 6).map { msg(chatId, "2026-03-%02dT09:00:00".format(it), rohan, "m$it") }
+        val misreadRows = listOf(1, 2, 4, 5, 6, 7).map { anyRow("2026-%02d-03T09:00:00".format(it), "m$it", 2, "2026-06-01T10:00:00") }
+        val honestRow = anyRow("2026-02-04T09:00:00", "other", 1, "2026-02-05T10:00:00")
+        val r = findMisreadMessages(chatId, ms, misreadRows + honestRow)
+        assertEquals(5, r.count)
+        assertTrue("the row of the 7th, whose message is gone", "2026-07-03T09:00:00" in r.wrongTimes)
+        assertFalse("CONTROL: a run without a misread message adds nothing", "2026-02-04T09:00:00" in r.wrongTimes)
+        val none = findMisreadMessages(chatId, ms.take(1), listOf(honestRow))
+        assertTrue(none.wrongTimes.isEmpty())
+    }
+
     // ---- test 12: an honest chat is not taken for a misread one -----------------------------------
 
     private val goodMorning = listOf("07:30" to "good morning")
