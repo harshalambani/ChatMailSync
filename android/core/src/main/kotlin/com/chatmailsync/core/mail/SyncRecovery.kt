@@ -91,6 +91,7 @@ private fun SyncManager.recoverRun(run: SyncRun, stats: SyncStats): Boolean {
             nCutoff,
         )
         recordChatSendersFor(repo, chatId, allMessages, emptyList())
+        stats.filesUnmatched += countUnmatchedFiles(sourceFile, allMessages) // BUG-37: counted before the export goes
         finishRecoveredExport(sourceFile, chatId, allMessages, stats, unreadable)
         return true
     }
@@ -173,6 +174,7 @@ private fun SyncManager.recoverRun(run: SyncRun, stats: SyncStats): Boolean {
     )
     // BUG-11: pushed counts were added per email; only the zero-count rows are ensured here.
     recordChatSendersFor(repo, chatId, allMessages, emptyList())
+    stats.filesUnmatched += countUnmatchedFiles(sourceFile, allMessages) // BUG-37: counted before the export goes
     finishRecoveredExport(sourceFile, chatId, allMessages, stats, unreadable)
     stats.messagesSynced += remaining.size
     return true

@@ -18,6 +18,21 @@ fun previewWithoutMediaLine(n: Long): String =
     "Exported without media: $n ${if (n == 1L) "photo or file" else "photos or files"} left out."
 
 /**
+ * BUG-37: preview line for photos or files of an export that no message names. Only said when
+ * [n] is above 0.
+ */
+fun previewUnmatchedLine(n: Long): String = if (n == 1L) {
+    "1 photo or file in this export is not linked to a message, so it would be left out."
+} else {
+    "$n photos or files in this export are not linked to a message, so they would be left out."
+}
+
+/** BUG-37: the second preview line, said only when no photo or file at all was linked. */
+fun previewUnmatchedHint(n: Long): String =
+    "This usually means WhatsApp was not set to English. To include ${if (n == 1L) "it" else "them"}, " +
+        "remove this file, set WhatsApp to English and export the chat again."
+
+/**
  * Kotlin port of the former Python facade `src/android_api.py`: one public function per
  * Python function, same arguments, same result shapes. The app calls this directly.
  *
@@ -256,6 +271,9 @@ class CoreApi(
         )
         // BUG-35: only present when some messages have a date that cannot be read.
         if (unreadable > 0) out["unreadable_count"] = unreadable
+        // BUG-37: only present when the zip holds files that no message names.
+        val unmatched = countUnmatchedFiles(file, messages)
+        if (unmatched > 0) out["files_unmatched"] = unmatched
         out
     }
 
@@ -301,11 +319,20 @@ class CoreApi(
         )
         if (truthy(info["media_count"])) parts.add("${info["media_count"]} media")
         lines.add(parts.joinToString(", "))
-        // UX-08: say so when there are no photos or files. Nothing here promises that a later
-        // export adds media to messages already filed: it only brings media for newer ones.
+        // UX-08: say so when there are no photos or files. BUG-37: not when the zip holds files that
+        // no message names (the lines below say that instead).
+        val unmatched = (info["files_unmatched"] as Number?)?.toLong() ?: 0L
         if (!truthy(info["media_count"])) {
             val omitted = (info["media_omitted_count"] as Number?)?.toLong() ?: 0L
-            lines.add(if (omitted > 0L) previewWithoutMediaLine(omitted) else PREVIEW_NO_MEDIA_LINE)
+            if (omitted > 0L) {
+                lines.add(previewWithoutMediaLine(omitted))
+            } else if (unmatched == 0L) {
+                lines.add(PREVIEW_NO_MEDIA_LINE)
+            }
+        }
+        if (unmatched > 0L) {
+            lines.add(previewUnmatchedLine(unmatched))
+            if (!truthy(info["media_count"])) lines.add(previewUnmatchedHint(unmatched))
         }
 
         val unreadable = (info["unreadable_count"] as Number?)?.toLong() ?: 0L
@@ -371,6 +398,11 @@ class CoreApi(
     var lastSyncFilesUnreadable: Int = 0
         private set
 
+    /** BUG-37: photos or files of finished exports that no message names, in the last [sync] (0 before any sync). */
+    @Volatile
+    var lastSyncFilesUnmatched: Int = 0
+        private set
+
     /** BUG-35: what the last [sync] found about messages whose date or time cannot be read. */
     @Volatile
     var lastSyncUnreadableDates: UnreadableDates = UnreadableDates.NONE
@@ -408,6 +440,7 @@ class CoreApi(
             if (externalStop?.invoke() == true) {
                 lastSyncFilesHeld = 0
                 lastSyncFilesUnreadable = 0
+                lastSyncFilesUnmatched = 0
                 lastSyncFilesKeptForGaps = 0
                 lastSyncUnreadableDates = UnreadableDates.NONE
                 return stoppedBeforeStart()
@@ -416,6 +449,7 @@ class CoreApi(
         try {
             lastSyncFilesHeld = 0
             lastSyncFilesUnreadable = 0
+            lastSyncFilesUnmatched = 0
             lastSyncFilesKeptForGaps = 0
             lastSyncUnreadableDates = UnreadableDates.NONE
             return runLocked(transport, chunkSize, dryRun, chatFilter, onProgress, trigger, cutoffDate, externalStop)
@@ -483,6 +517,7 @@ class CoreApi(
         // UX-02: kept out of the result map (it must match Python's keys); the app reads it here.
         lastSyncFilesHeld = stats.filesHeld
         lastSyncFilesUnreadable = stats.filesUnreadable
+        lastSyncFilesUnmatched = stats.filesUnmatched
         lastSyncFilesKeptForGaps = stats.filesKeptForGaps
         lastSyncUnreadableDates = stats.unreadableDates()
         return LinkedHashMap(stats.asMap()).also { it["stopped"] = stopped }
