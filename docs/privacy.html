@@ -76,7 +76,7 @@
   <p class="eyebrow">Privacy Policy</p>
   <h1>Chat Mail Sync</h1>
   <p class="updated">
-    Last updated: December 24, 2026 &mdash; corrected to say when an export stays on your device after its sync, to list everything the app keeps, and to say exactly why it cannot delete your mail.
+    Last updated: December 25, 2026 &mdash; corrected to say that an export in which some messages have a date or time the app cannot read is kept in the &ldquo;Cannot be read&rdquo; list and not deleted.
     Previously published as &ldquo;WhatsApp Chat Sync to Gmail&rdquo;; the app
     is the same, renamed because it is no longer Gmail-only.
   </p>
@@ -158,10 +158,13 @@
       <strong>The export you import, until its sync is finished and nothing
       about it is still open.</strong> The app holds its own copy of the export
       file (the text, and any media if it is a zip) in its private storage. When
-      a sync of that chat completes, the app deletes that copy, with one
-      exception: if the app has asked you &ldquo;Add missing messages?&rdquo; about
+      a sync of that chat completes, the app deletes that copy, with two
+      exceptions. First, if the app has asked you &ldquo;Add missing messages?&rdquo; about
       that chat, the copy stays until you have answered and a later sync of it
-      completes. There is no time limit on that. If the sync fails or is stopped,
+      completes. There is no time limit on that. Second, if some messages in the
+      export have a date or time the app cannot read, the copy is not deleted
+      (the other messages are sent as usual): it moves to the list called
+      &ldquo;Cannot be read&rdquo; and stays there until you remove it. If the sync fails or is stopped,
       if Android cannot delete the file, or if the app is waiting for your answer
       to &ldquo;Is this the same chat?&rdquo;, the copy is kept so it can be tried
       again, and it is deleted when a later sync of it completes. An export whose

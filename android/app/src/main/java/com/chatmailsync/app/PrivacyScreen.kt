@@ -37,9 +37,9 @@ import androidx.compose.ui.unit.dp
 // must not say different things about it.
 
 internal const val PRIVACY_LAST_UPDATED =
-    "Last updated: December 24, 2026 - corrected to say when an export stays on your device " +
-        "after its sync, to list everything the app keeps, and to say exactly why it cannot " +
-        "delete your mail."
+    "Last updated: December 25, 2026 - corrected to say that an export in which some messages " +
+        "have a date or time the app cannot read is kept in the \"Cannot be read\" list and not " +
+        "deleted."
 
 internal val PRIVACY_POLICY: List<Pair<String, List<String>>> = listOf(
     "Summary" to listOf(
@@ -88,9 +88,12 @@ internal val PRIVACY_POLICY: List<Pair<String, List<String>>> = listOf(
         "\u2022 The export you import, until its sync is finished and nothing about it is still " +
             "open. The app holds its own copy of the export file (the text, and any media if it " +
             "is a zip) in its private storage. When a sync of that chat completes, the app " +
-            "deletes that copy, with one exception: if the app has asked you \"Add missing " +
-            "messages?\" about that chat, the copy stays until you have answered and a later " +
-            "sync of it completes. There is no time limit on that. If the sync fails or is " +
+            "deletes that copy, with two exceptions. First, if the app has asked you \"Add " +
+            "missing messages?\" about that chat, the copy stays until you have answered and a " +
+            "later sync of it completes. There is no time limit on that. Second, if some " +
+            "messages in the export have a date or time the app cannot read, the copy is not " +
+            "deleted (the other messages are sent as usual): it moves to the list called " +
+            "\"Cannot be read\" and stays there until you remove it. If the sync fails or is " +
             "stopped, if Android cannot delete the file, or if the app is waiting for your " +
             "answer to \"Is this the same chat?\", the copy is kept so it can be tried again, " +
             "and it is deleted when a later sync of it completes. An export whose text cannot " +
