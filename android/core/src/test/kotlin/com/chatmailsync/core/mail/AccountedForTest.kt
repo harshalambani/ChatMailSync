@@ -34,8 +34,7 @@ class AccountedForTest {
         }
     }
 
-    private fun text(vararg days: Int, who: String = "Meera Iyer") =
-        days.joinToString("\n") { "%02d/03/25, 09:00 - %s: message %d".format(it, who, it) } + "\n"
+    private fun text(vararg days: Int, who: String = "Meera Iyer") = days.joinToString("\n") { "%02d/03/25, 09:00 - %s: message %d".format(it, who, it) } + "\n"
 
     private fun ts(day: Int) = "2025-03-%02dT09:00:00".format(day)
 
