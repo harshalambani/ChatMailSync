@@ -111,6 +111,24 @@ class ImportLedgerTest {
     }
 
     @Test
+    fun `mayRecord is true for a file copied just now`() {
+        assertTrue(ImportLedger.mayRecord(Stamp(1000, 5000, uri), alreadyQueued = false, queuedLength = 0))
+    }
+
+    @Test
+    fun `mayRecord for a queued name needs a queued file as long as the document`() {
+        assertTrue(ImportLedger.mayRecord(Stamp(1000, 5000, uri), alreadyQueued = true, queuedLength = 1000))
+        assertFalse(ImportLedger.mayRecord(Stamp(1000, 5000, uri), alreadyQueued = true, queuedLength = 400))
+        assertFalse(ImportLedger.mayRecord(Stamp(1000, 5000, uri), alreadyQueued = true, queuedLength = 2000))
+    }
+
+    @Test
+    fun `mayRecord with an unknown document size stays true`() {
+        assertTrue(ImportLedger.mayRecord(Stamp(0, 5000, uri), alreadyQueued = true, queuedLength = 400))
+        assertTrue(ImportLedger.mayRecord(Stamp(-1, 5000, uri), alreadyQueued = true, queuedLength = 400))
+    }
+
+    @Test
     fun `the worker uses the ledger and runs the migration once, guarded by a flag`() {
         val src = java.io.File("src/main/java/com/chatmailsync/app/WatchFolderWorker.kt").readText()
         assertTrue(src.contains("ImportLedger.isAlreadyImported"))
