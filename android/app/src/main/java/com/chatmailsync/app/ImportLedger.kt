@@ -47,6 +47,15 @@ internal object ImportLedger {
         return false
     }
 
+    /**
+     * BUG-41: whether a watched file may be recorded as imported right after [ImportManager.importUri]. True when
+     * the file was copied just now. A name that was already queued ([alreadyQueued]) holds an OLDER export, or a
+     * half-written one, when the file in the folder is another length: recording the newer file would hide it for
+     * good, so only a queued file as long as the document ([stamp]) counts as the same file. A document size the
+     * provider does not give (0 or less) stays as before: true. Two versions of exactly one size are the same file.
+     */
+    fun mayRecord(stamp: Stamp, alreadyQueued: Boolean, queuedLength: Long): Boolean = !alreadyQueued || stamp.size <= 0L || queuedLength == stamp.size
+
     /** Result of the one-time conversion of the old URI-only ledger. */
     data class Migration(val entries: Set<String>, val dropped: Int)
 

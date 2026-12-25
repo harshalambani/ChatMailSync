@@ -168,6 +168,9 @@ class WatchFolderWorker(appContext: Context, params: WorkerParameters) :
                 // SAF permission revoked, source already gone, etc. — nothing
                 // more to do; the file is safely delivered either way.
                 if (doc == null || !doc.exists()) continue
+                // BUG-41: only the version that was imported may be deleted or moved; a replaced file is imported by the next check.
+                val now = ImportLedger.Stamp(doc.length(), doc.lastModified(), sourceUri)
+                if (!shouldApplySyncedPolicy(policy, now, AppPrefs.getImportedStamps(context))) continue
                 applySyncedFilePolicy(context, policy, folder, doc)
             }
         }
@@ -261,6 +264,7 @@ class WatchFolderWorker(appContext: Context, params: WorkerParameters) :
         val alreadyImported = AppPrefs.getImportedStamps(applicationContext)
         var importedCount = 0
         var oversizeSkipped = 0
+        var waitingNewer = 0
         val oversizeIdentities = mutableListOf<String>()
 
         // listFiles() only sees the watched tree's immediate children, not
@@ -290,9 +294,11 @@ class WatchFolderWorker(appContext: Context, params: WorkerParameters) :
             }
 
             val outcome = ImportManager.importUri(applicationContext, doc.uri)
+            val step = watchedImportStep(outcome, stamp)
+            if (step.waiting) waitingNewer++
+            if (step.record) AppPrefs.addImportedStamp(applicationContext, ImportLedger.entryFor(stamp))
             if (outcome != null) {
-                AppPrefs.addImportedStamp(applicationContext, ImportLedger.entryFor(stamp))
-                if (!outcome.alreadyQueued) {
+                if (step.pending) {
                     importedCount++
                     // synced_file_policy is applied only once this file is
                     // actually delivered (see applyPendingSyncedFilePolicies),
@@ -323,7 +329,7 @@ class WatchFolderWorker(appContext: Context, params: WorkerParameters) :
                 return Result.success(
                     workDataOf(
                         KEY_IMPORTED_COUNT to 0,
-                        KEY_RESULT_TEXT to withOversizeNote("No new files found", oversizeSkipped),
+                        KEY_RESULT_TEXT to withOversizeNote(withWaitingNote("No new files found", waitingNewer), oversizeSkipped),
                     )
                 )
             }
@@ -333,7 +339,7 @@ class WatchFolderWorker(appContext: Context, params: WorkerParameters) :
         return Result.success(
             workDataOf(
                 KEY_IMPORTED_COUNT to importedCount,
-                KEY_RESULT_TEXT to withOversizeNote(resultText, oversizeSkipped),
+                KEY_RESULT_TEXT to withOversizeNote(withWaitingNote(resultText, waitingNewer), oversizeSkipped),
             )
         )
     }
@@ -499,6 +505,44 @@ internal fun oversizeSkipNote(count: Int, maxBytes: Long = MAX_SHARED_EXPORT_BYT
         "$count files in the watched folder are larger than $mb MB, more than a sync can read, so they were skipped."
     }
 }
+
+/** BUG-41: what the worker does with one watched file after its copy was tried. */
+internal class WatchedFileStep(val record: Boolean, val pending: Boolean, val waiting: Boolean)
+
+/**
+ * BUG-41: the per-file step. A file copied now is recorded and pending. A file whose name is already queued is
+ * recorded only when the queued file is the same file ([ImportLedger.mayRecord]); otherwise it is a newer export
+ * that waits: nothing is recorded or made pending, and the next check looks at it again. A failed copy does nothing.
+ */
+internal fun watchedImportStep(outcome: ImportOutcome?, stamp: ImportLedger.Stamp): WatchedFileStep {
+    if (outcome == null) return WatchedFileStep(record = false, pending = false, waiting = false)
+    if (!outcome.alreadyQueued) return WatchedFileStep(record = true, pending = true, waiting = false)
+    return if (ImportLedger.mayRecord(stamp, true, outcome.file.length())) {
+        WatchedFileStep(record = true, pending = false, waiting = false)
+    } else {
+        WatchedFileStep(record = false, pending = false, waiting = true)
+    }
+}
+
+/**
+ * BUG-41: whether the "delete" or "move" policy may act on the watched document now. Only on the version that was
+ * imported ([ImportLedger.isAlreadyImported]); a file replaced since (another size or time) is left for the next
+ * check to import. An unknown size or time acts, as before. "leave" never acts.
+ */
+internal fun shouldApplySyncedPolicy(policy: String, current: ImportLedger.Stamp, entries: Set<String>): Boolean {
+    if (policy == "leave") return false
+    if (current.unknown) return true
+    return ImportLedger.isAlreadyImported(current, entries)
+}
+
+/** BUG-41: the plain line added to a run's result when newer exports wait behind a queued file of the same name. */
+internal fun waitingNewerNote(count: Int): String = when {
+    count <= 0 -> ""
+    count == 1 -> "1 newer export is waiting: a file with the same name is still in the queue. It is picked up after that one is synced."
+    else -> "$count newer exports are waiting: files with the same names are still in the queue. They are picked up after those are synced."
+}
+
+internal fun withWaitingNote(text: String, count: Int): String = if (count <= 0) text else text + "\n" + waitingNewerNote(count)
 
 internal fun withOversizeNote(text: String, count: Int, maxBytes: Long = MAX_SHARED_EXPORT_BYTES): String =
     if (count <= 0) text else text + "\n" + oversizeSkipNote(count, maxBytes)
