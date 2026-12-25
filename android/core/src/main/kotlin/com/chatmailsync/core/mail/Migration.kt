@@ -682,12 +682,15 @@ internal fun checkedRunKey(key: List<Any?>, now: LocalDateTime): List<Any?> {
         out[at("last_synced_hash")] = null
     }
     out[at("trigger")] = (key[at("trigger")] as? String) ?: "manual"
-    for (name in listOf("messages_parsed", "messages_synced", "messages_skipped")) out[at(name)] = StoredValue.count(key[at(name)])
+    for (name in listOf("messages_parsed", "messages_synced", "messages_skipped")) if (!StoredValue.isCount(key[at(name)])) out[at(name)] = 0L
     out[at("error_message")] = key[at("error_message")] as? String
     out[at("started_at")] = StoredValue.startedAt(key[at("started_at")], now)
     out[at("completed_at")] = StoredValue.completedAt(key[at("completed_at")], now)
     return out
 }
+
+/** A checked run key as it is compared: every number as a Long, so an Int from one driver equals a Long from another. */
+private fun sameRun(key: List<Any?>): List<Any?> = key.map { if (it is Number) it.toLong() else it }
 
 private val STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss", Locale.ROOT)
 
@@ -730,7 +733,7 @@ private fun mergeRows(src: StateDb, dst: StateDb, now: LocalDateTime): MergeCoun
     val runCols = RUN_COLUMNS.joinToString(", ")
     val existingRuns = HashMap<List<Any?>, Long>()
     for (row in dst.query("SELECT run_id, $runCols FROM sync_runs")) {
-        existingRuns[checkedRunKey(RUN_COLUMNS.map { row[it] }, now)] = historyLong(row["run_id"])
+        existingRuns[sameRun(checkedRunKey(RUN_COLUMNS.map { row[it] }, now))] = historyLong(row["run_id"])
     }
     val runIdMap = HashMap<Long, Long>()
     var runsAdded = 0
@@ -742,7 +745,8 @@ private fun mergeRows(src: StateDb, dst: StateDb, now: LocalDateTime): MergeCoun
             continue
         }
         val key = checkedRunKey(RUN_COLUMNS.map { row[it] }, now)
-        var local = existingRuns[key]
+        val same = sameRun(key)
+        var local = existingRuns[same]
         if (local == null) {
             // BUG-09: messages_cutoff is carried across (Python drops it) but is not part of the
             // natural key, so a run already here keeps its own value and is never rewritten.
@@ -754,7 +758,7 @@ private fun mergeRows(src: StateDb, dst: StateDb, now: LocalDateTime): MergeCoun
                 key + cutoff + stopped,
             )
             local = dst.lastInsertRowId()
-            existingRuns[key] = local
+            existingRuns[same] = local
             runsAdded++
         }
         runIdMap[oldId] = local
