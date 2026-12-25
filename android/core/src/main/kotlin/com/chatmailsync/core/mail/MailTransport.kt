@@ -45,13 +45,6 @@ interface MailTransport {
         throw MailTransportError("RENAME is not supported by this transport")
 
     /**
-     * D177: [messageId] was (or may have been) uploaded by an earlier run that never learned the
-     * outcome. A transport that can ask the server must look it up before sending it again.
-     * The default does nothing.
-     */
-    fun markPossiblySent(messageId: String) {}
-
-    /**
      * D185: is a message with this Message-ID already stored under [folder]? Asked once per remembered
      * old id before any of its messages is sent again. A failed lookup throws; it is never "not found".
      * The default says no.

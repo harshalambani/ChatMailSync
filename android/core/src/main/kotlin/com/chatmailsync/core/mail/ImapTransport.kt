@@ -277,16 +277,12 @@ class ImapTransport(
 
     data class InsertResult(val id: String, val threadId: String)
 
-    /** Mirrors `messages_insert`. [folder] is the canonical '/'-delimited label/folder name. */
-    override fun markPossiblySent(messageId: String) {
-        unconfirmed.add(messageId)
-    }
-
     override fun lookupStored(messageId: String, folder: String): Boolean {
         if (!isSafeMessageId(messageId)) return false
         return findByMessageId(mailboxToWire(folder), messageId) != null
     }
 
+    /** Mirrors `messages_insert`. [folder] is the canonical '/'-delimited label/folder name. */
     override fun messagesInsert(rawMessageBytes: ByteArray, folder: String, threadId: String?): InsertResult {
         val crlfBytes = normalizeCrlf(rawMessageBytes)
         val wireFolder = mailboxToWire(folder)
@@ -323,6 +319,10 @@ class ImapTransport(
                 if (aborted) throw StopRequestedException()
                 throw mapException(exc, "APPEND") // connecting sent no bytes; insertWithBackoff may retry it
             }
+            // N-06: Stop may have come while getConn() (or the lookup above) was reconnecting. abort() sets
+            // [aborted] first and then cuts [conn]; getConn() sets [conn] first and this reads [aborted] after it.
+            // Both are @Volatile, so either abort() saw the new connection or this sees the Stop: nothing is sent.
+            if (aborted) throw StopRequestedException()
             val count = (uploads[uploadKey] ?: 0) + 1
             uploads[uploadKey] = count
             val startedNs = System.nanoTime()
