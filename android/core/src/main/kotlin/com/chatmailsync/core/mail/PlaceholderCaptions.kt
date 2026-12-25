@@ -29,8 +29,7 @@ private val DELETED_NOTE = Regex(
 private val MISSED_CALL_NOTE = Regex("^missed (?:voice|video) call(?: at \\d{1,2}:\\d{2}(?:[ \\u00a0\\u202f]?(?:am|pm))?)?$")
 
 /** The first line of a message as the notes are compared: cleaned, stripped, lower case, without one final full stop. */
-private fun noteForm(line: String): String =
-    pythonStrip(cleanText(line)).lowercase(Locale.ROOT).removeSuffix(".")
+private fun noteForm(line: String): String = pythonStrip(cleanText(line)).lowercase(Locale.ROOT).removeSuffix(".")
 
 /** BUG-36: [line] is a note for a photo, video, audio, sticker, document or gif that WhatsApp left out. */
 internal fun isLeftOutMediaNote(line: String): Boolean = LEFT_OUT_MEDIA_NOTE.matches(noteForm(line))
@@ -68,8 +67,7 @@ private fun isAttachedWithCaption(m: ParsedMessage): Boolean = m.attachmentFilen
 private fun leftOutFormOf(m: ParsedMessage): String = PLACEHOLDER_FIRST_LINE + textBelow(m.body)
 
 /** True when a message of [messages] can matter here at all; a chat without any is not looked at (nothing is read or hashed). */
-internal fun anyPlaceholderCandidate(messages: List<ParsedMessage>): Boolean =
-    messages.any { isLeftOutPhotoWithCaption(it) || isAttachedWithCaption(it) }
+internal fun anyPlaceholderCandidate(messages: List<ParsedMessage>): Boolean = messages.any { isLeftOutPhotoWithCaption(it) || isAttachedWithCaption(it) }
 
 /**
  * Which messages of one export are already filed under another reading of the same photo, and which rows of the

@@ -228,7 +228,11 @@ private fun parseFileRaw(
             current?.let { toEmit ->
                 // BUG-36: a WhatsApp note with nothing but blank lines below it is dropped, as before.
                 val msg = if (toEmit.isNoteOnly()) null else buildMessage(toEmit, chatId, formatKey, effectiveOrder, log)
-                if (msg != null) yield(msg) else if (!toEmit.isNoteOnly()) counter?.let { it.count++ }
+                if (msg != null) {
+                    yield(msg)
+                } else if (!toEmit.isNoteOnly()) {
+                    counter?.let { it.count++ }
+                }
             }
             current = null
 
@@ -284,7 +288,11 @@ private fun parseFileRaw(
     // Emit the final accumulated message.
     current?.let { toEmit ->
         val msg = if (toEmit.isNoteOnly()) null else buildMessage(toEmit, chatId, formatKey, effectiveOrder, log)
-        if (msg != null) yield(msg) else if (!toEmit.isNoteOnly()) counter?.let { it.count++ }
+        if (msg != null) {
+            yield(msg)
+        } else if (!toEmit.isNoteOnly()) {
+            counter?.let { it.count++ }
+        }
     }
 
     logParseAnomalies(filepath.name, formatKey, continuationCount, orphanCount, foreignHits, log)
@@ -683,8 +691,7 @@ fun isMediaOmittedBody(body: String): Boolean = isLeftOutMediaNote(body)
  * [SYSTEM_BODY_PHRASES] (not the combined list) so that group-event phrases
  * like `" left"` -- which only ever appear on bare system lines with no
  * colon -- cannot false-positive on a real message like "I left my charger".
- */
-/**
+ *
  * BUG-36: the parser no longer uses this (it dropped any message that only CONTAINED a phrase, and the
  * lines below it); it decides with [isWhatsAppNote]. Kept as the twin of the Python function.
  */
