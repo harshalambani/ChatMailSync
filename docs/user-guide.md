@@ -145,7 +145,10 @@ synced chat is browsable under the **Chats** tab. Once a sync completes, the app
 deletes its own queued copy of each export, unless that chat has an unanswered
 "Add missing messages?" question: then the copy stays until you answer it and a
 later sync completes. Your original is left alone unless **After import** says
-otherwise.
+otherwise. When the result ends its counts with "All 600 messages are accounted
+for.", every message in the exports is in your mailbox, was held back by your
+cutoff date, or was left out at your answer; without that line, look at the
+messages above it.
 
 If a **cutoff date** is set (in Settings -> Advanced), a card above the inbox says so, and
 nothing older than that day is sent. The card stays there for as long as the

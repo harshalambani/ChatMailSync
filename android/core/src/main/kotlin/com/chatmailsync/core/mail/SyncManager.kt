@@ -75,6 +75,11 @@ class SyncManager(
         val unreadable: Int = 0,
         /** BUG-35: the mark this export is judged and filed by (a wrong date among the filed rows is replaced). */
         val mark: String? = null,
+        /**
+         * UX-21: messages passed over by their time alone where the gap finder could not look (so nobody was asked); 0 when it
+         * looked, where each of them is explained by an archived row or is an open question (counted in [openGaps]).
+         */
+        val unexplained: Int = 0,
     )
 
     private val prescanCache = HashMap<String, Planned>()
@@ -289,6 +294,7 @@ class SyncManager(
             val info = chatInfoFor(repo, file)
             val chatId = effectiveId(info)
             if (!matchesFilter(chatFilter, info, chatId)) continue
+            stats.exportsHandled += 1
             if (isHeld(file, info)) {
                 // BUG-05: waits for the user's answer; left in the inbox, nothing sent.
                 stats.filesHeld += 1
@@ -424,13 +430,23 @@ class SyncManager(
         val report = if (detectGaps && !lastSyncedTs.isNullOrEmpty()) gapReportFor(repo, chatId, all, cutoffDate, rows, misread, placeholders) else GapReport.EMPTY
         val approved = if (report.open.isEmpty()) report.approved.map { it.hash }.toSet() else emptySet()
         val f = filterFor(chatId, all, lastSyncedTs, approved, misread, placeholders = placeholders)
-        return Planned(chatId, all, f.newMessages, f.skipped, f.cutoff, report.open.size, read.unreadable, correctedMarkOf(lastSyncedTs, misread, placeholders))
+        // UX-21: GapReport.EMPTY (the same object) is what the finder returns when it did not look, or was not asked.
+        val unexplained = if (report === GapReport.EMPTY) f.passedByTime else 0
+        val mark = correctedMarkOf(lastSyncedTs, misread, placeholders)
+        return Planned(chatId, all, f.newMessages, f.skipped, f.cutoff, report.open.size, read.unreadable, mark, unexplained)
     }
 
     /**
      * PRIV-03 and UX-19: deletes a delivered export, unless it still holds gaps nobody has answered. Then
      * it stays in the inbox and is counted apart from [SyncStats.filesHeld].
      */
+    /** UX-21: counts the export as accounted for when every one of its messages is explained and none is unreadable. */
+    private fun noteAccounted(planned: Planned, stats: SyncStats) {
+        if (planned.all.isEmpty() || planned.openGaps > 0 || planned.unreadable > 0 || planned.unexplained > 0) return
+        stats.exportsAccounted += 1
+        stats.messagesAccounted += planned.all.size
+    }
+
     private fun finishExport(file: File, openGaps: Int, stats: SyncStats, unreadable: Int = 0, readCount: Int = 0) {
         if (detectGaps && openGaps > 0) {
             noteKeptForGaps(file, openGaps, stats)
@@ -583,6 +599,7 @@ class SyncManager(
             }
             stats.filesUnmatched += countUnmatchedFiles(file, all) // BUG-37: counted before the export goes
             finishExport(file, planned.openGaps, stats, planned.unreadable, all.size)
+            noteAccounted(planned, stats)
             return
         }
 
@@ -698,6 +715,7 @@ class SyncManager(
         // Delete the export only after everything succeeded (PRIV-03); UX-19: unless it still holds unanswered gaps.
         stats.filesUnmatched += countUnmatchedFiles(file, all) // BUG-37: counted before the export goes
         finishExport(file, planned.openGaps, stats, planned.unreadable, all.size)
+        noteAccounted(planned, stats)
 
         stats.filesSynced += 1
         stats.messagesSynced += new.size

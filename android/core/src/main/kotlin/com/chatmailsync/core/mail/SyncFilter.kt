@@ -17,6 +17,12 @@ class FilterResult(
     val skipped: Int,
     /** Withheld because they predate the cutoff date. */
     val cutoff: Int,
+    /**
+     * UX-21: how many messages rule 2 passed over by their time alone (older than the mark, not filed, not answered "add"),
+     * not counting those that rule 3 would hold back by the cutoff date in any case. Nothing in the archive explains these;
+     * only the gap finder can say they were asked about.
+     */
+    val passedByTime: Int = 0,
 )
 
 /**
@@ -80,6 +86,7 @@ fun filterMessages(
     val new = mutableListOf<ParsedMessage>()
     var skipped = 0
     var nCutoff = 0
+    var passedByTime = 0
     for (msg in messages) {
         if (repo.isMessageFiled(msg) || filedAsMisread?.invoke(msg) == true) {
             skipped++
@@ -102,6 +109,8 @@ fun filterMessages(
             !(approvedGaps.isNotEmpty() && StateRepository.computeMessageHash(msg.chatId, msg.timestampIso, msg.sender, msg.body, msg.occurrence) in approvedGaps)
         ) {
             skipped++
+            // UX-21: a message before the cutoff date is held back by the user's own date, so it is explained.
+            if (cutoff.isNullOrEmpty() || msg.timestampIso >= cutoff) passedByTime++
             continue
         }
         if (!cutoff.isNullOrEmpty() && msg.timestampIso < cutoff) {
@@ -110,7 +119,7 @@ fun filterMessages(
         }
         new.add(msg)
     }
-    return FilterResult(new, skipped, nCutoff)
+    return FilterResult(new, skipped, nCutoff, passedByTime)
 }
 
 /**

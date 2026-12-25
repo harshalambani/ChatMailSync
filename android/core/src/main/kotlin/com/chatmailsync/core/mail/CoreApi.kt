@@ -410,6 +410,11 @@ class CoreApi(
     var lastSyncUnreadableDates: UnreadableDates = UnreadableDates.NONE
         private set
 
+    /** UX-21: whether every message of the exports the last [sync] read is accounted for. */
+    @Volatile
+    var lastSyncAccounted: AccountedFor = AccountedFor.NONE
+        private set
+
     /** UX-19: exports the last [sync] left in the inbox because they hold missing older messages to ask about (0 before any sync). */
     @Volatile
     var lastSyncFilesKeptForGaps: Int = 0
@@ -445,6 +450,7 @@ class CoreApi(
                 lastSyncFilesUnmatched = 0
                 lastSyncFilesKeptForGaps = 0
                 lastSyncUnreadableDates = UnreadableDates.NONE
+                lastSyncAccounted = AccountedFor.NONE
                 return stoppedBeforeStart()
             }
         }
@@ -454,6 +460,7 @@ class CoreApi(
             lastSyncFilesUnmatched = 0
             lastSyncFilesKeptForGaps = 0
             lastSyncUnreadableDates = UnreadableDates.NONE
+            lastSyncAccounted = AccountedFor.NONE
             return runLocked(transport, chunkSize, dryRun, chatFilter, onProgress, trigger, cutoffDate, externalStop)
         } finally {
             syncLock.unlock()
@@ -522,6 +529,7 @@ class CoreApi(
         lastSyncFilesUnmatched = stats.filesUnmatched
         lastSyncFilesKeptForGaps = stats.filesKeptForGaps
         lastSyncUnreadableDates = stats.unreadableDates()
+        lastSyncAccounted = stats.accountedFor()
         return LinkedHashMap(stats.asMap()).also { it["stopped"] = stopped }
     }
 

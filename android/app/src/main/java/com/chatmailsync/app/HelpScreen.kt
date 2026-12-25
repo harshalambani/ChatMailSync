@@ -217,7 +217,10 @@ internal val FAQ = listOf(
         "effect once the file has actually reached your mailbox, so a sync that fails or that you " +
         "stop leaves everything where it was. Once a sync completes, the app deletes its own " +
         "queued copy of the export, unless the chat has an unanswered \"Add missing messages?\" " +
-        "question: then the copy stays until you answer it and a later sync completes.",
+        "question: then the copy stays until you answer it and a later sync completes. When the " +
+        "result ends its counts with \"All 600 messages are accounted for.\", every message in " +
+        "the exports is in your mailbox, was held back by your cutoff date, or was left out at " +
+        "your answer; without that line, look at the messages above it.",
     "How do I make it sync on a schedule?" to
         "The watched folder is the schedule — there is no separate \"sync every N hours\" setting, " +
         "because with nothing new in the inbox there would be nothing to do. Point Settings -> " +
