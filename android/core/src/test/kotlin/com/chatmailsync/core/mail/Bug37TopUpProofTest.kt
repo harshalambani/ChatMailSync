@@ -91,12 +91,21 @@ class Bug37TopUpProofTest {
     // ---- (i) Without media, then Include media -----------------------------------------------------------------
 
     private fun withoutMedia() = listOf(
-        reached, line(20, "09:05", meera, "<Media omitted>"), lovely, line(20, "09:15", rohan, "<Media omitted>"), later,
+        reached,
+        line(20, "09:05", meera, "<Media omitted>"),
+        lovely,
+        line(20, "09:15", rohan, "<Media omitted>"),
+        later,
     )
 
     private fun includeMedia() = listOf(
-        reached, line(20, "09:05", meera, "IMG-1.jpg (file attached)"), "First caption", lovely,
-        line(20, "09:15", rohan, "IMG-2.jpg (file attached)"), "Second caption", later,
+        reached,
+        line(20, "09:05", meera, "IMG-1.jpg (file attached)"),
+        "First caption",
+        lovely,
+        line(20, "09:15", rohan, "IMG-2.jpg (file attached)"),
+        "Second caption",
+        later,
     )
 
     private fun topUp(firstAsZip: Boolean) {
@@ -140,11 +149,19 @@ class Bug37TopUpProofTest {
     // ---- (ii) German first, English after ----------------------------------------------------------------------
 
     private fun german() = listOf(
-        reached, line(20, "09:05", meera, "IMG-1.jpg (Datei angeh\u00e4ngt)"), lovely, line(20, "09:15", rohan, "IMG-2.jpg (Datei angeh\u00e4ngt)"), later,
+        reached,
+        line(20, "09:05", meera, "IMG-1.jpg (Datei angeh\u00e4ngt)"),
+        lovely,
+        line(20, "09:15", rohan, "IMG-2.jpg (Datei angeh\u00e4ngt)"),
+        later,
     )
 
     private fun english() = listOf(
-        reached, line(20, "09:05", meera, "IMG-1.jpg (file attached)"), lovely, line(20, "09:15", rohan, "IMG-2.jpg (file attached)"), later,
+        reached,
+        line(20, "09:05", meera, "IMG-1.jpg (file attached)"),
+        lovely,
+        line(20, "09:15", rohan, "IMG-2.jpg (file attached)"),
+        later,
     )
 
     private fun germanThenEnglish(): Pair<Env, Int> {

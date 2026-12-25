@@ -53,8 +53,14 @@ class Bug37SyncCountTest {
         fun putEnglish(vararg days: Int) = writeZip(File(inbox, zipName), englishLines(*days), days.toList())
 
         fun manager(transport: MailTransport = fake, dryRun: Boolean = false, stop: () -> Boolean = { false }) = SyncManager(
-            repo = repo, transport = transport, inboxDir = inbox, processedDir = File(root, "processed"), dryRun = dryRun,
-            sleeper = { }, shouldStop = stop, unreadableDir = if (unreadableFolder) unreadable else null,
+            repo = repo,
+            transport = transport,
+            inboxDir = inbox,
+            processedDir = File(root, "processed"),
+            dryRun = dryRun,
+            sleeper = { },
+            shouldStop = stop,
+            unreadableDir = if (unreadableFolder) unreadable else null,
         )
 
         fun sync(transport: MailTransport = fake, dryRun: Boolean = false) = manager(transport, dryRun).run()

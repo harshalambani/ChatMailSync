@@ -28,9 +28,11 @@ fun previewUnmatchedLine(n: Long): String = if (n == 1L) {
 }
 
 /** BUG-37: the second preview line, said only when no photo or file at all was linked. */
-fun previewUnmatchedHint(n: Long): String =
-    "This usually means WhatsApp was not set to English. To include ${if (n == 1L) "it" else "them"}, " +
+fun previewUnmatchedHint(n: Long): String {
+    val them = if (n == 1L) "it" else "them"
+    return "This usually means WhatsApp was not set to English. To include $them, " +
         "remove this file, set WhatsApp to English and export the chat again."
+}
 
 /**
  * Kotlin port of the former Python facade `src/android_api.py`: one public function per
