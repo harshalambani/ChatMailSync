@@ -302,26 +302,26 @@ class Bug35MisreadChatTest {
 
     @Test
     fun aDailyTextWhoseOldMessagesHaveGoneIsNotMisreadWhenTheRunEndedBefore() {
-        val honest = honest(goodMorning, "2026-05-13T08:00:00")
-        assertEquals("NEGATIVE (rule 3 on)", 0, count(honest))
-        assertEquals("rule 3 taken out: the run's end no longer protects", 7, count(honest, setOf(3)))
-        assertEquals("control: the run ended after the messages were sent", 7, count(honest("good".let { goodMorning }, "2027-01-01T08:00:00")))
+        val data = honest(goodMorning, "2026-05-13T08:00:00")
+        assertEquals("NEGATIVE (rule 3 on)", 0, count(data))
+        assertEquals("rule 3 taken out: the run's end no longer protects", 7, count(data, setOf(3)))
+        assertEquals("control: the run ended after the messages were sent", 7, count(honest(goodMorning, "2027-01-01T08:00:00")))
     }
 
     @Test
     fun fourDifferentTextsADayAreNotMisreadWhenTheRunEndedBefore() {
-        val honest = honest(fourTexts, "2026-05-13T08:00:00")
-        assertEquals(0, count(honest))
-        assertEquals(28, count(honest, setOf(3)))
+        val data = honest(fourTexts, "2026-05-13T08:00:00")
+        assertEquals(0, count(data))
+        assertEquals(28, count(data, setOf(3)))
         assertEquals(28, count(honest(fourTexts, "2027-01-01T08:00:00")))
     }
 
     @Test
     fun aRunWithADayAboveTwelveIsNotMisread() {
         val late = row("2026-05-20T07:30:00", "good morning", 1, "2027-01-01T08:00:00")
-        val honest = honest(goodMorning, "2027-01-01T08:00:00", extraRows = listOf(late))
-        assertEquals("NEGATIVE (rule 4 on)", 0, count(honest))
-        assertEquals("rule 4 taken out", 7, count(honest, setOf(4)))
+        val data = honest(goodMorning, "2027-01-01T08:00:00", extraRows = listOf(late))
+        assertEquals("NEGATIVE (rule 4 on)", 0, count(data))
+        assertEquals("rule 4 taken out", 7, count(data, setOf(4)))
         assertEquals("control: without the row of the 20th", 7, count(honest(goodMorning, "2027-01-01T08:00:00")))
     }
 
@@ -331,9 +331,9 @@ class Bug35MisreadChatTest {
         val own = listOf(1, 2, 3, 4, 6, 7, 9, 10, 11, 12)
         val ownRows = own.map { row("2026-08-%02dT07:30:00".format(it), "good morning", 1, "2027-01-01T08:00:00") }
         val ownMessages = own.map { msg(chatId, "2026-08-%02dT07:30:00".format(it), rohan, "good morning") }
-        val honest = honest(goodMorning, "2027-01-01T08:00:00", extraRows = ownRows, extraMessages = ownMessages)
-        assertEquals("NEGATIVE (rule 5 on)", 0, count(honest))
-        assertEquals("rule 5 taken out", 7, count(honest, setOf(5)))
+        val data = honest(goodMorning, "2027-01-01T08:00:00", extraRows = ownRows, extraMessages = ownMessages)
+        assertEquals("NEGATIVE (rule 5 on)", 0, count(data))
+        assertEquals("rule 5 taken out", 7, count(data, setOf(5)))
         assertEquals("control: without the matching rows", 7, count(honest(goodMorning, "2027-01-01T08:00:00")))
     }
 
