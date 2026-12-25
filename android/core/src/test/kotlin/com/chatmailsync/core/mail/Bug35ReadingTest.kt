@@ -35,7 +35,7 @@ class Bug35ReadingTest {
 
     private fun line(t: LocalDateTime, text: String, monthFirst: Boolean, form: Form, who: String = "Meera Iyer"): String {
         val s = stamp(t, monthFirst, form)
-        return if (form == Form.BRACKETED) "$s $who: $text" else "$s - $who: $text"
+        return "$s - $who: $text"
     }
 
     private fun times(n: Int, start: LocalDateTime, stepMinutes: Long) = (0 until n).map { start.plusMinutes(it * stepMinutes) }

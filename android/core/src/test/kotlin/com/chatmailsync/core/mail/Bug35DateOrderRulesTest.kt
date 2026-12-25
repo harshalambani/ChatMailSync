@@ -65,9 +65,9 @@ class Bug35DateOrderRulesTest {
 
     @Test
     fun ruleC_theFutureAlone() {
-        // A file saved on 20 Jan 2026 holds 02/03/26: month first is 3 Feb (fine), day first is 2 Mar (too far ahead).
+        // A file saved on 10 Feb 2026 holds 02/03/26: month first is 3 Feb (fine), day first is 2 Mar (too far ahead).
         val lines = listOf(l("02/03/26"), l("02/03/26"))
-        assertEquals("MDY", order(lines, file = millis(2026, 1, 20), now = millis(2026, 12, 25)))
+        assertEquals("MDY", order(lines, file = millis(2026, 2, 10), now = millis(2026, 12, 25)))
         // Saved on 20 Mar 2026: both fine, so rule d/e (day first).
         assertEquals("DMY", order(lines, file = millis(2026, 3, 20), now = millis(2026, 12, 25)))
     }
@@ -75,8 +75,8 @@ class Bug35DateOrderRulesTest {
     @Test
     fun ruleC_aFileTimeLaterThanNowIsReplacedByNow() {
         val lines = listOf(l("02/03/26"), l("02/03/26"))
-        assertEquals("MDY", order(lines, file = millis(2030, 1, 1), now = millis(2026, 1, 20)))
-        assertEquals("MDY", order(lines, file = 0L, now = millis(2026, 1, 20)))
+        assertEquals("MDY", order(lines, file = millis(2030, 1, 1), now = millis(2026, 2, 10)))
+        assertEquals("MDY", order(lines, file = 0L, now = millis(2026, 2, 10)))
     }
 
     // -- rule d and e ------------------------------------------------------------------------------
