@@ -130,9 +130,13 @@ private fun compareWithArchive(repo: StateRepository, file: File, chatId: String
     val asBefore = matchedExchanged(chatId, messages, rows).values
     if (asBefore.size < MIN_LINK_MATCHES) return Verdict.DIFFERENT
     val range = archivedRange(rows)
-    val windowBefore = if (range == null) 0 else messages.count { m ->
-        val t = exchangedTimeText(m)
-        isText(m) && t != null && t >= range.first && t <= range.second
+    val windowBefore = if (range == null) {
+        0
+    } else {
+        messages.count { m ->
+            val t = exchangedTimeText(m)
+            isText(m) && t != null && t >= range.first && t <= range.second
+        }
     }
     return if (asBefore.count { isText(it) } * 2 >= windowBefore) Verdict.SAME else Verdict.DIFFERENT
 }
