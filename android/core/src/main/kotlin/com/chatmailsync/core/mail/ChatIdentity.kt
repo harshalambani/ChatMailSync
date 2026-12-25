@@ -80,6 +80,15 @@ private fun decide(repo: StateRepository, file: File, plain: ChatInfo): ChatInfo
     }
 }
 
+/**
+ * BUG-42: true when the two names give the same plain id, with or without a number in brackets at the end. Such
+ * names are close enough that a few shared messages are worth a question (BUG-38).
+ */
+internal fun nearlySameName(a: String, b: String): Boolean {
+    val id = asciiChatId(nameWithoutAnyCounter(a) ?: a)
+    return id.isNotEmpty() && id == asciiChatId(nameWithoutAnyCounter(b) ?: b)
+}
+
 /** True when [holder] is filed under [plain]'s id only because it was given a longer name that ends in a year. */
 private fun tookOverName(holder: Chat, plain: ChatInfo): Boolean {
     val short = nameWithoutAnyCounter(holder.displayName) ?: return false
@@ -119,18 +128,25 @@ private fun compareWithArchive(repo: StateRepository, file: File, chatId: String
 }
 
 /** How much of an export one chat's archive holds; [window] is the export's text messages inside the archived time range. */
-internal class ArchiveMatch(val matched: Int, val matchedText: Int, val window: Int)
+internal class ArchiveMatch(val matched: Int, val matchedText: Int, val window: Int) {
+    /** At least [MIN_LINK_MATCHES] messages and three quarters of the text inside the archived range (BUG-40, BUG-42). */
+    fun isMostly(): Boolean = matched >= MIN_LINK_MATCHES && matchedText * 4 >= window * 3
+}
 
-/** The one way to count it. [rows] must not be empty. */
+/**
+ * The one way to count it. A row without a usable time (empty, see [StateRepository.archivedRows]) does not set
+ * the start or end of the range; with no usable time at all the window is empty.
+ */
 internal fun archiveMatch(
     repo: StateRepository,
     chatId: String,
     messages: List<ParsedMessage>,
     rows: List<StateRepository.ArchivedRow>,
 ): ArchiveMatch {
-    val first = rows.minOf { it.ts }
-    val last = rows.maxOf { it.ts }
-    val window = messages.count { isText(it) && it.timestampIso >= first && it.timestampIso <= last }
+    val times = rows.map { it.ts }.filter { it.isNotEmpty() }
+    val first = times.minOrNull()
+    val last = times.maxOrNull()
+    val window = if (first == null || last == null) 0 else messages.count { isText(it) && it.timestampIso >= first && it.timestampIso <= last }
     val matches = matchedOldHashes(repo, chatId, messages, rows.map { it.hash }.toSet()).values
     return ArchiveMatch(matches.size, matches.count { isText(it) }, window)
 }
@@ -145,9 +161,7 @@ internal fun mostlyArchived(repo: StateRepository, file: File, newChatId: String
     val messages = parseFile(file, newChatId).toList()
     return oldChatIds.any { chatId ->
         val rows = repo.archivedRows(chatId)
-        if (rows.isEmpty()) return@any false
-        val found = archiveMatch(repo, chatId, messages, rows)
-        found.matched >= MIN_LINK_MATCHES && found.matchedText * 4 >= found.window * 3
+        rows.isNotEmpty() && archiveMatch(repo, chatId, messages, rows).isMostly()
     }
 }
 

@@ -59,17 +59,20 @@ fun findLinkProposals(repo: StateRepository, file: File, info: ChatInfo): List<L
 
     val out = ArrayList<LinkProposal>()
     for (c in candidates) {
-        val stored = repo.hashesForChat(c.chatId)
-        if (stored.isEmpty()) continue
-        val seen = matchedOldHashes(repo, c.chatId, messages, stored).keys
-        if (seen.size >= MIN_LINK_MATCHES) {
+        val rows = repo.archivedRows(c.chatId)
+        if (rows.isEmpty()) continue
+        val found = archiveMatch(repo, c.chatId, messages, rows)
+        // BUG-42: a greeting sent to several people is in all their chats, so two shared messages are enough only
+        // for nearly the same name and for the shared legacy record.
+        val twoAreEnough = c.chatId == LEGACY_CHAT_ID || nearlySameName(info.displayName, c.displayName)
+        if (found.matched >= MIN_LINK_MATCHES && (twoAreEnough || found.isMostly())) {
             out.add(
                 LinkProposal(
                     newChatId = info.chatId,
                     newDisplayName = info.displayName,
                     oldChatId = c.chatId,
                     oldDisplayName = c.displayName,
-                    matched = seen.size,
+                    matched = found.matched,
                     kind = if (c.chatId == LEGACY_CHAT_ID) LinkKind.LEGACY else LinkKind.RENAME,
                     fileName = file.name,
                 ),
