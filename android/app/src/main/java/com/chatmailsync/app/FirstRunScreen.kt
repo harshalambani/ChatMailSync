@@ -487,7 +487,12 @@ private fun FirstRunAutomaticStep(
         ) {
             Text(
                 "Pick a folder and Chat Mail Sync can pick up new exports on its own, on " +
-                    "the schedule below, instead of you opening the app each time.",
+                    "the schedule below, instead of you opening the app each time." +
+                    if (watchedFolderUri == null) {
+                        " Not Downloads itself, Android refuses that; a folder inside it works."
+                    } else {
+                        ""
+                    },
                 style = MaterialTheme.typography.bodyMedium,
             )
             Text(

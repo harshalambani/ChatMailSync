@@ -237,3 +237,53 @@ def test_sec29_text_checks_can_fail_on_made_up_text() -> None:
         "Leave the password field blank to keep the currently saved password. The password is never shown or logged.",
         _SEC29_FIELD_LINE,
     )
+
+
+# -- UX-23: Android refuses the Downloads folder itself as a watched or exports folder ----------------
+
+APP_SOURCES = REPO / "android" / "app" / "src" / "main" / "java" / "com" / "chatmailsync" / "app"
+_REFUSAL = re.compile(r"inside Downloads|Downloads (folder )?itself")
+_BACKUP = re.compile(r"backup", re.I)
+
+
+def _app_strings(text: str) -> str:
+    """The Kotlin source without comment lines, with concatenated literals joined."""
+    lines = [ln for ln in text.splitlines() if not ln.lstrip().startswith(("//", "*", "/*"))]
+    return re.sub(r'"\s*\+\s*"', "", "\n".join(lines))
+
+
+def _sends_people_to_downloads(text: str) -> list[str]:
+    """Sentences that name Downloads as a folder to use. A backup is saved with the file picker, which may."""
+    sentences = re.split(r"(?<=[.;:!?])\s+(?=[A-Z(\"*])|\n\s*\n", text)
+    return [
+        " ".join(s.split())
+        for s in sentences
+        if "Downloads" in s and not _REFUSAL.search(" ".join(s.split())) and not _BACKUP.search(s)
+    ]
+
+
+def test_no_text_sends_people_to_the_downloads_folder_itself() -> None:
+    sources = sorted(APP_SOURCES.glob("*.kt"))
+    assert len(sources) > 20
+    for p in sources:
+        assert _sends_people_to_downloads(_app_strings(_read(p))) == [], p.name
+    assert _sends_people_to_downloads(_read(GUIDE)) == []
+
+
+def test_the_downloads_guard_fires_on_the_old_texts_and_not_on_the_backup_texts() -> None:
+    old_screen = "Point the app at the folder WhatsApp saves exports into - usually Downloads. You do this once."
+    old_guide = "If your exports always land in the same place (your Downloads folder, or a folder\nyour phone syncs to), the app can collect them."
+    assert _sends_people_to_downloads(old_screen)
+    assert _sends_people_to_downloads(old_guide)
+    assert _sends_people_to_downloads('Settings -> "Save a backup", and choose Downloads or a cloud folder.') == []
+
+
+def test_the_folder_hint_says_android_refuses_downloads_and_names_a_folder_inside_it() -> None:
+    picker = _app_strings(_read(APP_SOURCES / "ImportPickerScreen.kt"))
+    assert "Android does not let apps use the Downloads folder itself. Make a folder inside it" in picker
+    first_run = _app_strings(_read(APP_SOURCES / "FirstRunScreen.kt"))
+    assert "Not Downloads itself, Android refuses that; a folder inside it works." in first_run
+    for p in (HELP, GUIDE):
+        flat = _flat(p)
+        assert "Android does not let any app use the Downloads folder itself, so make a folder inside it" in flat, p.name
+    assert "a folder inside Downloads works" in _flat(GUIDE)

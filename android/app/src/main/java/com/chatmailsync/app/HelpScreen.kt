@@ -197,7 +197,9 @@ internal val FAQ = listOf(
         "messages missing cannot disturb anything it has already archived.",
     "What is the watched folder for?" to
         "It saves you importing by hand. Point it at a folder, and anything WhatsApp drops there " +
-        "(.txt or .zip) is picked up and queued for the next sync. Switch on \"Auto-import\" " +
+        "(.txt or .zip) is picked up and queued for the next sync. Android does not let any app use the " +
+        "Downloads folder itself, so make a folder inside it, for example \"WhatsApp chats\", and save " +
+        "your exports there. Switch on \"Auto-import\" " +
         "and it checks on its own on the interval you choose; leave it off and it " +
         "only looks when you tap \"Check and sync\". Only that one folder is looked at — subfolders are " +
         "left alone — and a file is only ever picked up once, so re-checking costs you nothing. " +
