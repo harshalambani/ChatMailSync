@@ -436,10 +436,6 @@ class SyncManager(
         return Planned(chatId, all, f.newMessages, f.skipped, f.cutoff, report.open.size, read.unreadable, mark, unexplained)
     }
 
-    /**
-     * PRIV-03 and UX-19: deletes a delivered export, unless it still holds gaps nobody has answered. Then
-     * it stays in the inbox and is counted apart from [SyncStats.filesHeld].
-     */
     /** UX-21: counts the export as accounted for when every one of its messages is explained and none is unreadable. */
     private fun noteAccounted(planned: Planned, stats: SyncStats) {
         if (planned.all.isEmpty() || planned.openGaps > 0 || planned.unreadable > 0 || planned.unexplained > 0) return
@@ -447,6 +443,10 @@ class SyncManager(
         stats.messagesAccounted += planned.all.size
     }
 
+    /**
+     * PRIV-03 and UX-19: deletes a delivered export, unless it still holds gaps nobody has answered. Then
+     * it stays in the inbox and is counted apart from [SyncStats.filesHeld].
+     */
     private fun finishExport(file: File, openGaps: Int, stats: SyncStats, unreadable: Int = 0, readCount: Int = 0) {
         if (detectGaps && openGaps > 0) {
             noteKeptForGaps(file, openGaps, stats)
