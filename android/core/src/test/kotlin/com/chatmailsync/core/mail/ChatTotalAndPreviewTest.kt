@@ -23,8 +23,7 @@ class ChatTotalAndPreviewTest {
 
     private fun api(root: File) = CoreApi(root, { SqliteJdbcStateDb(it.absolutePath) })
 
-    private fun text(days: IntRange, who: String = "Meera Iyer", word: String = "message"): String =
-        days.joinToString("") { "%02d/03/25, 09:00 - %s: %s %d\n".format(it, who, word, it) }
+    private fun text(days: IntRange, who: String = "Meera Iyer", word: String = "message"): String = days.joinToString("") { "%02d/03/25, 09:00 - %s: %s %d\n".format(it, who, word, it) }
 
     private fun CoreApi.put(name: String, body: String) {
         paths.inboxDir.mkdirs()
