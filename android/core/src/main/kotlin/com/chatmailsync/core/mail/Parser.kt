@@ -226,8 +226,9 @@ private fun parseFileRaw(
             // successful `.lookingAt()` reproduces Python `re.match`'s semantics for
             // this fully-anchored pattern -- see buildLineRegex.)
             current?.let { toEmit ->
-                val msg = buildMessage(toEmit, chatId, formatKey, effectiveOrder, log)
-                if (msg != null) yield(msg) else counter?.let { it.count++ }
+                // BUG-36: a WhatsApp note with nothing but blank lines below it is dropped, as before.
+                val msg = if (toEmit.isNoteOnly()) null else buildMessage(toEmit, chatId, formatKey, effectiveOrder, log)
+                if (msg != null) yield(msg) else if (!toEmit.isNoteOnly()) counter?.let { it.count++ }
             }
             current = null
 
@@ -242,16 +243,15 @@ private fun parseFileRaw(
             val sender = content.substring(0, sepIndex)
             val body = content.substring(sepIndex + 2)
 
-            // Filter body-level system messages (e.g. an "image omitted" marker,
-            // "This message was deleted"). Checked against the body only, not the
-            // full content, to minimise false positives.
-            if (isSystemBody(body)) continue
-
+            // BUG-36: a line that is one of WhatsApp's own notes ("<Media omitted>", "This message was
+            // deleted", a missed call) starts a message like any other; it is dropped when emitted if
+            // nothing but blank lines follows it, and kept with its caption when text follows.
             current = CurrentMessage(
                 dateStr = dateStr,
                 timeStr = timeStr,
                 sender = pythonStrip(sender),
                 bodyLines = mutableListOf(body),
+                note = isWhatsAppNote(body),
             )
         } else {
             // Continuation line -- append to the previous message body,
@@ -283,8 +283,8 @@ private fun parseFileRaw(
 
     // Emit the final accumulated message.
     current?.let { toEmit ->
-        val msg = buildMessage(toEmit, chatId, formatKey, effectiveOrder, log)
-        if (msg != null) yield(msg) else counter?.let { it.count++ }
+        val msg = if (toEmit.isNoteOnly()) null else buildMessage(toEmit, chatId, formatKey, effectiveOrder, log)
+        if (msg != null) yield(msg) else if (!toEmit.isNoteOnly()) counter?.let { it.count++ }
     }
 
     logParseAnomalies(filepath.name, formatKey, continuationCount, orphanCount, foreignHits, log)
@@ -295,7 +295,12 @@ private data class CurrentMessage(
     val timeStr: String,
     val sender: String,
     val bodyLines: MutableList<String>,
-)
+    /** BUG-36: the first line is one of WhatsApp's own notes ([isWhatsAppNote]). */
+    val note: Boolean = false,
+) {
+    /** BUG-36: a note with nothing but blank lines below it, which is not a message. */
+    fun isNoteOnly(): Boolean = note && bodyLines.drop(1).all { pythonStrip(cleanText(it)).isEmpty() }
+}
 
 /** Twin of `parser.py:_log_parse_anomalies`. Counts and format names only —
  * chat content is deliberately never logged, matching the Python docstring's
@@ -669,11 +674,8 @@ internal fun parseTimestamp(dateStr: String, timeStr: String, formatKey: String,
 // System message filtering
 // ---------------------------------------------------------------------------
 
-/** UX-08: true if a body is a WhatsApp "media omitted" marker (a subset of [isSystemBody]). */
-fun isMediaOmittedBody(body: String): Boolean {
-    val bodyLower = cleanText(body).lowercase(Locale.ROOT)
-    return SYSTEM_BODY_PHRASES.any { "omitted" in it && it in bodyLower }
-}
+/** UX-08: true if a body is a WhatsApp "media omitted" note, the whole line (BUG-36; see [isLeftOutMediaNote]). */
+fun isMediaOmittedBody(body: String): Boolean = isLeftOutMediaNote(body)
 
 /**
  * Return `true` if the body of a "sender: body" line is a system
@@ -681,6 +683,10 @@ fun isMediaOmittedBody(body: String): Boolean {
  * [SYSTEM_BODY_PHRASES] (not the combined list) so that group-event phrases
  * like `" left"` -- which only ever appear on bare system lines with no
  * colon -- cannot false-positive on a real message like "I left my charger".
+ */
+/**
+ * BUG-36: the parser no longer uses this (it dropped any message that only CONTAINED a phrase, and the
+ * lines below it); it decides with [isWhatsAppNote]. Kept as the twin of the Python function.
  */
 fun isSystemBody(body: String): Boolean {
     val bodyLower = cleanText(body).lowercase(Locale.ROOT)
