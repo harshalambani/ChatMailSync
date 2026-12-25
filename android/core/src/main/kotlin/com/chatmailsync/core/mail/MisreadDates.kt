@@ -32,10 +32,16 @@ internal fun exchangedDayAndMonth(t: LocalDateTime): LocalDateTime? {
     }
 }
 
+/** A time as the app writes it into the archive. */
+internal fun storedTimeText(t: LocalDateTime): String = t.format(MISREAD_TS_FORMAT)
+
+/** The time of [m] with day and month exchanged, as the app writes it, or null when it is not a message that could be misread. */
+internal fun exchangedTimeText(m: ParsedMessage): String? = exchangedDayAndMonth(m.timestamp)?.let { storedTimeText(it) }
+
 /** The fingerprint [m] would have with day and month exchanged, or null when it has none. */
 internal fun exchangedHashOf(hasher: FastHasher, m: ParsedMessage): String? {
     val swapped = exchangedDayAndMonth(m.timestamp) ?: return null
-    return hasher.hash(m.chatId, swapped.format(MISREAD_TS_FORMAT), m.sender, m.body, m.occurrence)
+    return hasher.hash(m.chatId, storedTimeText(swapped), m.sender, m.body, m.occurrence)
 }
 
 /** Which messages of one export are filed under the exchanged date, and what that says about the chat's mark. */
@@ -119,7 +125,7 @@ internal fun findMisreadMessages(
         val m = messages[i]
         val swapped = exchangedDayAndMonth(m.timestamp) ?: continue
         if (secondsOf(swapped) !in rowSecs) continue
-        val iso = swapped.format(MISREAD_TS_FORMAT)
+        val iso = storedTimeText(swapped)
         var row = byHash[hasher.hash(m.chatId, iso, m.sender, m.body, m.occurrence)]
         if (row == null && m.occurrence >= 2) {
             val r1 = byHash[hasher.hash(m.chatId, iso, m.sender, m.body, 1)]
@@ -244,7 +250,7 @@ internal fun matchedExchanged(
     for (m in messages) {
         val swapped = exchangedDayAndMonth(m.timestamp) ?: continue
         if (secondsOf(swapped) !in rowSecs) continue
-        val h = StateRepository.computeMessageHash(oldChatId, swapped.format(MISREAD_TS_FORMAT), m.sender, m.body, m.occurrence)
+        val h = StateRepository.computeMessageHash(oldChatId, storedTimeText(swapped), m.sender, m.body, m.occurrence)
         if (h in stored) out.putIfAbsent(h, m)
     }
     return out
