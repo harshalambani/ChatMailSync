@@ -7,6 +7,10 @@ import java.nio.file.LinkOption
 import java.nio.file.NoSuchFileException
 import java.util.concurrent.atomic.AtomicBoolean
 
+/** BUG-35: preview line for messages whose date or time cannot be read. */
+fun previewUnreadableLine(n: Long): String =
+    if (n == 1L) "1 more message could not be read: its date is not valid." else "$n more messages could not be read: their dates are not valid."
+
 /** UX-08: preview line for an export with no photos or files and no "omitted" markers. */
 const val PREVIEW_NO_MEDIA_LINE = "No photos or files in this export."
 
@@ -213,6 +217,7 @@ class CoreApi(
         var chatId = ""
         var displayName = ""
         var messages: List<ParsedMessage> = emptyList()
+        var unreadable = 0
         try {
             val state = try {
                 ready()
@@ -222,7 +227,9 @@ class CoreApi(
             val info = chatInfoFor(state, file)
             chatId = info.chatId
             displayName = info.displayName
-            messages = parseFile(file, chatId).toList()
+            val read = readChat(file, chatId)
+            messages = read.messages
+            unreadable = read.unreadable
         } catch (e: Exception) {
             return@guarded empty().also { it["error"] = clean(e.message.orEmpty()) }
         }
@@ -235,7 +242,7 @@ class CoreApi(
             }
         }
 
-        linkedMapOf(
+        val out = linkedMapOf<String, Any?>(
             "ok" to true,
             "display_name" to displayName,
             "message_count" to messages.size,
@@ -248,6 +255,9 @@ class CoreApi(
             "cutoff_date" to previewCutoff(chatId, cutoff),
             "error" to null,
         )
+        // BUG-35: only present when some messages have a date that cannot be read.
+        if (unreadable > 0) out["unreadable_count"] = unreadable
+        out
     }
 
     /** Count of WhatsApp "media omitted" lines in the export's text; 0 if it cannot be read. */
@@ -298,6 +308,9 @@ class CoreApi(
             val omitted = (info["media_omitted_count"] as Number?)?.toLong() ?: 0L
             lines.add(if (omitted > 0L) previewWithoutMediaLine(omitted) else PREVIEW_NO_MEDIA_LINE)
         }
+
+        val unreadable = (info["unreadable_count"] as Number?)?.toLong() ?: 0L
+        if (unreadable > 0L) lines.add(previewUnreadableLine(unreadable))
 
         val first = info["first_message_ts"] as String?
         val last = info["last_message_ts"] as String?
@@ -359,6 +372,11 @@ class CoreApi(
     var lastSyncFilesUnreadable: Int = 0
         private set
 
+    /** BUG-35: what the last [sync] found about messages whose date or time cannot be read. */
+    @Volatile
+    var lastSyncUnreadableDates: UnreadableDates = UnreadableDates.NONE
+        private set
+
     /** UX-19: exports the last [sync] left in the inbox because they hold missing older messages to ask about (0 before any sync). */
     @Volatile
     var lastSyncFilesKeptForGaps: Int = 0
@@ -392,6 +410,7 @@ class CoreApi(
                 lastSyncFilesHeld = 0
                 lastSyncFilesUnreadable = 0
                 lastSyncFilesKeptForGaps = 0
+                lastSyncUnreadableDates = UnreadableDates.NONE
                 return stoppedBeforeStart()
             }
         }
@@ -399,6 +418,7 @@ class CoreApi(
             lastSyncFilesHeld = 0
             lastSyncFilesUnreadable = 0
             lastSyncFilesKeptForGaps = 0
+            lastSyncUnreadableDates = UnreadableDates.NONE
             return runLocked(transport, chunkSize, dryRun, chatFilter, onProgress, trigger, cutoffDate, externalStop)
         } finally {
             syncLock.unlock()
@@ -465,6 +485,7 @@ class CoreApi(
         lastSyncFilesHeld = stats.filesHeld
         lastSyncFilesUnreadable = stats.filesUnreadable
         lastSyncFilesKeptForGaps = stats.filesKeptForGaps
+        lastSyncUnreadableDates = stats.unreadableDates()
         return LinkedHashMap(stats.asMap()).also { it["stopped"] = stopped }
     }
 

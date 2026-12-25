@@ -3,7 +3,10 @@ package com.chatmailsync.app
 import android.app.Application
 import android.content.Context
 import com.chatmailsync.core.mail.CoreApi
+import com.chatmailsync.core.mail.DateOrderRegion
+import com.chatmailsync.core.mail.dateOrderOf
 import java.io.File
+import java.util.Locale
 
 /**
  * CUT-02: builds the process-wide Kotlin core ([CoreApi]) lazily, on first use. It replaces the
@@ -15,6 +18,8 @@ class ChatMailApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         appContext = applicationContext
+        // BUG-35: the phone's region, asked at every use, for the few exports nothing else settles.
+        DateOrderRegion.provider = { dateOrderOf(Locale.getDefault()) }
         removeDeadChaquopyFolder(applicationContext)
     }
 

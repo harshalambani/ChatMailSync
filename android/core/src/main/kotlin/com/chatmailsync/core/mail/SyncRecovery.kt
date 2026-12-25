@@ -45,8 +45,11 @@ private fun SyncManager.recoverRun(run: SyncRun, stats: SyncStats): Boolean {
     }
 
     val allMessages: List<ParsedMessage>
+    var unreadable = 0
     try {
-        allMessages = parseFile(sourceFile, chatId).toList()
+        val read = readChat(sourceFile, chatId)
+        allMessages = read.messages
+        unreadable = read.unreadable
     } catch (exc: Exception) {
         repo.failSyncRun(runId, clean("parse error: ${exc.message.orEmpty()}"))
         stats.filesFailed += 1
@@ -79,7 +82,7 @@ private fun SyncManager.recoverRun(run: SyncRun, stats: SyncStats): Boolean {
             nCutoff,
         )
         recordChatSendersFor(repo, chatId, allMessages, emptyList())
-        finishRecoveredExport(sourceFile, chatId, allMessages, stats)
+        finishRecoveredExport(sourceFile, chatId, allMessages, stats, unreadable)
         return true
     }
 
@@ -161,7 +164,7 @@ private fun SyncManager.recoverRun(run: SyncRun, stats: SyncStats): Boolean {
     )
     // BUG-11: pushed counts were added per email; only the zero-count rows are ensured here.
     recordChatSendersFor(repo, chatId, allMessages, emptyList())
-    finishRecoveredExport(sourceFile, chatId, allMessages, stats)
+    finishRecoveredExport(sourceFile, chatId, allMessages, stats, unreadable)
     stats.messagesSynced += remaining.size
     return true
 }
@@ -170,11 +173,24 @@ private fun SyncManager.recoverRun(run: SyncRun, stats: SyncStats): Boolean {
  * PRIV-03 and UX-19: the recovered export is deleted, unless gap detection is on and it still holds gaps
  * nobody has answered; then it stays and is counted as kept for gaps.
  */
-private fun SyncManager.finishRecoveredExport(file: File, chatId: String, all: List<ParsedMessage>, stats: SyncStats) {
+private fun SyncManager.finishRecoveredExport(
+    file: File,
+    chatId: String,
+    all: List<ParsedMessage>,
+    stats: SyncStats,
+    unreadable: Int = 0,
+) {
     val open = if (detectGaps) gapReportFor(repo, chatId, all, cutoffDate).open.size else 0
     if (open > 0) {
         forgetPrescan(file)
         noteKeptForGaps(file, open, stats)
+        noteUnreadableDates(file, unreadable, all.size, false, stats)
+        return
+    }
+    if (unreadable > 0) {
+        // BUG-35: also after crash recovery, an export with unreadable dates is moved, not deleted.
+        forgetPrescan(file)
+        noteUnreadableDates(file, unreadable, all.size, moveKeptExport(file), stats)
         return
     }
     removeDeliveredExport(file)
