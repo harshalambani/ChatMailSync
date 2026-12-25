@@ -25,11 +25,12 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 class PreviewReaderTest {
 
-    private val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "preview-reading") }
+    private val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "preview-reading").also { laneThreads.add(it) } }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
     private val gates = ConcurrentHashMap<String, CountDownLatch>()
     private val started = ConcurrentHashMap<String, CountDownLatch>()
-    private val readOn = ConcurrentHashMap<String, String>()
+    private val readOn = ConcurrentHashMap<String, Thread>()
+    private val laneThreads = java.util.Collections.synchronizedList(ArrayList<Thread>())
     private val running = AtomicInteger(0)
     private val mostAtOnce = AtomicInteger(0)
     private val readNames = java.util.Collections.synchronizedList(ArrayList<String>())
@@ -40,7 +41,7 @@ class PreviewReaderTest {
     /** A reading that waits for [gate] of its file and answers "text of NAME". */
     private val blockingRead: PreviewRead = { name ->
         readNames.add(name)
-        readOn[name] = Thread.currentThread().name
+        readOn[name] = Thread.currentThread()
         mostAtOnce.accumulateAndGet(running.incrementAndGet()) { a, b -> maxOf(a, b) }
         startedLatch(name).countDown()
         try {
@@ -94,8 +95,8 @@ class PreviewReaderTest {
         val r = reader()
         r.open("a.txt")
         assertTrue(startedLatch("a.txt").await(10, TimeUnit.SECONDS))
-        assertNotEquals(Thread.currentThread().name, readOn["a.txt"])
-        assertEquals("preview-reading", readOn["a.txt"])
+        assertNotEquals(Thread.currentThread(), readOn["a.txt"])
+        assertEquals("it is the thread of the reading lane", laneThreads.single(), readOn["a.txt"])
         gate("a.txt").countDown()
     }
 
@@ -198,6 +199,24 @@ class PreviewReaderTest {
         waitUntil("reading ended") { running.get() == 0 }
         drainLane()
         assertTrue("no text was written after the screen was left", r.card?.reading != false)
+    }
+
+    @Test
+    fun twoReadersOnTheSameLaneNeverReadAtOnceAndTheSecondOneGetsItsText() {
+        val lane = executor.asCoroutineDispatcher()
+        val scopeA = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val a = PreviewReader(scopeA, blockingRead, lane)
+        val b = PreviewReader(scope, blockingRead, lane)
+        a.open("a.txt")
+        assertTrue(startedLatch("a.txt").await(10, TimeUnit.SECONDS))
+        scopeA.cancel()
+        b.open("b.txt")
+        assertFalse("B waits for A on the shared lane", startedLatch("b.txt").await(200, TimeUnit.MILLISECONDS))
+        gate("a.txt").countDown()
+        gate("b.txt").countDown()
+        waitUntil("B text") { b.card?.text == "text of b.txt" }
+        assertEquals("never two readings at once", 1, mostAtOnce.get())
+        assertTrue("A shows nothing", a.card?.reading != false)
     }
 
     @Test
