@@ -1120,10 +1120,10 @@ class StateRepository(
     // -----------------------------------------------------------------
 
     fun getChatCutoff(chatId: String): String? =
-        withDb { db -> db.query("SELECT cutoff_ts FROM chat_cutoffs WHERE chat_id = ?", listOf(chatId)).firstOrNull()?.get("cutoff_ts") as String? }
+        withDb { db -> storedCutoff(db.query("SELECT cutoff_ts FROM chat_cutoffs WHERE chat_id = ?", listOf(chatId)).firstOrNull()?.get("cutoff_ts")) }
 
     fun setChatCutoff(chatId: String, cutoff: String?) {
-        val normalised = normaliseCutoff(cutoff)
+        val normalised = comparableCutoff(cutoff)
         if (normalised == null) {
             clearChatCutoff(chatId)
             return
@@ -1143,8 +1143,12 @@ class StateRepository(
 
     fun listChatCutoffs(): Map<String, String> =
         withDb { db ->
-            db.query("SELECT chat_id, cutoff_ts FROM chat_cutoffs")
-                .associate { (it["chat_id"] as String) to (it["cutoff_ts"] as String) }
+            val out = LinkedHashMap<String, String>()
+            for (row in db.query("SELECT chat_id, cutoff_ts FROM chat_cutoffs")) {
+                val id = StoredValue.id(row["chat_id"]) ?: continue
+                out[id] = storedCutoff(row["cutoff_ts"]) ?: continue
+            }
+            out
         }
 
     // -----------------------------------------------------------------
@@ -1384,6 +1388,39 @@ fun normaliseCutoff(value: String?): String? {
         throw IllegalArgumentException("day is out of range for month", e)
     }
     return "${day}T00:00:00"
+}
+
+/**
+ * SEC-33: a cut-off date written so that it sorts right against message times as text. Every digit (also those of
+ * other scripts, which a Hindi or Arabic keyboard types) is turned into 0 to 9 first, then [normaliseCutoff] checks
+ * it, so exactly the same inputs are refused with the same message; month and day are then written with two digits
+ * ("2024-1-5" becomes "2024-01-05T00:00:00"). [normaliseCutoff] itself stays as it is (golden file).
+ * No String.format here: it follows the phone's language.
+ */
+fun comparableCutoff(value: String?): String? {
+    if (value == null) return null
+    val ascii = StringBuilder(value.length)
+    for (c in value) {
+        val digit = Character.digit(c, 10)
+        if (digit >= 0 && c !in '0'..'9') ascii.append('0' + digit) else ascii.append(c)
+    }
+    val normal = normaliseCutoff(ascii.toString()) ?: return null
+    val parts = normal.substringBefore('T').split('-')
+    return parts[0] + "-" + parts[1].padStart(2, '0') + "-" + parts[2].padStart(2, '0') + "T00:00:00"
+}
+
+/**
+ * SEC-33: a cut-off date as it comes out of a database or a backup, or null when it cannot be read (then it counts
+ * as "not set"). Not text gives null. Only the part before the first "T" is read, so that a stored "2024-1-5T00:00:00"
+ * is the day 5 January 2024. A real date in the future stays: it is what the user chose.
+ */
+internal fun storedCutoff(value: Any?): String? {
+    val text = value as? String ?: return null
+    return try {
+        comparableCutoff(text.substringBefore('T'))
+    } catch (_: IllegalArgumentException) {
+        null
+    }
 }
 
 // ---------------------------------------------------------------------------

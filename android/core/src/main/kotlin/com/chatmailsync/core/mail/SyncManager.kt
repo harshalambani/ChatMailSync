@@ -54,7 +54,7 @@ class SyncManager(
     internal val detectGaps: Boolean = false,
 ) {
     /** The app-wide floor; a per-chat override beats it for that chat. */
-    internal val cutoffDate: String? = normaliseCutoff(cutoffDate)
+    internal val cutoffDate: String? = comparableCutoff(cutoffDate)
 
     private var filesTotal = 0
     private var filesDone = 0
