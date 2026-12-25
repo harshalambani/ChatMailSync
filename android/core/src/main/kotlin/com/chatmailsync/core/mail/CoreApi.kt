@@ -1056,7 +1056,7 @@ class CoreApi(
         if (!result.ok) {
             return@guarded linkedMapOf("ok" to false, "error" to clean(result.error.orEmpty()))
         }
-        linkedMapOf(
+        val reply = linkedMapOf<String, Any?>(
             "ok" to true,
             "already_imported" to result.alreadyImported,
             "settings" to result.settings,
@@ -1070,6 +1070,9 @@ class CoreApi(
             "settings_json" to CoreApiJson.render(result.settings),
             "created_at_epoch_ms" to createdAtEpoch(result.createdAt) * 1000,
         )
+        // SEC-33: only when something was left out, so the reply for a good backup stays as it was.
+        if (result.leftOut > 0) reply["left_out"] = result.leftOut
+        reply
     }
 }
 
