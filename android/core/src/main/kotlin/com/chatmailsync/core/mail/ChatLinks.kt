@@ -122,7 +122,7 @@ fun scanLinkProposals(repo: StateRepository, inboxDir: File): List<LinkProposal>
     val out = ArrayList<LinkProposal>()
     for (file in listInboxFiles(inboxDir)) {
         try {
-            out.addAll(findLinkProposals(repo, file, extractChatInfo(file.name)))
+            out.addAll(findLinkProposals(repo, file, chatInfoFor(repo, file)))
         } catch (_: Exception) {
             // An unreadable export is reported by the sync itself, not here.
         }

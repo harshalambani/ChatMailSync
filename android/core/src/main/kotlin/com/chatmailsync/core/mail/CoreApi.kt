@@ -214,7 +214,12 @@ class CoreApi(
         var displayName = ""
         var messages: List<ParsedMessage> = emptyList()
         try {
-            val info = extractChatInfo(file.name)
+            val state = try {
+                ready()
+            } catch (_: Exception) {
+                null
+            }
+            val info = chatInfoFor(state, file)
             chatId = info.chatId
             displayName = info.displayName
             messages = parseFile(file, chatId).toList()
@@ -719,7 +724,7 @@ class CoreApi(
         val base = File(fileName).name
         val file = File(paths.inboxDir, base)
         if (base.isEmpty() || !file.isFile) return null
-        return findLinkProposals(r, file, extractChatInfo(file.name))
+        return findLinkProposals(r, file, chatInfoFor(r, file))
             .firstOrNull { it.newChatId == newChatId && it.oldChatId == oldChatId }
     }
 
