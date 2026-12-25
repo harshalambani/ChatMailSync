@@ -796,18 +796,21 @@ class StateRepository(
      */
     fun archivedRows(chatId: String): List<ArchivedRow> = withDb { db ->
         val since = db.query("SELECT value FROM app_state WHERE key = ?", listOf(OCCURRENCE_SINCE_KEY))
-            .firstOrNull()?.get("value") as String?
+            .firstOrNull()?.get("value") as? String
         db.query(
             "SELECT h.hash AS hash, h.message_ts AS ts, h.run_id AS run_id, r.started_at AS started_at, " +
                 "r.completed_at AS completed_at FROM message_hashes h " +
                 "LEFT JOIN sync_runs r ON r.run_id = h.run_id WHERE h.chat_id = ?",
             listOf(chatId),
-        ).map {
-            val started = it["started_at"] as String?
+        ).mapNotNull {
+            // A restored or damaged database may hold NULL or a number where text is expected: read every value loosely,
+            // leave out a row that has no text fingerprint, and let a start time that is not text count as legacy.
+            val hash = it["hash"] as? String ?: return@mapNotNull null
+            val started = (it["started_at"] as? String)?.takeIf { v -> StoredTime.isUsable(v) }
             // SEC-30: an unusable time (empty, short, not text) is kept as "" so the row still accounts for its fingerprint.
             val ts = it["ts"].let { v -> if (StoredTime.isUsable(v)) v as String else "" }
-            val ended = (it["completed_at"] as String?)?.takeIf { v -> StoredTime.isUsable(v) } ?: started?.takeIf { v -> StoredTime.isUsable(v) } ?: ""
-            ArchivedRow(it["hash"] as String, ts, since == null || started == null || started < since, (it["run_id"] as Number?)?.toLong(), ended)
+            val ended = (it["completed_at"] as? String)?.takeIf { v -> StoredTime.isUsable(v) } ?: started ?: ""
+            ArchivedRow(hash, ts, since == null || started == null || started < since, (it["run_id"] as? Number)?.toLong(), ended)
         }
     }
 

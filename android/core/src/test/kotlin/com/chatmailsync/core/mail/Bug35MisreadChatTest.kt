@@ -417,6 +417,23 @@ class Bug35MisreadChatTest {
         assertEquals(5, e.rows())
     }
 
+    @Test
+    fun looseValuesInTheStateDatabaseDoNotStopTheChat() {
+        val e = Env()
+        val all = days(3, 1..31)
+        e.seed(all.filter { it.day <= 12 }, "2026-06-01T10:00:00")
+        SqliteJdbcStateDb(File(e.root, "state.db").absolutePath).use { db ->
+            db.exec("INSERT INTO message_hashes (hash, chat_id, message_ts, run_id) VALUES (NULL, ?, '2026-03-01T09:00:00', 1)", listOf(chatId))
+            db.exec("INSERT INTO message_hashes (hash, chat_id, message_ts, run_id) VALUES ('0123abcd', ?, '2026-03-02T09:00:00', 'abc')", listOf(chatId))
+            db.exec("UPDATE sync_runs SET completed_at = 12345")
+        }
+        e.now = syncClock
+        e.write(all, dayFirst = false)
+        val s = e.sync()
+        assertEquals("nothing is sent twice, the lost messages go out", 19, s.messagesSynced)
+        assertEquals(0, s.filesFailed)
+    }
+
     // ---- corrections: a wrong mark whose message is no longer in the export -----------------------
 
     @Test
