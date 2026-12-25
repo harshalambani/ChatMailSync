@@ -48,7 +48,6 @@ internal class NavActions(
     val setSyncedFilePolicy: (String) -> Unit,
     val testImapConnection: ((String) -> Unit) -> Unit,
     val importMany: (List<Uri>) -> Unit,
-    val onImapProviderChange: (String) -> Unit,
     val saveImapSettings: (String, String, Int, String, String, (Boolean, String) -> Unit) -> Unit,
     val forgetImapPassword: () -> Unit,
     val listChatSenders: () -> List<String>,
