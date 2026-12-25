@@ -54,8 +54,7 @@ internal object ImportLedger {
      * good, so only a queued file as long as the document ([stamp]) counts as the same file. A document size the
      * provider does not give (0 or less) stays as before: true. Two versions of exactly one size are the same file.
      */
-    fun mayRecord(stamp: Stamp, alreadyQueued: Boolean, queuedLength: Long): Boolean =
-        !alreadyQueued || stamp.size <= 0L || queuedLength == stamp.size
+    fun mayRecord(stamp: Stamp, alreadyQueued: Boolean, queuedLength: Long): Boolean = !alreadyQueued || stamp.size <= 0L || queuedLength == stamp.size
 
     /** Result of the one-time conversion of the old URI-only ledger. */
     data class Migration(val entries: Set<String>, val dropped: Int)

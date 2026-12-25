@@ -542,8 +542,7 @@ internal fun waitingNewerNote(count: Int): String = when {
     else -> "$count newer exports are waiting: files with the same names are still in the queue. They are picked up after those are synced."
 }
 
-internal fun withWaitingNote(text: String, count: Int): String =
-    if (count <= 0) text else text + "\n" + waitingNewerNote(count)
+internal fun withWaitingNote(text: String, count: Int): String = if (count <= 0) text else text + "\n" + waitingNewerNote(count)
 
 internal fun withOversizeNote(text: String, count: Int, maxBytes: Long = MAX_SHARED_EXPORT_BYTES): String =
     if (count <= 0) text else text + "\n" + oversizeSkipNote(count, maxBytes)

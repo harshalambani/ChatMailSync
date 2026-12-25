@@ -37,7 +37,10 @@ class WatchedNewerExportTest {
             val outcome = importShared(
                 "content",
                 name,
-                { opened++; ByteArrayInputStream(ByteArray(content) { 5 }) },
+                {
+                    opened++
+                    ByteArrayInputStream(ByteArray(content) { 5 })
+                },
                 inbox,
                 incoming,
             ).outcome
