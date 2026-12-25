@@ -106,17 +106,16 @@ val ConnectionStatus.dotColor: Color
     }
 
 /** UX-24: the dot's colour on the band that is there; [barIsLight] comes from the band's own colour. */
-fun ConnectionStatus.dotColorOn(barIsLight: Boolean): Color =
-    if (!barIsLight) {
-        dotColor
-    } else {
-        when (this) {
-            ConnectionStatus.OK -> Color(0xFF14432C)
-            ConnectionStatus.UNVERIFIED -> Color(0xFF4A3000)
-            ConnectionStatus.FAILED -> Color(0xFF6B1712)
-            ConnectionStatus.NONE -> Color(0xFF33405C)
-        }
+fun ConnectionStatus.dotColorOn(barIsLight: Boolean): Color = if (!barIsLight) {
+    dotColor
+} else {
+    when (this) {
+        ConnectionStatus.OK -> Color(0xFF14432C)
+        ConnectionStatus.UNVERIFIED -> Color(0xFF4A3000)
+        ConnectionStatus.FAILED -> Color(0xFF6B1712)
+        ConnectionStatus.NONE -> Color(0xFF33405C)
     }
+}
 
 /**
  * Short enough for an 88dp band, and phrased as what is true rather than what

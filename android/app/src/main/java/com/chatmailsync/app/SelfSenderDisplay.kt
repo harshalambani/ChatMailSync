@@ -91,16 +91,15 @@ val SelfSenderSource.color: Color
  * UX-24: the colour of the name on the masthead. [barIsLight] comes from the band's own colour (see
  * [barIsLight]): the dark theme's band is light blue, where the colours of [color] cannot be read.
  */
-fun SelfSenderSource.headerColor(barIsLight: Boolean): Color =
-    if (!barIsLight) {
-        color
-    } else {
-        when (this) {
-            SelfSenderSource.LEARNED -> Color(0xFF2A3245)
-            SelfSenderSource.UNKNOWN -> Color(0xFF561713)
-            SelfSenderSource.OVERRIDE -> Color(0xFF4A3000)
-        }
+fun SelfSenderSource.headerColor(barIsLight: Boolean): Color = if (!barIsLight) {
+    color
+} else {
+    when (this) {
+        SelfSenderSource.LEARNED -> Color(0xFF2A3245)
+        SelfSenderSource.UNKNOWN -> Color(0xFF561713)
+        SelfSenderSource.OVERRIDE -> Color(0xFF4A3000)
     }
+}
 
 /**
  * Builds the full [SelfSenderDisplay] from the raw fields
