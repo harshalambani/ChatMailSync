@@ -271,10 +271,47 @@ class Bug35MisreadChatTest {
         e.write(all, dayFirst = false, name = newName)
         val p = scanLinkProposals(e.repo, e.inbox).single()
         assertEquals(oldChat, p.oldChatId)
-        assertTrue("the misread rows are counted as matches", p.matched >= 10)
+        // Six, not twelve: the other six are under the renamed person's old label, which this reading does not try.
+        assertEquals("the misread rows are counted as matches", 6, p.matched)
         applyLink(e.repo, p, File(e.inbox, p.fileName))
         val s = e.sync()
         assertEquals("only the 4 messages the old version left out", 4, s.messagesSynced)
+    }
+
+    @Test
+    fun anOpenQuestionAboutARenamedMisreadChatStaysAtTheNextSyncAndNothingIsSent() {
+        val number = "+91 90000 00001"
+        val oldName = "WhatsApp Chat with $number.txt"
+        val oldChat = extractChatInfo(oldName).chatId
+        val e = Env()
+        val newName = "WhatsApp Chat with $rohan.txt"
+        fun who(d: Int) = if (d % 2 == 0) meera else rohan
+        val all = (1..16).map { M(3, it, "09:00", who(it), "m3-$it") }
+        val oldRowsMessages = all.filter { it.day <= 12 }.map { M(it.month, it.day, it.time, if (it.who == rohan) number else it.who, it.body) }
+        e.seed(oldRowsMessages, "2026-06-01T10:00:00", chat = oldChat, name = oldName)
+        e.repo.recordChatSenders(oldChat, mapOf(number to 6, meera to 6))
+        e.now = syncClock
+        e.write(all, dayFirst = false, name = newName)
+        // Another chat that is filed first in the queue, so the renamed one is asked about after a delivery.
+        val other = "WhatsApp Chat with Asha Nair.txt"
+        e.write(days(4, 13..14), dayFirst = false, name = other)
+
+        val first = e.sync()
+        val mails = e.fake.inserted.size
+        val second = e.sync()
+
+        for (s in listOf(first, second)) assertEquals("the question stays open", 1, s.filesHeld)
+        assertEquals("only the other chat is sent", 2, first.messagesSynced)
+        assertEquals("NEGATIVE: nothing is mailed at the second sync", 0, second.messagesSynced)
+        assertEquals(mails, e.fake.inserted.size)
+        assertTrue("the export stays in the queue", e.exists(newName))
+        assertEquals("NEGATIVE: nothing is filed under either name", 12, e.repo.archivedRows(oldChat).size)
+        assertEquals(0, e.repo.archivedRows(extractChatInfo(newName).chatId).size)
+
+        val p = scanLinkProposals(e.repo, e.inbox).single()
+        applyLink(e.repo, p, File(e.inbox, p.fileName))
+        assertEquals("nothing is lost: the 4 messages the old version left out", 4, e.sync().messagesSynced)
+        assertEquals(16, e.repo.archivedRows(oldChat).size)
     }
 
     // ---- corrections: the corrected mark counts the misread messages themselves ---------------------
