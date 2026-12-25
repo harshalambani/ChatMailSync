@@ -5,7 +5,7 @@
 # worked: codeql.yml was the repository's only workflow. Validating that PR
 # meant building a venv and running the suite by hand. This removes that step.
 #
-# It installs requirements-lock.txt with --require-hashes. Testing the loose
+# It installs requirements-lock.txt and requirements-dev-lock.txt with --require-hashes. Testing the loose
 # pins in requirements.txt would let a lock-only bump pass CI while shipping
 # something untested -- and lock-only PRs are the majority of what Dependabot
 # opens here.
@@ -66,9 +66,11 @@ jobs:
       - name: Install pinned dependencies from the lock file
         run: python -m pip install --require-hashes -r requirements-lock.txt
 
-      # Dev-only, never bundled into the app, so kept out of the lock.
+      # Dev-only, never bundled into the app, so it has its own lock
+      # (requirements-dev-lock.txt, made from requirements-dev.txt). Same rule:
+      # a missing or wrong hash, or a package the lock lacks, fails the step.
       - name: Install test dependencies
-        run: python -m pip install -r requirements-dev.txt
+        run: python -m pip install --require-hashes -r requirements-dev-lock.txt
 
       - name: Check dependency graph is consistent
         run: python -m pip check

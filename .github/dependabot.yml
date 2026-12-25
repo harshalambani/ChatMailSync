@@ -10,6 +10,9 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 2
+    # A new version is taken only once it has been published for 7 days (version updates only).
+    cooldown:
+      default-days: 7
     ignore:
       # src/ is the frozen Python reference (D38) and tzdata is not in the hash lock,
       # so a python-dateutil major is not taken. Minor and patch updates still come.

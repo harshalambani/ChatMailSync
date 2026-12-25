@@ -39,7 +39,8 @@ Dependencies are checksum-verified in `android/gradle/verification-metadata.xml`
 (SEC-11). Any dependency or plugin change must regenerate that file, or the
 build fails on the new artifact. The commands are in `docs/RELEASING.md`.
 
-Python dependencies are installed from the hash-pinned `requirements-lock.txt`.
+Python dependencies are installed from the hash-pinned `requirements-lock.txt`, and the test
+tools from the hash-pinned `requirements-dev-lock.txt`.
 
 ## Build and test (matches CI)
 
@@ -52,7 +53,7 @@ Linux or macOS:
 ```
 # Python: use a venv on Python 3.13
 python -m pip install --require-hashes -r requirements-lock.txt
-python -m pip install -r requirements-dev.txt
+python -m pip install --require-hashes -r requirements-dev-lock.txt
 python -m pip check
 python -m pytest tests -q -rs --strict-markers
 
@@ -83,7 +84,7 @@ Windows (PowerShell):
 
 ```
 python -m pip install --require-hashes -r requirements-lock.txt
-python -m pip install -r requirements-dev.txt
+python -m pip install --require-hashes -r requirements-dev-lock.txt
 python -m pip check
 python -m pytest tests -q -rs --strict-markers
 
@@ -308,6 +309,11 @@ Python (`tests/`):
   help, the user guide, the README and rule 12 above list exactly those.
 - `test_dev_requirements.py`: `requirements-dev.txt` declares what the dev
   tools import.
+- `test_dev_lock.py`: `requirements-dev-lock.txt` holds every package of
+  `requirements-dev.txt` (and its dependencies, colorama included) pinned with
+  SHA-256 hashes; every `pip install` in a workflow and the documented install
+  command use `--require-hashes`; Dependabot waits 7 days before taking a new
+  pip version.
 - `test_state_kotlin_fixture.py` and `test_migration_kotlin_bundle.py`: files
   written by the Kotlin code are readable by the Python reference.
 - `test_ktlint_changed_lines.py`: the ktlint filter fails on a changed line and
