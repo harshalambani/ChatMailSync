@@ -30,13 +30,22 @@ class AccountedLineTest {
         assertNull(accountedLine(AccountedFor(600, 1, 2), stopped = false, dryRun = false))
     }
 
-    private fun result(accounted: AccountedFor, unreadable: UnreadableDates = UnreadableDates.NONE, stopped: Boolean = false) =
-        SyncStatsResult.from(
-            mapOf(
-                "files_found" to 1, "files_synced" to 1, "files_skipped" to 0, "files_failed" to 0,
-                "messages_parsed" to 600, "messages_synced" to 52, "messages_skipped" to 548, "stopped" to stopped,
-            ),
-        ).copy(accounted = accounted, unreadableDates = unreadable)
+    private fun result(
+        accounted: AccountedFor,
+        unreadable: UnreadableDates = UnreadableDates.NONE,
+        stopped: Boolean = false,
+    ): SyncStatsResult {
+        val map = linkedMapOf<String, Any?>()
+        map["files_found"] = 1
+        map["files_synced"] = 1
+        map["files_skipped"] = 0
+        map["files_failed"] = 0
+        map["messages_parsed"] = 600
+        map["messages_synced"] = 52
+        map["messages_skipped"] = 548
+        map["stopped"] = stopped
+        return SyncStatsResult.from(map).copy(accounted = accounted, unreadableDates = unreadable)
+    }
 
     @Test
     fun theLineStandsDirectlyUnderTheMessagesLine() {
