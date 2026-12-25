@@ -48,11 +48,11 @@ class CoreApiGoldenParityTest {
         else -> node
     }
 
-    private fun chatText(days: List<Int>, perDay: Int = 1): String {
+    private fun chatText(days: List<Int>, perDay: Int = 1, word: String = "message"): String {
         val senders = listOf("Meera Iyer", "Rohan Mehta")
         val sb = StringBuilder()
         for (d in days) for (k in 0 until perDay) {
-            sb.append("%02d/03/25, 09:%02d - %s: message %d.%d\n".format(d, k, senders[(d + k) % 2], d, k))
+            sb.append("%02d/03/25, 09:%02d - %s: %s %d.%d\n".format(d, k, senders[(d + k) % 2], word, d, k))
         }
         return sb.toString()
     }
@@ -104,7 +104,8 @@ class CoreApiGoldenParityTest {
         rec("list_inbox_missing_dir", a.listInbox())
         inbox.mkdirs()
         File(inbox, meera).writeText(chatText(listOf(20, 21, 22)))
-        File(inbox, rohan).writeText(chatText(listOf(20, 22), 2))
+        // BUG-40: other texts of the same length, or this chat reads as a rename of the first one.
+        File(inbox, rohan).writeText(chatText(listOf(20, 22), 2, word = "meeting"))
         File(inbox, "notes.md").writeText("x")
         rec("list_inbox", a.listInbox())
         rec("remove_from_inbox_present", a.removeFromInbox("notes.md"))

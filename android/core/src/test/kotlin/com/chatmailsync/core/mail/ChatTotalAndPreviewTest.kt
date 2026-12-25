@@ -23,8 +23,8 @@ class ChatTotalAndPreviewTest {
 
     private fun api(root: File) = CoreApi(root, { SqliteJdbcStateDb(it.absolutePath) })
 
-    private fun text(days: IntRange, who: String = "Meera Iyer"): String =
-        days.joinToString("") { "%02d/03/25, 09:00 - %s: message %d\n".format(it, who, it) }
+    private fun text(days: IntRange, who: String = "Meera Iyer", word: String = "message"): String =
+        days.joinToString("") { "%02d/03/25, 09:00 - %s: %s %d\n".format(it, who, word, it) }
 
     private fun CoreApi.put(name: String, body: String) {
         paths.inboxDir.mkdirs()
@@ -101,7 +101,7 @@ class ChatTotalAndPreviewTest {
     fun anotherChatsMessagesNeverCountTowardsThisOne() {
         val a = api(tmp.newFolder("r5"))
         a.put(meeraFile, text(20..24))
-        a.put(rohanFile, text(20..21, "Rohan Mehta"))
+        a.put(rohanFile, text(20..21, "Rohan Mehta", word = "meeting")) // BUG-40: other texts, not a rename
         a.sync(transport = CountingTransport())
         assertEquals(5, a.row("meera_iyer")["total_filed"])
         assertEquals(2, a.row("rohan_mehta")["total_filed"])

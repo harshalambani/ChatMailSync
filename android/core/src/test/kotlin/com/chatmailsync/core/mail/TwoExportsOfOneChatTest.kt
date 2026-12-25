@@ -58,6 +58,13 @@ class TwoExportsOfOneChatTest {
             )
         }
 
+        /** One message per day, "<words> <day>"; even days are mine. */
+        fun writeWords(name: String, words: String, days: IntRange) {
+            File(inbox, name).writeText(
+                days.joinToString("\n") { "%02d/03/25, 09:00 - %s: %s %d".format(it, if (it % 2 == 0) self else other, words, it) } + "\n",
+            )
+        }
+
         fun manager(t: MailTransport, detectGaps: Boolean = false, dryRun: Boolean = false) = SyncManager(
             repo,
             t,
@@ -210,7 +217,7 @@ class TwoExportsOfOneChatTest {
     }
 
     @Test
-    fun aSecondExportWithAnOlderMessageIsAskedAboutWithDetectionOnAndSkippedWithItOff() {
+    fun aSecondExportWithAnOlderMessageIsAskedAboutWithDetectionOnAndSentWithItOff() {
         // "X (1)" runs first with days 3 to 6; "X" holds days 1 to 6, the two older ones only there.
         val on = Env()
         on.write(copy("Rohan Mehta"), other, 3, 4, 5, 6)
@@ -227,7 +234,66 @@ class TwoExportsOfOneChatTest {
         off.write(chat("Rohan Mehta"), other, 1, 2, 3, 4, 5, 6)
         val tOff = Recording()
         off.manager(tOff).run()
-        assertEquals(listOf(3, 4, 5, 6), tOff.days)
+        assertEquals("nobody can be asked, so nothing may be lost", listOf(1, 2, 3, 4, 5, 6), tOff.days.sorted())
+        assertEquals(emptyList<String>(), off.files())
+    }
+
+    @Test
+    fun aChatSyncedBeforeSendsADifferingMessageOfTheSecondExportOnceWithDetectionOff() {
+        val e = Env()
+        e.write(chat("Rohan Mehta"), other, 1, 2, 3)
+        e.manager(Recording()).run()
+        e.write(copy("Rohan Mehta"), other, 1, 2, 3, 4, 5)
+        // The same days, but day 4 reads differently here; it is behind the mark the first export leaves.
+        e.write(chat("Rohan Mehta"), other, 1, 2, 3, 4, 5, 6)
+        val file = File(e.inbox, chat("Rohan Mehta"))
+        file.writeText(file.readText().replace("message 4", "another 4"))
+        val t = Recording()
+        e.manager(t).run()
+        assertEquals("day 4 in both wordings, days 5 and 6 once", listOf(4, 4, 5, 6), t.days.sorted())
+        assertEquals("each filed once", 7, e.repo.countArchivedMessages(extractChatInfo(chat("Rohan Mehta")).chatId))
+    }
+
+    /** One record that holds two chats, "alpha" and "beta", days 1 to 6, as an older version could leave it. */
+    private fun mixedRecord(e: Env) {
+        val run = e.repo.let {
+            it.upsertChat("trip", "Trip", "mixed.txt")
+            it.startSyncRun("trip")
+        }
+        val hashes = listOf("alpha", "beta").flatMap { words ->
+            e.writeWords("mixed.txt", words, 1..6)
+            parseFile(File(e.inbox, "mixed.txt"), "trip").map {
+                StateRepository.HashEntry(
+                    StateRepository.computeMessageHash("trip", it.timestampIso, it.sender, it.body, it.occurrence),
+                    "trip",
+                    it.timestampIso,
+                    run,
+                )
+            }.toList()
+        }
+        File(e.inbox, "mixed.txt").delete()
+        e.repo.insertMessageHashes(hashes)
+        e.repo.completeSyncRun(run, "2025-03-06T09:00:00", null, hashes.size, hashes.size, 0)
+    }
+
+    @Test
+    fun aMixedRecordLosesNothingWithDetectionOnWhenBothOfItsExportsWait() {
+        val e = Env()
+        mixedRecord(e)
+        e.writeWords(chat("Trip (2024)"), "alpha", 1..8)
+        e.writeWords(chat("Trip (2025)"), "beta", 1..8)
+        val t = Recording()
+        val first = e.manager(t, detectGaps = true).run()
+        assertEquals("days 7 and 8 of the first, day 8 of the second", listOf(7, 8, 8), t.days.sorted())
+        assertEquals("day 7 of the second is asked about, not dropped", 1, first.gapsOpen)
+        assertTrue(File(e.inbox, chat("Trip (2025)")).exists())
+
+        answerGaps(e.repo, e.inbox, null, "trip", add = true, includeMaybe = true)
+        val after = Recording()
+        e.manager(after, detectGaps = true).run()
+        assertEquals(listOf(7), after.days)
+        assertEquals("every message filed exactly once", 16, e.repo.countArchivedMessages("trip"))
+        assertEquals(emptyList<String>(), e.files())
     }
 
     @Test
