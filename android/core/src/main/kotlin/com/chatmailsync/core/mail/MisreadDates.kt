@@ -93,6 +93,8 @@ internal fun findMisreadMessages(
     chatId: String,
     messages: List<ParsedMessage>,
     rows: List<StateRepository.ArchivedRow>,
+    /** Test seam: rules (3, 4, 5 and 6 = the evidence needed without a run end) taken out, to show each one is needed. Empty in the app. */
+    disabledRules: Set<Int> = emptySet(),
 ): MisreadResult {
     if (chatId == LEGACY_CHAT_ID || rows.isEmpty() || messages.isEmpty()) return MisreadResult.EMPTY
     val n = messages.size
@@ -155,8 +157,8 @@ internal fun findMisreadMessages(
     }
     val runOk = HashSet<Long>()
     for (run in runIds) {
-        if (run in dayAbove12) continue
-        if ((swapExplained[run]?.size ?: 0) <= (ownExplained[run] ?: 0)) continue
+        if (4 !in disabledRules && run in dayAbove12) continue
+        if (5 !in disabledRules && (swapExplained[run]?.size ?: 0) <= (ownExplained[run] ?: 0)) continue
         runOk.add(run)
     }
 
@@ -173,14 +175,14 @@ internal fun findMisreadMessages(
             noEnd.getOrPut(run) { ArrayList() }.add(tw)
             continue
         }
-        if (end.isBefore(messages[tw.index].timestamp.minusDays(MISREAD_RUN_SLACK_DAYS))) continue
+        if (3 !in disabledRules && end.isBefore(messages[tw.index].timestamp.minusDays(MISREAD_RUN_SLACK_DAYS))) continue
         flags[tw.index] = true
         rowHashes[tw.index] = tw.row.hash
         wrong.add(tw.row.ts)
     }
     for ((_, list) in noEnd) {
-        if (list.size < GAP_MIN_SHIFT_EVIDENCE) continue
-        if (list.map { messages[it.index].body }.distinct().size < GAP_MIN_SHIFT_TEXTS) continue
+        if (6 !in disabledRules && list.size < GAP_MIN_SHIFT_EVIDENCE) continue
+        if (6 !in disabledRules && list.map { messages[it.index].body }.distinct().size < GAP_MIN_SHIFT_TEXTS) continue
         for (tw in list) {
             flags[tw.index] = true
             rowHashes[tw.index] = tw.row.hash
