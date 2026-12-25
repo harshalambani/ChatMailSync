@@ -13,6 +13,8 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.UUID
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
@@ -128,6 +130,8 @@ data class ImportResult(
     val hashesAdded: Int = 0,
     val cutoffsAdded: Int = 0,
     val sendersAdded: Int = 0,
+    /** SEC-33: entries of the backup left out because they were damaged (see [StoredValue]); 0 for a good backup. */
+    val leftOut: Int = 0,
     val settings: Map<String, Any?> = emptyMap(),
     val manifest: Map<String, Any?> = emptyMap(),
     val createdAt: String = "",
@@ -529,6 +533,7 @@ fun importBundle(
         hashesAdded = added.hashes,
         cutoffsAdded = added.cutoffs,
         sendersAdded = added.senders,
+        leftOut = added.leftOut,
         settings = settings,
         manifest = manifest,
         createdAt = createdAt,
@@ -583,6 +588,8 @@ internal data class MergeCounts(
     val hashes: Int = 0,
     val cutoffs: Int = 0,
     val senders: Int = 0,
+    /** SEC-33: damaged entries that were left out; only what the new checks leave out. */
+    val leftOut: Int = 0,
 )
 
 /**
@@ -655,33 +662,65 @@ internal val IMPORTABLE_APP_STATE_KEYS: Set<String> = setOf(
 )
 
 /**
- * SEC-30: the natural key of an incoming run, with its last time checked. A run is always kept (its fingerprints hang
- * on it), but when its last_synced_ts is not usable or lies more than two days ahead, it would become the dedup mark
- * and skip every new message: then last_synced_ts and last_synced_hash are stored empty (NULL, which the reader ignores).
- * An empty value is already "no mark" and stays as it is. Compared with the stored runs in this checked form, so
- * restoring the same backup twice adds no second run.
+ * SEC-30 and SEC-33: the natural key of a run, with every value checked. A run is always kept (its fingerprints hang
+ * on it). When its last_synced_ts is not usable or lies more than two days ahead, it would become the dedup mark
+ * and skip every new message: then last_synced_ts and last_synced_hash are stored empty (NULL, which the reader
+ * ignores). An empty value is already "no mark" and stays as it is. The three counts are whole numbers from 0 up
+ * (else 0), the trigger is text (else "manual"), last_synced_hash and error_message are text (else null),
+ * started_at is usable (else [StoredValue.UNKNOWN_START]) and completed_at is usable (else null). The chat id,
+ * status and the rest stay as they are. Both the incoming runs and the runs already here are put through this
+ * function for the comparison, so restoring the same backup twice adds no second run.
  */
 internal fun checkedRunKey(key: List<Any?>, now: LocalDateTime): List<Any?> {
-    val tsAt = RUN_COLUMNS.indexOf("last_synced_ts")
-    val hashAt = RUN_COLUMNS.indexOf("last_synced_hash")
-    val ts = key[tsAt]
-    if (ts == null || ts == "" || StoredTime.isTrustedMark(ts, now)) return key
-    return key.toMutableList().also {
-        it[tsAt] = null
-        it[hashAt] = null
+    val out = key.toMutableList()
+    fun at(name: String) = RUN_COLUMNS.indexOf(name)
+    val ts = key[at("last_synced_ts")]
+    if (ts == null || ts == "" || StoredTime.isTrustedMark(ts, now)) {
+        out[at("last_synced_hash")] = key[at("last_synced_hash")] as? String
+    } else {
+        out[at("last_synced_ts")] = null
+        out[at("last_synced_hash")] = null
     }
+    out[at("trigger")] = (key[at("trigger")] as? String) ?: "manual"
+    for (name in listOf("messages_parsed", "messages_synced", "messages_skipped")) out[at(name)] = StoredValue.count(key[at(name)])
+    out[at("error_message")] = key[at("error_message")] as? String
+    out[at("started_at")] = StoredValue.startedAt(key[at("started_at")], now)
+    out[at("completed_at")] = StoredValue.completedAt(key[at("completed_at")], now)
+    return out
 }
+
+private val STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss", Locale.ROOT)
 
 private fun mergeRows(src: StateDb, dst: StateDb, now: LocalDateTime): MergeCounts {
     val chatCols = CHAT_COLUMNS.joinToString(", ")
+    // SEC-33: a row that cannot be tied to its chat or message is left out and counted; a field that is only
+    // bookkeeping is replaced by a harmless stand-in. A good backup holds neither, so nothing changes for it.
+    var leftOut = 0
+    val stamp = now.format(STAMP)
     var chatsAdded = 0
     for (row in src.query("SELECT $chatCols FROM chats")) {
+        val chatId = StoredValue.id(row["chat_id"])
+        if (chatId == null) {
+            leftOut++
+            continue
+        }
         dst.exec(
             "INSERT OR IGNORE INTO chats ($chatCols) VALUES (${placeholders(CHAT_COLUMNS.size)})",
-            CHAT_COLUMNS.map { if (it == "gmail_label_id") importableFolderId(row[it]) else row[it] },
+            CHAT_COLUMNS.map {
+                when (it) {
+                    "chat_id" -> chatId
+                    "display_name" -> StoredValue.nonBlank(row[it]) ?: chatId
+                    "source_filename" -> StoredValue.fileName(row[it]) ?: chatId
+                    "gmail_label_id" -> importableFolderId(row[it])
+                    "gmail_thread_id", "anchor_message_id" -> row[it] as? String
+                    else -> (row[it] as? String) ?: stamp
+                }
+            },
         )
         chatsAdded += dst.changes()
     }
+    val knownChats = HashSet<String>()
+    for (row in dst.query("SELECT chat_id FROM chats")) StoredValue.id(row["chat_id"])?.let { knownChats.add(it) }
 
     // Runs are appended under fresh ids and the old id is remembered only long enough to
     // point the hashes at the new one (run_id is AUTOINCREMENT, so the incoming ids collide
@@ -691,12 +730,17 @@ private fun mergeRows(src: StateDb, dst: StateDb, now: LocalDateTime): MergeCoun
     val runCols = RUN_COLUMNS.joinToString(", ")
     val existingRuns = HashMap<List<Any?>, Long>()
     for (row in dst.query("SELECT run_id, $runCols FROM sync_runs")) {
-        existingRuns[RUN_COLUMNS.map { row[it] }] = historyLong(row["run_id"])
+        existingRuns[checkedRunKey(RUN_COLUMNS.map { row[it] }, now)] = historyLong(row["run_id"])
     }
     val runIdMap = HashMap<Long, Long>()
     var runsAdded = 0
     for (row in src.query("SELECT run_id, $runCols, messages_cutoff, stopped FROM sync_runs")) {
         val oldId = historyLong(row["run_id"])
+        val runChat = StoredValue.id(row["chat_id"])
+        if (runChat == null || runChat !in knownChats) {
+            leftOut++
+            continue
+        }
         val key = checkedRunKey(RUN_COLUMNS.map { row[it] }, now)
         var local = existingRuns[key]
         if (local == null) {
@@ -719,9 +763,15 @@ private fun mergeRows(src: StateDb, dst: StateDb, now: LocalDateTime): MergeCoun
     // INSERT OR IGNORE: a chat that already has a floor on this device keeps it.
     var cutoffsAdded = 0
     for (row in src.query("SELECT chat_id, cutoff_ts, set_at FROM chat_cutoffs")) {
+        val cutChat = StoredValue.id(row["chat_id"])
+        val cutDay = storedCutoff(row["cutoff_ts"])
+        if (cutChat == null || cutDay == null) {
+            leftOut++
+            continue
+        }
         dst.exec(
             "INSERT OR IGNORE INTO chat_cutoffs (chat_id, cutoff_ts, set_at) VALUES (?, ?, ?)",
-            listOf(row["chat_id"], row["cutoff_ts"], row["set_at"]),
+            listOf(cutChat, cutDay, (row["set_at"] as? String) ?: stamp),
         )
         cutoffsAdded += dst.changes()
     }
@@ -734,10 +784,19 @@ private fun mergeRows(src: StateDb, dst: StateDb, now: LocalDateTime): MergeCoun
         emptyList()
     }
     for (row in senderRows) {
+        val senderChat = StoredValue.id(row["chat_id"])
+        val sender = StoredValue.id(row["sender"])
+        if (senderChat == null || sender == null) {
+            leftOut++
+            continue
+        }
         dst.exec(
             "INSERT OR IGNORE INTO chat_senders (chat_id, sender, first_seen, last_seen, msg_count) " +
                 "VALUES (?, ?, ?, ?, ?)",
-            listOf(row["chat_id"], row["sender"], row["first_seen"], row["last_seen"], row["msg_count"]),
+            listOf(
+                senderChat, sender, row["first_seen"] as? String, row["last_seen"] as? String,
+                StoredValue.count(row["msg_count"]),
+            ),
         )
         sendersAdded += dst.changes()
     }
@@ -752,7 +811,12 @@ private fun mergeRows(src: StateDb, dst: StateDb, now: LocalDateTime): MergeCoun
         // F-10: a backup is user-editable input, so only the keys the app itself writes come in.
         // "owner_override" is the key the frozen Python fixtures carry; anything else is ignored.
         if (row["key"] !in IMPORTABLE_APP_STATE_KEYS) continue
-        dst.exec("INSERT OR IGNORE INTO app_state (key, value) VALUES (?, ?)", listOf(row["key"], row["value"]))
+        val stateValue = StoredValue.nonBlank(row["value"])
+        if (stateValue == null) {
+            leftOut++
+            continue
+        }
+        dst.exec("INSERT OR IGNORE INTO app_state (key, value) VALUES (?, ?)", listOf(row["key"], stateValue))
     }
 
     // BUG-05: confirmed renames and declined pairs travel with the history. A bundle written by
@@ -763,9 +827,15 @@ private fun mergeRows(src: StateDb, dst: StateDb, now: LocalDateTime): MergeCoun
         emptyList()
     }
     for (row in linkRows) {
+        val alias = StoredValue.id(row["alias_id"])
+        val target = StoredValue.id(row["target_id"])
+        if (alias == null || target == null || alias == target) {
+            leftOut++
+            continue
+        }
         dst.exec(
             "INSERT OR IGNORE INTO chat_links (alias_id, target_id, linked_at) VALUES (?, ?, ?)",
-            listOf(row["alias_id"], row["target_id"], row["linked_at"]),
+            listOf(alias, target, (row["linked_at"] as? String) ?: stamp),
         )
     }
     val declineRows = try {
@@ -774,9 +844,15 @@ private fun mergeRows(src: StateDb, dst: StateDb, now: LocalDateTime): MergeCoun
         emptyList()
     }
     for (row in declineRows) {
+        val newId = StoredValue.id(row["new_id"])
+        val oldChat = StoredValue.id(row["old_id"])
+        if (newId == null || oldChat == null || newId == oldChat) {
+            leftOut++
+            continue
+        }
         dst.exec(
             "INSERT OR IGNORE INTO link_declines (new_id, old_id, declined_at) VALUES (?, ?, ?)",
-            listOf(row["new_id"], row["old_id"], row["declined_at"]),
+            listOf(newId, oldChat, (row["declined_at"] as? String) ?: stamp),
         )
     }
 
@@ -812,17 +888,23 @@ private fun mergeRows(src: StateDb, dst: StateDb, now: LocalDateTime): MergeCoun
             // run: which run it belonged to is bookkeeping, and inventing a link would
             // corrupt the bookkeeping to save a row we cannot place honestly.
             val newRun = runIdMap[historyLong(row["run_id"])] ?: continue
+            val fingerprint = StoredValue.id(row["hash"])
+            val hashChat = StoredValue.id(row["chat_id"])
+            if (fingerprint == null || hashChat == null || hashChat !in knownChats) {
+                leftOut++
+                continue
+            }
             // SEC-30: the row is always kept (its fingerprint is how the app knows the message is filed); only a
             // time that is not usable is stored as "" (the column is NOT NULL). A usable time in the future stays.
             val ts = row["message_ts"].let { if (StoredTime.isUsable(it)) it else "" }
             dst.exec(
                 "INSERT OR IGNORE INTO message_hashes (hash, chat_id, message_ts, run_id) VALUES (?, ?, ?, ?)",
-                listOf(row["hash"], row["chat_id"], ts, newRun),
+                listOf(fingerprint, hashChat, ts, newRun),
             )
             hashesAdded += dst.changes()
         }
     }
-    return MergeCounts(chatsAdded, runsAdded, hashesAdded, cutoffsAdded, sendersAdded)
+    return MergeCounts(chatsAdded, runsAdded, hashesAdded, cutoffsAdded, sendersAdded, leftOut)
 }
 
 /** SEC-18: passes every write through to [target] and reports its length and the current entry name. */
