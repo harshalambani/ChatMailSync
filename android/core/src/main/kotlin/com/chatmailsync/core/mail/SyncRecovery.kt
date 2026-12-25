@@ -38,9 +38,11 @@ private fun SyncManager.recoverRun(run: SyncRun, stats: SyncStats): Boolean {
         repo.failSyncRun(runId, "chat record missing")
         return false
     }
-    val sourceFile = File(inboxDir, chat.sourceFilename)
-    if (!sourceFile.exists()) {
-        repo.failSyncRun(runId, clean("source file not found: ${chat.sourceFilename}"))
+    // SEC-33: the stored name is only ever one plain file name, and a regular file directly in the inbox.
+    val sourceName = StoredValue.fileName(chat.sourceFilename)
+    val sourceFile = sourceName?.let { File(inboxDir, it) }
+    if (sourceName == null || sourceFile == null || !sourceFile.isFile) {
+        repo.failSyncRun(runId, clean(if (sourceName == null) "source file not found" else "source file not found: $sourceName"))
         return false
     }
 

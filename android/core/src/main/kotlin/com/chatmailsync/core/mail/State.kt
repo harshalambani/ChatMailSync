@@ -1238,7 +1238,7 @@ class StateRepository(
         return withDb { db ->
             val legacy = db.query("SELECT * FROM chats WHERE chat_id = ?", listOf(legacyId)).firstOrNull()
             val ownFolder = fullLabelName(displayName)
-            val carriedLabel = (legacy?.get("gmail_label_id") as String?)?.takeIf { it == ownFolder }
+            val carriedLabel = (legacy?.get("gmail_label_id") as? String)?.takeIf { it == ownFolder }
             db.exec(
                 "INSERT OR IGNORE INTO chats (chat_id, display_name, gmail_thread_id, gmail_label_id, " +
                     "anchor_message_id, source_filename, created_at, updated_at) VALUES (?, ?, NULL, ?, NULL, ?, ?, ?)",
