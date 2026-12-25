@@ -151,4 +151,11 @@ class Bug35ReadingTest {
         assertEquals(first.map { it.format(fmt) }, later.map { it.format(fmt) })
         assertTrue(first.isNotEmpty())
     }
+
+    @Test
+    fun aLineWithNothingToRemoveIsTheSameStringObject() {
+        val line = "01/02/26, 09:00 - Meera Iyer: one"
+        org.junit.Assert.assertSame(line, cleanText(line))
+        assertEquals("ab", cleanText("a\u200Eb"))
+    }
 }

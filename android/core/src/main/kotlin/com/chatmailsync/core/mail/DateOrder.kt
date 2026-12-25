@@ -24,14 +24,14 @@ import java.util.regex.Pattern
  */
 
 /** One line that matches the format's line pattern (system lines included), read once. */
-internal class DateLineHit(val date: String, val time: String, val content: String)
+internal class DateLineHit(val date: String, val time: String, val contentStart: Int, val contentEnd: Int)
 
 /** Matches each line once. Entry i is null when line i is not a date line. */
 internal fun scanDateLines(cleaned: List<String>, lineRe: Pattern): Array<DateLineHit?> {
     val out = arrayOfNulls<DateLineHit>(cleaned.size)
     for (i in cleaned.indices) {
         val m = lineRe.matcher(cleaned[i])
-        if (m.lookingAt() && m.matches()) out[i] = DateLineHit(m.group(1), m.group(2), m.group(3))
+        if (m.lookingAt() && m.matches()) out[i] = DateLineHit(m.group(1), m.group(2), m.start(3), m.end(3))
     }
     return out
 }

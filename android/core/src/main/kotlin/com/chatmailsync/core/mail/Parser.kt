@@ -233,7 +233,7 @@ private fun parseFileRaw(
 
             val dateStr = hit.date
             val timeStr = hit.time
-            val content = cleanText(hit.content)
+            val content = cleanText(line.substring(hit.contentStart, hit.contentEnd))
 
             // Bare system messages have no "Sender: body" structure.
             if (!content.contains(": ")) continue
@@ -699,8 +699,11 @@ fun isSystemBody(body: String): Boolean {
  * Written as `\u` escapes per this repo's "no literal control/invisible
  * characters in Kotlin sources" rule.
  */
-fun cleanText(text: String): String =
-    text.filterNot { it == '\u200E' || it == '\u200F' || it == '\uFEFF' || it == '\u200B' }
+fun cleanText(text: String): String {
+    fun invisible(c: Char) = c == '\u200E' || c == '\u200F' || c == '\uFEFF' || c == '\u200B'
+    // The same string object when there is nothing to remove: a big chat is not held twice.
+    return if (text.none { invisible(it) }) text else text.filterNot { invisible(it) }
+}
 
 /**
  * Split [text] on every line-boundary character Python's `str.splitlines()`
