@@ -45,7 +45,10 @@ class TwoExportsOfOneChatTest {
         val repo = newRepo(root)
         val events = ArrayList<Map<String, Any?>>()
 
-        /** One message per day; even days are mine, odd days carry [label] as the sender. */
+        /**
+         * One message per day; even days are mine, odd days carry [label] as the sender. Two chats with the
+         * same days hold identical messages, so they look like one renamed chat.
+         */
         fun write(name: String, label: String, vararg days: Int) {
             File(inbox, name).writeText(
                 days.joinToString("\n") {
@@ -180,7 +183,7 @@ class TwoExportsOfOneChatTest {
         val e = Env()
         e.write(copy("Rohan Mehta"), other, 1, 2, 3, 4)
         e.write(chat("Rohan Mehta"), other, 1, 2, 3, 4)
-        e.write(chat("Zed"), "Zed", 1, 2, 3)
+        e.write(chat("Zed"), "Zed", 11, 12, 13)
         e.manager(Recording()).run()
         assertBarFor(e, "Zed", before = 8, total = 11)
     }
@@ -190,7 +193,7 @@ class TwoExportsOfOneChatTest {
         val e = Env()
         e.write(chat("Rohan M"), "Rohan M", 1, 2, 3, 4, 5, 6)
         e.write(chat("Rohan Mehta"), "Rohan Mehta", 1, 2, 3, 4, 5, 6)
-        e.write(chat("Zed"), "Zed", 1, 2, 3)
+        e.write(chat("Zed"), "Zed", 11, 12, 13)
         val stats = e.manager(Recording()).run()
         assertEquals(1, stats.filesHeld)
         assertBarFor(e, "Zed", before = 12, total = 15)
@@ -231,7 +234,7 @@ class TwoExportsOfOneChatTest {
     fun twoDifferentChatsArePlannedOnceEachAndBothGoOut() {
         val e = Env()
         e.write(chat("Rohan Mehta"), other, 1, 2, 3)
-        e.write(chat("Zed"), "Zed", 1, 2, 3)
+        e.write(chat("Zed"), "Zed", 11, 12, 13)
         val t = Recording()
         val m = e.manager(t)
         m.run()
