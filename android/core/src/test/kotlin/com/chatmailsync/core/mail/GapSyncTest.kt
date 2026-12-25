@@ -626,8 +626,19 @@ class GapSyncTest {
         File(e.inbox, fileName).writeText(usLines(d(2025, 3, 1), d(2025, 4, 20)))
         val certain = certainGaps(e)
         assertTrue("no message of 1 to 12 March is offered as missing", certain.none { it.message.timestampIso < "2025-03-13T00:00:00" })
-        assertEquals("every message from 13 March to 20 April is still offered", 2 * (19 + 20), certain.size)
+        // BUG-35: the messages now decide the date order, so the rest are ordinary new messages and need no question.
+        assertEquals("nothing is a question any more", 0, certain.size)
         assertEquals(0, listGapQuestions(e.repo, e.inbox).sumOf { it.maybe })
+        val before = e.filedOrder()
+        assertEquals(2 * 12, before.size)
+        assertEquals(2 * (19 + 20), e.sync(true).messagesSynced)
+        val sent = e.filedOrder().drop(before.size)
+        assertEquals(2 * (19 + 20), sent.size)
+        assertEquals("each once", sent.size, sent.toSet().size)
+        assertTrue("all from 13 March to 20 April", sent.all { it >= "2025-03-13T00:00:00" && it < "2025-04-21T00:00:00" })
+        File(e.inbox, fileName).writeText(usLines(d(2025, 3, 1), d(2025, 4, 20)))
+        assertEquals("the same export again sends nothing", 0, e.sync(true).messagesSynced)
+        assertEquals(before.size + sent.size, e.filedOrder().size)
     }
 
     @Test

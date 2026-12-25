@@ -229,7 +229,7 @@ private class Hit(val shiftMinutes: Int, val rowHash: String)
  * Nothing is offered for [LEGACY_CHAT_ID] (several chats share that record), for a chat with nothing archived,
  * or without a [baseline] (a first sync: there is nothing older than a mark).
  */
-fun findGaps(
+internal fun findGaps(
     chatId: String,
     messages: List<ParsedMessage>,
     rows: List<StateRepository.ArchivedRow>,
