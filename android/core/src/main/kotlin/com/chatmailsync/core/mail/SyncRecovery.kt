@@ -56,6 +56,14 @@ private fun SyncManager.recoverRun(run: SyncRun, stats: SyncStats): Boolean {
         return false
     }
 
+    // BUG-35: an older version filed this chat with day and month exchanged. Continuing this run would send
+    // messages the new reading cannot match to what was filed, so it is closed here and the file is left
+    // as it is; the normal sync of the same pass follows and judges the whole export anew. A test run writes nothing.
+    if (misreadFor(chatId, allMessages).count > 0) {
+        if (!dryRun) repo.failSyncRun(runId, "closed: the rest of this export is sent by the next run")
+        return false
+    }
+
     // Remaining = what a fresh sync of this file would send now. A message delivered earlier in this run is
     // already in the ledger (hashes are written per chunk), so the hash check skips it; the overlap mark
     // skips older ones; a cutoff set after the run was interrupted still holds.

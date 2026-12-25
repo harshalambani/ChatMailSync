@@ -73,6 +73,8 @@ class SyncManager(
         val openGaps: Int = 0,
         /** BUG-35: messages whose date or time cannot be read. */
         val unreadable: Int = 0,
+        /** BUG-35: the mark this export is judged and filed by (a wrong date among the filed rows is replaced). */
+        val mark: String? = null,
     )
 
     private val prescanCache = HashMap<String, Planned>()
@@ -356,16 +358,29 @@ class SyncManager(
      * where the mark may be an archived message under its old fingerprint. UX-19: [approvedGaps] are the
      * fingerprints the user answered "add" for, which rule 2 then lets through.
      */
-    internal fun filterFor(chatId: String, all: List<ParsedMessage>, lastSyncedTs: String?, approvedGaps: Set<String> = emptySet()): FilterResult = filterMessages(
+    internal fun filterFor(
+        chatId: String,
+        all: List<ParsedMessage>,
+        lastSyncedTs: String?,
+        approvedGaps: Set<String> = emptySet(),
+        misread: MisreadResult = misreadFor(chatId, all),
+    ): FilterResult = filterMessages(
         repo,
         all,
         chatId,
-        lastSyncedTs,
+        // BUG-35: a mark that is the time of a misread row is a wrong date; the export's newest right time stands in.
+        misread.correctedMark(lastSyncedTs),
         cutoffDate,
         exactMarkIsSkipped = repo.hasAliases(chatId),
         atMarkIsFiled = filedUnderOldFingerprint(chatId, all),
         approvedGaps = approvedGaps,
+        filedAsMisread = if (misread.count > 0) misread.asPredicate(all) else null,
+        skipAnswers = repo.gapAnswers(chatId).filterValues { it == StateRepository.GAP_SKIP }.keys,
     )
+
+    /** BUG-35: which messages of [all] are already filed under the exchanged day and month. Worked out anew every time. */
+    internal fun misreadFor(chatId: String, all: List<ParsedMessage>): MisreadResult =
+        if (chatId == LEGACY_CHAT_ID) MisreadResult.EMPTY else findMisreadMessages(chatId, all, repo.archivedRows(chatId))
 
     /** Test seam (BUG-31): how many times an export has been parsed and planned. */
     internal var plansMade = 0
@@ -376,10 +391,11 @@ class SyncManager(
         val read = readChat(file, chatId)
         val all = read.messages
         // UX-19: with detection on, the gaps decide which older messages may go out (only once every one is answered).
+        val misread = misreadFor(chatId, all)
         val report = if (detectGaps && !lastSyncedTs.isNullOrEmpty()) gapReportFor(repo, chatId, all, cutoffDate) else GapReport.EMPTY
         val approved = if (report.open.isEmpty()) report.approved.map { it.hash }.toSet() else emptySet()
-        val f = filterFor(chatId, all, lastSyncedTs, approved)
-        return Planned(chatId, all, f.newMessages, f.skipped, f.cutoff, report.open.size, read.unreadable)
+        val f = filterFor(chatId, all, lastSyncedTs, approved, misread)
+        return Planned(chatId, all, f.newMessages, f.skipped, f.cutoff, report.open.size, read.unreadable, misread.correctedMark(lastSyncedTs))
     }
 
     /**
@@ -462,17 +478,17 @@ class SyncManager(
         val deferChat = unreadableDir != null
         if (!dryRun && !deferChat) recordChat(file, chatId, displayName)
 
-        val lastTs = baselineTs(chatId)
+        val rawMark = baselineTs(chatId)
         // BUG-40: without gap detection nobody can be asked, so a second export of a chat is planned with the
         // mark from before this run (the hash check removes what was filed); linked names keep the fresh mark.
-        val planTs = if (!detectGaps && chatId in markBeforeRun && !repo.hasAliases(chatId)) markBeforeRun[chatId] else lastTs
+        val planTs = if (!detectGaps && chatId in markBeforeRun && !repo.hasAliases(chatId)) markBeforeRun[chatId] else rawMark
 
         // UX-19 (detection on only): an export with nothing new that still has unanswered gaps is left exactly
         // as it is: no run row, nothing sent, nothing deleted. It is parsed here, before a run row exists.
         var peeked: Planned? = null
         if (detectGaps) {
             peeked = takePlan(file, chatId) ?: try {
-                parseAndFilter(file, chatId, lastTs)
+                parseAndFilter(file, chatId, rawMark)
             } catch (_: Exception) {
                 null
             }
@@ -500,6 +516,9 @@ class SyncManager(
             if (exc is ChatTextReadException) moveOutOfQueue(file, stats)
             return
         }
+        // BUG-35: the mark this export is judged by; the same one goes into the run this sync writes.
+        // BUG-40: a plan made with the mark from before the run still files by the chat's present mark.
+        val lastTs = if (planTs == rawMark) planned.mark else misreadFor(chatId, planned.all).correctedMark(rawMark)
         val all = planned.all
         val new = planned.new
         val nSkipped = planned.skipped

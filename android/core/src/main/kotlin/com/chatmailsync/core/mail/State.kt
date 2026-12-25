@@ -779,7 +779,15 @@ class StateRepository(
      * UX-19: one archived row as the gap finder needs it: fingerprint, message time, and whether it predates numbering of copies.
      * SEC-30: [ts] is "" when the stored time is not usable (see [StoredTime]); the row still stands for its fingerprint.
      */
-    class ArchivedRow(val hash: String, val ts: String, val legacy: Boolean)
+    class ArchivedRow(
+        val hash: String,
+        val ts: String,
+        val legacy: Boolean,
+        /** BUG-35: the run that filed this row (null when unknown). */
+        val runId: Long? = null,
+        /** BUG-35: when that run ended (completed_at, else started_at); "" when unusable (see [StoredTime]). */
+        val runEnd: String = "",
+    )
 
     /**
      * UX-19: every archived row of [chatId]. Fingerprints and times only; no text exists to read. A row
@@ -790,14 +798,16 @@ class StateRepository(
         val since = db.query("SELECT value FROM app_state WHERE key = ?", listOf(OCCURRENCE_SINCE_KEY))
             .firstOrNull()?.get("value") as String?
         db.query(
-            "SELECT h.hash AS hash, h.message_ts AS ts, r.started_at AS started_at FROM message_hashes h " +
+            "SELECT h.hash AS hash, h.message_ts AS ts, h.run_id AS run_id, r.started_at AS started_at, " +
+                "r.completed_at AS completed_at FROM message_hashes h " +
                 "LEFT JOIN sync_runs r ON r.run_id = h.run_id WHERE h.chat_id = ?",
             listOf(chatId),
         ).map {
             val started = it["started_at"] as String?
             // SEC-30: an unusable time (empty, short, not text) is kept as "" so the row still accounts for its fingerprint.
             val ts = it["ts"].let { v -> if (StoredTime.isUsable(v)) v as String else "" }
-            ArchivedRow(it["hash"] as String, ts, since == null || started == null || started < since)
+            val ended = (it["completed_at"] as String?)?.takeIf { v -> StoredTime.isUsable(v) } ?: started?.takeIf { v -> StoredTime.isUsable(v) } ?: ""
+            ArchivedRow(it["hash"] as String, ts, since == null || started == null || started < since, (it["run_id"] as Number?)?.toLong(), ended)
         }
     }
 

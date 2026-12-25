@@ -30,9 +30,12 @@ internal fun baselineTsFor(repo: StateRepository, chatId: String): String? {
  */
 internal fun gapReportFor(repo: StateRepository, chatId: String, messages: List<ParsedMessage>, appCutoff: String?): GapReport {
     if (chatId == LEGACY_CHAT_ID) return GapReport.EMPTY
-    val baseline = baselineTsFor(repo, chatId) ?: return GapReport.EMPTY
+    val rawBaseline = baselineTsFor(repo, chatId) ?: return GapReport.EMPTY
     val rows = repo.archivedRows(chatId)
     if (rows.isEmpty()) return GapReport.EMPTY
+    // BUG-35: messages filed under the exchanged date count as filed; a mark that is such a row's time is a wrong date.
+    val misread = findMisreadMessages(chatId, messages, rows)
+    val baseline = misread.correctedMark(rawBaseline) ?: return GapReport.EMPTY
     return findGaps(
         chatId = chatId,
         messages = messages,
@@ -41,6 +44,7 @@ internal fun gapReportFor(repo: StateRepository, chatId: String, messages: List<
         baseline = baseline,
         cutoff = effectiveCutoff(repo, chatId, appCutoff),
         answers = repo.gapAnswers(chatId),
+        misread = misread,
     )
 }
 

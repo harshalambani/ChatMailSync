@@ -56,6 +56,11 @@ fun effectiveCutoff(repo: StateRepository, chatId: String, appCutoff: String?): 
  *
  * UX-19: [approvedGaps] holds the fingerprints the user answered "add" for. Rule 2 alone does not skip
  * such a message; it is judged by the cutoff like any other. Empty (the default) changes nothing.
+ *
+ * BUG-35: [filedAsMisread] says a message is already filed under the exchanged day and month (an older
+ * version read its export the wrong way round); it counts as filed, also above the mark. [skipAnswers] holds
+ * the fingerprints the user answered "No, skip" for: such a message is not sent, also when a corrected mark
+ * would let it through, and an answer stored under the exchanged fingerprint counts too.
  */
 fun filterMessages(
     repo: StateRepository,
@@ -66,15 +71,25 @@ fun filterMessages(
     exactMarkIsSkipped: Boolean = false,
     atMarkIsFiled: ((ParsedMessage) -> Boolean)? = null,
     approvedGaps: Set<String> = emptySet(),
+    filedAsMisread: ((ParsedMessage) -> Boolean)? = null,
+    skipAnswers: Set<String> = emptySet(),
 ): FilterResult {
+    val hasher = if (skipAnswers.isEmpty()) null else FastHasher()
     val cutoff = effectiveCutoff(repo, chatId, appCutoff)
     val new = mutableListOf<ParsedMessage>()
     var skipped = 0
     var nCutoff = 0
     for (msg in messages) {
-        if (repo.isMessageFiled(msg)) {
+        if (repo.isMessageFiled(msg) || filedAsMisread?.invoke(msg) == true) {
             skipped++
             continue
+        }
+        if (hasher != null) {
+            val own = hasher.hash(msg.chatId, msg.timestampIso, msg.sender, msg.body, msg.occurrence)
+            if (own in skipAnswers || exchangedHashOf(hasher, msg)?.let { it in skipAnswers } == true) {
+                skipped++
+                continue
+            }
         }
         if (!lastSyncedTs.isNullOrEmpty() &&
             (
