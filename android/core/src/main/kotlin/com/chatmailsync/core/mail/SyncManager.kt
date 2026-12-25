@@ -394,8 +394,11 @@ class SyncManager(
         all: List<ParsedMessage>,
         misread: MisreadResult,
         rows: List<StateRepository.ArchivedRow>? = null,
-    ): PlaceholderResult =
-        if (chatId == LEGACY_CHAT_ID || !anyPlaceholderCandidate(all)) PlaceholderResult.EMPTY else findPlaceholderMessages(chatId, all, rows ?: repo.archivedRows(chatId), misread)
+    ): PlaceholderResult = if (chatId == LEGACY_CHAT_ID || !anyPlaceholderCandidate(all)) {
+        PlaceholderResult.EMPTY
+    } else {
+        findPlaceholderMessages(chatId, all, rows ?: repo.archivedRows(chatId), misread)
+    }
 
     /** BUG-35: which messages of [all] are already filed under the exchanged day and month. Worked out anew every time. */
     internal fun misreadFor(chatId: String, all: List<ParsedMessage>, rows: List<StateRepository.ArchivedRow>? = null): MisreadResult = if (chatId == LEGACY_CHAT_ID) MisreadResult.EMPTY else findMisreadMessages(chatId, all, rows ?: repo.archivedRows(chatId))

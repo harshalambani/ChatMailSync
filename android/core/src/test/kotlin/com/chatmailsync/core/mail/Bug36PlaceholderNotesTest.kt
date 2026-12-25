@@ -134,8 +134,7 @@ class Bug36PlaceholderNotesTest {
 
         fun put(vararg lines: String) = File(inbox, fileName).writeText(lines.joinToString("\n") + "\n")
 
-        fun sync(detect: Boolean = true) =
-            SyncManager(repo, fake, inbox, File(root, "processed"), sleeper = { }, detectGaps = detect).run()
+        fun sync(detect: Boolean = true) = SyncManager(repo, fake, inbox, File(root, "processed"), sleeper = { }, detectGaps = detect).run()
 
         fun answer(add: Boolean = true) = answerGaps(repo, inbox, null, chatId, add = add, includeMaybe = false)
 
@@ -234,8 +233,10 @@ class Bug36PlaceholderNotesTest {
         e.sync()
         e.put(
             line(20, "09:00", meera, "Reached"),
-            line(21, "09:05", meera, "<Media omitted>"), "first caption",
-            line(21, "09:05", meera, "<Media omitted>"), "second caption",
+            line(21, "09:05", meera, "<Media omitted>"),
+            "first caption",
+            line(21, "09:05", meera, "<Media omitted>"),
+            "second caption",
             line(22, "10:00", rohan, "Later message"),
         )
         val s = e.sync()
@@ -289,13 +290,14 @@ class Bug36PlaceholderNotesTest {
         e.sync()
     }
 
-    private fun withDroppedMessages(e: Env) =
+    private fun withDroppedMessages(e: Env) {
         e.put(
             line(20, "09:00", meera, "Reached"),
             line(21, "09:30", meera, mention),
             line(22, "09:30", rohan, deletedMention),
             line(25, "10:00", rohan, "Later message"),
         )
+    }
 
     @Test
     fun messagesTheOldRuleDroppedComeUpOnceAsCertainAndAddThemSendsEachOnce() {
