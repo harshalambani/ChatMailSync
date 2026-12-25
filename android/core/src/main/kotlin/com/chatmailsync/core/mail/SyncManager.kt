@@ -111,6 +111,11 @@ class SyncManager(
         return if (chatId in filedThisRun) null else plan?.takeIf { it.chatId == chatId }
     }
 
+    /** BUG-40: drops the "not held" answers; a file that is held stays held, and the others are asked again when their turn comes. */
+    private fun forgetNotHeld() {
+        heldCache.entries.removeIf { !it.value }
+    }
+
     /** The chat an export belongs to: its own id unless the user confirmed a rename. */
     private fun effectiveId(info: ChatInfo): String = repo.resolveChatId(info.chatId)
 
@@ -215,7 +220,11 @@ class SyncManager(
         stats.chatsRecovered = recoverPending(stats)
         // BUG-31: the pre-scan plans were made before recovery sent anything. Whether recovery finished or failed partway, they are
         // stale now (a resend of what it delivered), so each file is planned again. With nothing to recover they are kept as they are.
-        if (hadPending) prescanCache.clear()
+        // BUG-40: so are the "not held" answers the pre-scan gave, because recovery filed messages of a chat that an export in the queue may share.
+        if (hadPending) {
+            prescanCache.clear()
+            forgetNotHeld()
+        }
 
         // Step 2: sync every file currently in the inbox.
         val inbox = listInboxFiles(inboxDir)
@@ -349,7 +358,7 @@ class SyncManager(
         if (!dryRun) {
             // BUG-40: later plans and "not held" answers of this run are out of date now; a file that is held stays held.
             filedThisRun.add(chatId)
-            heldCache.entries.removeIf { !it.value }
+            forgetNotHeld()
         }
         filesDone += 1
         // Messages accounted for, not messages delivered: a file that failed

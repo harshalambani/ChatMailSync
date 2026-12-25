@@ -24,7 +24,7 @@ class TwoExportsOfOneChatTest {
     private val other = "Rohan Mehta"
 
     /** Records every send attempt by the day in its text, and can fail at a given attempt. */
-    private class Recording(private val failAt: Int? = null) : MailTransport {
+    private class Recording(private val failAt: Int? = null, private val crashAt: Int? = null) : MailTransport {
         val days = ArrayList<Int>()
         override fun labelsList(): List<ImapTransport.Label> = emptyList()
         override fun labelsCreate(name: String): String = "Label_WA"
@@ -33,6 +33,7 @@ class TwoExportsOfOneChatTest {
             val day = Regex("Date: \\w+, (\\d+) Mar 2025").find(text)?.groupValues?.get(1)?.toInt()
                 ?: fail("send without a day in its Date header").let { 0 }
             days.add(day)
+            if (crashAt != null && days.size == crashAt) throw ProcessDeath()
             if (failAt != null && days.size == failAt) throw RuntimeException("simulated failure")
             return ImapTransport.InsertResult("m${days.size}", threadId?.takeIf { it.isNotEmpty() } ?: "t${days.size}")
         }
@@ -270,5 +271,44 @@ class TwoExportsOfOneChatTest {
         assertEquals(2, m.plansMade)
         assertEquals(2, stats.filesFound)
         assertFalse(e.files().isEmpty())
+    }
+
+    /** A first push of "Rohan M" that dies at its second send: one message is delivered and the run stays pending. */
+    private fun firstExportCutOffAfterOneDelivered(e: Env) {
+        e.write(chat("Rohan M"), "Rohan M", 1, 2, 3, 4, 5, 6)
+        try {
+            e.manager(Recording(crashAt = 2)).run()
+            fail("expected the simulated process death")
+        } catch (_: ProcessDeath) {
+            // expected: day 1 is delivered, the run stays pending
+        }
+    }
+
+    @Test
+    fun aRecoveryThatFilesTheRestOfAChatHoldsAnExportOfItUnderANewNameThatWaitedInTheQueue() {
+        val e = Env()
+        firstExportCutOffAfterOneDelivered(e)
+        e.write(chat("Rohan Mehta"), "Rohan Mehta", 1, 2, 3, 4, 5, 6, 7, 8)
+        // Before the recovery the archive holds one message of the chat, fewer than the least number that proves a rename.
+        val t = Recording()
+        val stats = e.manager(t).run()
+        assertEquals(1, stats.chatsRecovered)
+        assertEquals("the rest of the first chat goes out once", listOf(2, 3, 4, 5, 6), t.days)
+        assertEquals("the second export is held for the rename question", 1, stats.filesHeld)
+        assertTrue(File(e.inbox, chat("Rohan Mehta")).exists())
+        assertFalse("nothing of the second export went out", t.days.any { it >= 7 })
+    }
+
+    @Test
+    fun aRecoveryDoesNotHoldAnExportOfAChatThatSharesNothingWithIt() {
+        val e = Env()
+        firstExportCutOffAfterOneDelivered(e)
+        e.write(chat("Rohan Mehta"), "Rohan Mehta", 11, 12, 13, 14)
+        val t = Recording()
+        val stats = e.manager(t).run()
+        assertEquals(1, stats.chatsRecovered)
+        assertEquals(0, stats.filesHeld)
+        assertEquals(listOf(2, 3, 4, 5, 6, 11, 12, 13, 14), t.days.sorted())
+        assertEquals("each message went out once", t.days.distinct(), t.days)
     }
 }
