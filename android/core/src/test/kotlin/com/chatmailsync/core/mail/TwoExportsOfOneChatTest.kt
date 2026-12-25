@@ -1,0 +1,268 @@
+package com.chatmailsync.core.mail
+
+import com.chatmailsync.core.mail.SyncTestSupport.newRepo
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+/**
+ * BUG-40: two exports of one chat that wait in the queue together. A run plans every file before it sends
+ * anything, so the second export's plan is out of date once the first one is filed; a rename question
+ * answered "not held" before anything was filed is out of date too. Every name and number is made up.
+ */
+class TwoExportsOfOneChatTest {
+
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private val self = "Meera Iyer"
+    private val other = "Rohan Mehta"
+
+    /** Records every send attempt by the day in its text, and can fail at a given attempt. */
+    private class Recording(private val failAt: Int? = null) : MailTransport {
+        val days = ArrayList<Int>()
+        override fun labelsList(): List<ImapTransport.Label> = emptyList()
+        override fun labelsCreate(name: String): String = "Label_WA"
+        override fun messagesInsert(rawMessageBytes: ByteArray, folder: String, threadId: String?): ImapTransport.InsertResult {
+            val text = String(rawMessageBytes, Charsets.ISO_8859_1)
+            val day = Regex("Date: \\w+, (\\d+) Mar 2025").find(text)?.groupValues?.get(1)?.toInt()
+                ?: fail("send without a day in its Date header").let { 0 }
+            days.add(day)
+            if (failAt != null && days.size == failAt) throw RuntimeException("simulated failure")
+            return ImapTransport.InsertResult("m${days.size}", threadId?.takeIf { it.isNotEmpty() } ?: "t${days.size}")
+        }
+    }
+
+    private inner class Env {
+        val root: File = tmp.newFolder()
+        val inbox = File(root, "inbox").also { it.mkdirs() }
+        val repo = newRepo(root)
+        val events = ArrayList<Map<String, Any?>>()
+
+        /** One message per day; even days are mine, odd days carry [label] as the sender. */
+        fun write(name: String, label: String, vararg days: Int) {
+            File(inbox, name).writeText(
+                days.joinToString("\n") {
+                    val who = if (it % 2 == 0) self else label
+                    "%02d/03/25, 09:00 - %s: message %d".format(it, who, it)
+                } + "\n",
+            )
+        }
+
+        fun manager(t: MailTransport, detectGaps: Boolean = false, dryRun: Boolean = false) = SyncManager(
+            repo, t, inbox, File(root, "processed"),
+            dryRun = dryRun, sleeper = { }, detectGaps = detectGaps, onProgress = { events.add(it) },
+        )
+
+        fun files(): List<String> = inbox.listFiles()!!.map { it.name }.sorted()
+    }
+
+    private fun chat(who: String) = "WhatsApp Chat with $who.txt"
+    private fun copy(who: String) = "WhatsApp Chat with $who (1).txt"
+
+    @Test
+    fun twoCopiesOfTheSameExportSendEveryMessageOnce() {
+        for (gaps in listOf(false, true)) {
+            val e = Env()
+            e.write(chat("Rohan Mehta"), other, 1, 2, 3, 4)
+            e.write(copy("Rohan Mehta"), other, 1, 2, 3, 4)
+            val t = Recording()
+            e.manager(t, gaps).run()
+            assertEquals("gap detection $gaps", listOf(1, 2, 3, 4), t.days.sorted())
+            assertEquals("both files leave the queue", emptyList<String>(), e.files())
+        }
+    }
+
+    @Test
+    fun anOlderAndANewerExportSendEveryMessageOnceInBothNameOrders() {
+        for (gaps in listOf(false, true)) {
+            for (newerFirst in listOf(false, true)) {
+                val e = Env()
+                // "X (1)" sorts before "X", so it is the file that runs first.
+                val (firstName, secondName) = copy("Rohan Mehta") to chat("Rohan Mehta")
+                val older = intArrayOf(1, 2, 3, 4)
+                val newer = intArrayOf(1, 2, 3, 4, 5, 6)
+                e.write(firstName, other, *(if (newerFirst) newer else older))
+                e.write(secondName, other, *(if (newerFirst) older else newer))
+                val t = Recording()
+                e.manager(t, gaps).run()
+                assertEquals("gaps $gaps newerFirst $newerFirst", listOf(1, 2, 3, 4, 5, 6), t.days.sorted())
+                assertEquals(emptyList<String>(), e.files())
+            }
+        }
+    }
+
+    @Test
+    fun aChatKnownUpToDayThreeWithExportsUpToDayFiveAndSevenSendsDaysFourToSevenOnce() {
+        for (gaps in listOf(false, true)) {
+            val e = Env()
+            e.write(chat("Rohan Mehta"), other, 1, 2, 3)
+            e.manager(Recording(), gaps).run()
+            e.write(copy("Rohan Mehta"), other, 1, 2, 3, 4, 5)
+            e.write(chat("Rohan Mehta"), other, 1, 2, 3, 4, 5, 6, 7)
+            val t = Recording()
+            e.manager(t, gaps).run()
+            assertEquals("gap detection $gaps", listOf(4, 5, 6, 7), t.days.sorted())
+        }
+    }
+
+    @Test
+    fun anOldAndANewNameBothNewToTheAppSendTheFirstAndHoldTheSecond() {
+        val e = Env()
+        e.write(chat("Rohan M"), "Rohan M", 1, 2, 3, 4, 5, 6)
+        e.write(chat("Rohan Mehta"), "Rohan Mehta", 1, 2, 3, 4, 5, 6, 7, 8)
+        val t = Recording()
+        val stats = e.manager(t).run()
+        assertEquals(1, stats.filesHeld)
+        assertEquals("only the first export went out", listOf(1, 2, 3, 4, 5, 6), t.days)
+        assertTrue("the held export stays in the queue", File(e.inbox, chat("Rohan Mehta")).exists())
+        val p = scanLinkProposals(e.repo, e.inbox).single()
+
+        // "Same chat": only what the first export did not hold goes out.
+        applyLink(e.repo, p, File(e.inbox, p.fileName))
+        val after = Recording()
+        e.manager(after).run()
+        assertEquals(listOf(7, 8), after.days)
+    }
+
+    @Test
+    fun anOldAndANewNameAnsweredNotTheSameChatSendTheSecondAsAChatOfItsOwn() {
+        val e = Env()
+        e.write(chat("Rohan M"), "Rohan M", 1, 2, 3, 4, 5, 6)
+        e.write(chat("Rohan Mehta"), "Rohan Mehta", 1, 2, 3, 4, 5, 6)
+        e.manager(Recording()).run()
+        val p = scanLinkProposals(e.repo, e.inbox).single()
+        declineLink(e.repo, p)
+        val after = Recording()
+        e.manager(after).run()
+        assertEquals("as the user said, a chat of its own", listOf(1, 2, 3, 4, 5, 6), after.days)
+    }
+
+    @Test
+    fun twoNamesTheUserAlreadyLinkedSendEveryMessageOnce() {
+        val e = Env()
+        e.write(chat("Rohan M"), "Rohan M", 1, 2, 3, 4, 5, 6)
+        e.write(chat("Rohan Mehta"), "Rohan Mehta", 1, 2, 3, 4, 5, 6)
+        e.repo.addChatLink(extractChatInfo(chat("Rohan Mehta")).chatId, extractChatInfo(chat("Rohan M")).chatId)
+        val t = Recording()
+        e.manager(t).run()
+        assertEquals(listOf(1, 2, 3, 4, 5, 6), t.days.sorted())
+    }
+
+    @Test
+    fun aFirstPushThatFailsAtItsThirdEmailIsNotRepeatedByTheSecondFile() {
+        for (gaps in listOf(false, true)) {
+            val e = Env()
+            e.write(copy("Rohan Mehta"), other, 1, 2, 3, 4, 5, 6)
+            e.write(chat("Rohan Mehta"), other, 1, 2, 3, 4, 5, 6)
+            val t = Recording(failAt = 3)
+            e.manager(t, gaps).run()
+            val delivered = t.days.filterIndexed { i, _ -> i + 1 != 3 }
+            assertEquals("a delivered day went out twice (gaps $gaps)", delivered.distinct(), delivered)
+            assertEquals(listOf(1, 2, 3, 4, 5, 6), delivered.sorted())
+        }
+    }
+
+    @Test
+    fun theProgressBarOfALaterChatStartsAfterBothExportsOfTheEarlierOne() {
+        val e = Env()
+        e.write(copy("Rohan Mehta"), other, 1, 2, 3, 4)
+        e.write(chat("Rohan Mehta"), other, 1, 2, 3, 4)
+        e.write(chat("Zed"), "Zed", 1, 2, 3)
+        e.manager(Recording()).run()
+        assertBarFor(e, "Zed", before = 8, total = 11)
+    }
+
+    @Test
+    fun theProgressBarCountsTheShareOfASecondFileThatIsHeld() {
+        val e = Env()
+        e.write(chat("Rohan M"), "Rohan M", 1, 2, 3, 4, 5, 6)
+        e.write(chat("Rohan Mehta"), "Rohan Mehta", 1, 2, 3, 4, 5, 6)
+        e.write(chat("Zed"), "Zed", 1, 2, 3)
+        val stats = e.manager(Recording()).run()
+        assertEquals(1, stats.filesHeld)
+        assertBarFor(e, "Zed", before = 12, total = 15)
+    }
+
+    private fun assertBarFor(e: Env, name: String, before: Int, total: Int) {
+        val chunks = e.events.filter { it["type"] == "chunk" && it["name"] == name }
+        assertTrue("no progress event for $name", chunks.isNotEmpty())
+        for (c in chunks) {
+            assertEquals(before, (c["global_done"] as Int) - (c["msgs_done"] as Int))
+            assertEquals(total, c["global_total"])
+        }
+        assertEquals("the bar ends at its total", total, chunks.last()["global_done"])
+    }
+
+    @Test
+    fun aSecondExportWithAnOlderMessageIsAskedAboutWithDetectionOnAndSkippedWithItOff() {
+        // "X (1)" runs first with days 3 to 6; "X" holds days 1 to 6, the two older ones only there.
+        val on = Env()
+        on.write(copy("Rohan Mehta"), other, 3, 4, 5, 6)
+        on.write(chat("Rohan Mehta"), other, 1, 2, 3, 4, 5, 6)
+        val tOn = Recording()
+        val statsOn = on.manager(tOn, detectGaps = true).run()
+        assertEquals("not sent without a question", listOf(3, 4, 5, 6), tOn.days)
+        assertEquals(1, statsOn.filesKeptForGaps)
+        assertEquals(2, statsOn.gapsOpen)
+        assertTrue("kept in the queue, not dropped", File(on.inbox, chat("Rohan Mehta")).exists())
+
+        val off = Env()
+        off.write(copy("Rohan Mehta"), other, 3, 4, 5, 6)
+        off.write(chat("Rohan Mehta"), other, 1, 2, 3, 4, 5, 6)
+        val tOff = Recording()
+        off.manager(tOff).run()
+        assertEquals(listOf(3, 4, 5, 6), tOff.days)
+    }
+
+    @Test
+    fun twoDifferentChatsArePlannedOnceEachAndBothGoOut() {
+        val e = Env()
+        e.write(chat("Rohan Mehta"), other, 1, 2, 3)
+        e.write(chat("Zed"), "Zed", 1, 2, 3)
+        val t = Recording()
+        val m = e.manager(t)
+        m.run()
+        assertEquals(2, m.plansMade)
+        assertEquals(6, t.days.size)
+    }
+
+    @Test
+    fun oneFileIsPlannedOnce() {
+        val e = Env()
+        e.write(chat("Rohan Mehta"), other, 1, 2, 3)
+        val m = e.manager(Recording())
+        m.run()
+        assertEquals(1, m.plansMade)
+    }
+
+    @Test
+    fun aChatThatSharesFewerThanTheLeastNumberOfMessagesIsNotHeld() {
+        val e = Env()
+        e.write(chat("Rohan M"), "Rohan M", 1, 2, 3, 4, 5, 6)
+        e.write(chat("Rohan Mehta"), "Rohan Mehta", 6, 7, 8, 9)
+        val t = Recording()
+        val stats = e.manager(t).run()
+        assertEquals(0, stats.filesHeld)
+        assertEquals(listOf(1, 2, 3, 4, 5, 6, 6, 7, 8, 9), t.days.sorted())
+    }
+
+    @Test
+    fun aDryRunSendsNothingAndStillPlansEachFileOnItsOwn() {
+        val e = Env()
+        e.write(copy("Rohan Mehta"), other, 1, 2, 3, 4)
+        e.write(chat("Rohan Mehta"), other, 1, 2, 3, 4)
+        val t = Recording()
+        val m = e.manager(t, dryRun = true)
+        val stats = m.run()
+        assertTrue(t.days.isEmpty())
+        assertEquals(2, m.plansMade)
+        assertEquals(2, stats.filesFound)
+        assertFalse(e.files().isEmpty())
+    }
+}
