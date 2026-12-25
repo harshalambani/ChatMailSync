@@ -124,7 +124,26 @@ private fun compareWithArchive(repo: StateRepository, file: File, chatId: String
     val messages = parseFile(file, chatId).toList()
     if (messages.isEmpty()) return Verdict.UNREADABLE
     val found = archiveMatch(repo, chatId, messages, rows)
-    return if (found.matched >= MIN_LINK_MATCHES && found.matchedText * 2 >= found.window) Verdict.SAME else Verdict.DIFFERENT
+    if (found.matched >= MIN_LINK_MATCHES && found.matchedText * 2 >= found.window) return Verdict.SAME
+    // BUG-35: an older version may have filed this chat with day and month exchanged. Compare once more with the
+    // export as that version read it: only days up to 12, day and month exchanged.
+    val asBefore = matchedExchanged(chatId, messages, rows).values
+    if (asBefore.size < MIN_LINK_MATCHES) return Verdict.DIFFERENT
+    val range = archivedRange(rows)
+    val windowBefore = if (range == null) 0 else messages.count { m ->
+        val t = exchangedTimeText(m)
+        isText(m) && t != null && t >= range.first && t <= range.second
+    }
+    return if (asBefore.count { isText(it) } * 2 >= windowBefore) Verdict.SAME else Verdict.DIFFERENT
+}
+
+/**
+ * The first and last message time of [rows]. A row without a usable time (empty, see [StateRepository.archivedRows])
+ * does not count; null when no row has one.
+ */
+private fun archivedRange(rows: List<StateRepository.ArchivedRow>): Pair<String, String>? {
+    val times = rows.map { it.ts }.filter { it.isNotEmpty() }
+    return if (times.isEmpty()) null else times.min() to times.max()
 }
 
 /** How much of an export one chat's archive holds; [window] is the export's text messages inside the archived time range. */
@@ -133,20 +152,15 @@ internal class ArchiveMatch(val matched: Int, val matchedText: Int, val window: 
     fun isMostly(): Boolean = matched >= MIN_LINK_MATCHES && matchedText * 4 >= window * 3
 }
 
-/**
- * The one way to count it. A row without a usable time (empty, see [StateRepository.archivedRows]) does not set
- * the start or end of the range; with no usable time at all the window is empty.
- */
+/** The one way to count it. The range is [archivedRange]; with no usable time at all the window is empty. */
 internal fun archiveMatch(
     repo: StateRepository,
     chatId: String,
     messages: List<ParsedMessage>,
     rows: List<StateRepository.ArchivedRow>,
 ): ArchiveMatch {
-    val times = rows.map { it.ts }.filter { it.isNotEmpty() }
-    val first = times.minOrNull()
-    val last = times.maxOrNull()
-    val window = if (first == null || last == null) 0 else messages.count { isText(it) && it.timestampIso >= first && it.timestampIso <= last }
+    val range = archivedRange(rows)
+    val window = if (range == null) 0 else messages.count { isText(it) && it.timestampIso >= range.first && it.timestampIso <= range.second }
     val matches = matchedOldHashes(repo, chatId, messages, rows.map { it.hash }.toSet()).values
     return ArchiveMatch(matches.size, matches.count { isText(it) }, window)
 }

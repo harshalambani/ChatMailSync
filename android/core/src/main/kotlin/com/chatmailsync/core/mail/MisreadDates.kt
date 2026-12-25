@@ -196,3 +196,31 @@ internal fun findMisreadMessages(
     }
     return MisreadResult(flags, rowHashes, wrong, newestRight)
 }
+
+/**
+ * BUG-35: for a renamed chat. The export's messages whose fingerprint under [oldChatId] is in [rows] when the export
+ * is read the way an old version read it: only messages with a day of 12 or lower, day and month exchanged. Times are
+ * looked at first, so only what fits a stored time is hashed. Keyed by the stored fingerprint, like [matchedOldHashes].
+ * [LEGACY_CHAT_ID] is left out.
+ */
+internal fun matchedExchanged(
+    oldChatId: String,
+    messages: List<ParsedMessage>,
+    rows: List<StateRepository.ArchivedRow>,
+): Map<String, ParsedMessage> {
+    val out = LinkedHashMap<String, ParsedMessage>()
+    if (oldChatId == LEGACY_CHAT_ID || rows.isEmpty() || messages.isEmpty()) return out
+    val stored = HashSet<String>(rows.size * 2)
+    val rowSecs = LongSet(rows.size)
+    for (r in rows) {
+        stored.add(r.hash)
+        StoredTime.parse(r.ts)?.let { rowSecs.add(secondsOf(it)) }
+    }
+    for (m in messages) {
+        val swapped = exchangedDayAndMonth(m.timestamp) ?: continue
+        if (secondsOf(swapped) !in rowSecs) continue
+        val h = StateRepository.computeMessageHash(oldChatId, swapped.format(MISREAD_TS_FORMAT), m.sender, m.body, m.occurrence)
+        if (h in stored) out.putIfAbsent(h, m)
+    }
+    return out
+}

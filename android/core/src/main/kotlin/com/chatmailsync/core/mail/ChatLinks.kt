@@ -65,14 +65,18 @@ fun findLinkProposals(repo: StateRepository, file: File, info: ChatInfo): List<L
         // BUG-42: a greeting sent to several people is in all their chats, so two shared messages are enough only
         // for nearly the same name and for the shared legacy record.
         val twoAreEnough = c.chatId == LEGACY_CHAT_ID || nearlySameName(info.displayName, c.displayName)
-        if (found.matched >= MIN_LINK_MATCHES && (twoAreEnough || found.isMostly())) {
+        var matched = if (found.matched >= MIN_LINK_MATCHES && (twoAreEnough || found.isMostly())) found.matched else 0
+        // BUG-35: no proposal as read now; try the export as an old version read it (day and month exchanged). Two
+        // are enough there: this reading does not know renamed people, so a true match can be half only.
+        if (matched == 0) matched = matchedExchanged(c.chatId, messages, rows).size
+        if (matched >= MIN_LINK_MATCHES) {
             out.add(
                 LinkProposal(
                     newChatId = info.chatId,
                     newDisplayName = info.displayName,
                     oldChatId = c.chatId,
                     oldDisplayName = c.displayName,
-                    matched = found.matched,
+                    matched = matched,
                     kind = if (c.chatId == LEGACY_CHAT_ID) LinkKind.LEGACY else LinkKind.RENAME,
                     fileName = file.name,
                 ),
