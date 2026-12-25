@@ -95,8 +95,35 @@ class SyncManager(
     /** BUG-05: per export path, whether it waits on a rename question. Decided once per run. */
     private val heldCache = HashMap<String, Boolean>()
 
-    /** BUG-38: the plan for [file] if it was made under [chatId]; it is taken out of the cache either way. */
-    private fun takePlan(file: File, chatId: String): Planned? = prescanCache.remove(file.path)?.takeIf { it.chatId == chatId }
+    /**
+     * BUG-40: the chats an export of this run has been filed into (also a push that failed partway: it filed
+     * something), each with its mark from before the first of those exports (null when it had none). The pre-scan
+     * plans were made before the first file went out, so for a second export of such a chat the plan is out of
+     * date. Never filled in a dry run, which files nothing. Cleared at the start of a run.
+     */
+    private val markBeforeRun = HashMap<String, String?>()
+
+    /**
+     * BUG-38: the plan for [file] if it was made under [chatId]; it is taken out of the cache either way.
+     * BUG-40: no plan for a chat that an earlier export of this run was filed into: the file is planned afresh.
+     */
+    private fun takePlan(file: File, chatId: String): Planned? {
+        val plan = prescanCache.remove(file.path)
+        return if (chatId in markBeforeRun) null else plan?.takeIf { it.chatId == chatId }
+    }
+
+    /**
+     * BUG-40: the questions of this run whose "not held" answer was dropped, so that asking one of them is asking
+     * again. Such an answer needs more than a few shared messages (see [mostlyArchived]): the chats of one queue
+     * are compared with each other then, and a greeting sent to several people must not hold them.
+     */
+    private val askedAgain = HashSet<String>()
+
+    /** BUG-40: drops the "not held" answers; a file that is held stays held, and the others are asked again when their turn comes. */
+    private fun forgetNotHeld() {
+        askedAgain.addAll(heldCache.filterValues { !it }.keys)
+        heldCache.entries.removeIf { !it.value }
+    }
 
     /** The chat an export belongs to: its own id unless the user confirmed a rename. */
     private fun effectiveId(info: ChatInfo): String = repo.resolveChatId(info.chatId)
@@ -106,14 +133,21 @@ class SyncManager(
      * name and the user has not answered yet. Such a file is held in the inbox untouched: sending
      * it now would mail the whole history again under a second chat.
      */
-    private fun isHeld(file: File, info: ChatInfo): Boolean =
-        detectRenames && heldCache.getOrPut(file.path + "\u0000" + info.chatId) {
+    private fun isHeld(file: File, info: ChatInfo): Boolean {
+        val key = file.path + "\u0000" + info.chatId
+        return detectRenames && heldCache.getOrPut(key) {
             try {
-                findLinkProposals(repo, file, info).isNotEmpty()
+                val found = findLinkProposals(repo, file, info)
+                if (key in askedAgain && found.isNotEmpty()) {
+                    mostlyArchived(repo, file, info.chatId, found.map { it.oldChatId })
+                } else {
+                    found.isNotEmpty()
+                }
             } catch (_: Exception) {
                 false
             }
         }
+    }
 
     /**
      * The name to show for [info]: the export's own name, except an export still carrying the
@@ -187,6 +221,9 @@ class SyncManager(
         filesTotal = files.size
         emit(mapOf("type" to "files_total", "n" to filesTotal))
 
+        // BUG-40: what the pre-scan asks is asked for the first time, also when this manager runs again.
+        askedAgain.clear()
+
         // Local-only pre-scan (parse and dedup, no network) so the progress
         // screen can show one real percentage for the whole sync's workload.
         totalNewMessages = estimateTotalNewMessages(files, chatFilter)
@@ -195,13 +232,18 @@ class SyncManager(
 
         val stats = SyncStats()
         keptForGaps.clear()
+        markBeforeRun.clear()
 
         // Step 1: recover interrupted runs before starting new ones.
         val hadPending = repo.getPendingRuns().isNotEmpty()
         stats.chatsRecovered = recoverPending(stats)
         // BUG-31: the pre-scan plans were made before recovery sent anything. Whether recovery finished or failed partway, they are
         // stale now (a resend of what it delivered), so each file is planned again. With nothing to recover they are kept as they are.
-        if (hadPending) prescanCache.clear()
+        // BUG-40: so are the "not held" answers the pre-scan gave, because recovery filed messages of a chat that an export in the queue may share.
+        if (hadPending) {
+            prescanCache.clear()
+            forgetNotHeld()
+        }
 
         // Step 2: sync every file currently in the inbox.
         val inbox = listInboxFiles(inboxDir)
@@ -215,6 +257,8 @@ class SyncManager(
             if (isHeld(file, info)) {
                 // BUG-05: waits for the user's answer; left in the inbox, nothing sent.
                 stats.filesHeld += 1
+                // BUG-40: the pre-scan counted this file (it was not held then); its share is done for the progress bar.
+                priorMsgsDone += prescanCache.remove(file.path)?.takeIf { it.chatId == chatId }?.new?.size ?: 0
                 emit(mapOf("type" to "link_pending"))
                 continue
             }
@@ -329,7 +373,13 @@ class SyncManager(
         emit(mapOf("type" to "syncing", "name" to displayName))
         // Read before the work runs: parseOrCached() removes the entry.
         val planned = prescanCache[file.path]?.takeIf { it.chatId == chatId }?.new?.size ?: 0
+        val markBefore = baselineTs(chatId)
         syncFileCore(file, chatId, displayName, stats)
+        if (!dryRun) {
+            // BUG-40: later plans and "not held" answers of this run are out of date now; a file that is held stays held.
+            if (chatId !in markBeforeRun) markBeforeRun[chatId] = markBefore
+            forgetNotHeld()
+        }
         filesDone += 1
         // Messages accounted for, not messages delivered: a file that failed
         // its push still used up its share of the pre-scan total, so keying the
@@ -372,6 +422,9 @@ class SyncManager(
         if (!dryRun && !deferChat) recordChat(file, chatId, displayName)
 
         val lastTs = baselineTs(chatId)
+        // BUG-40: without gap detection nobody can be asked, so a second export of a chat is planned with the
+        // mark from before this run (the hash check removes what was filed); linked names keep the fresh mark.
+        val planTs = if (!detectGaps && chatId in markBeforeRun && !repo.hasAliases(chatId)) markBeforeRun[chatId] else lastTs
 
         // UX-19 (detection on only): an export with nothing new that still has unanswered gaps is left exactly
         // as it is: no run row, nothing sent, nothing deleted. It is parsed here, before a run row exists.
@@ -395,7 +448,7 @@ class SyncManager(
         }
 
         val planned = try {
-            peeked ?: takePlan(file, chatId) ?: parseAndFilter(file, chatId, lastTs)
+            peeked ?: takePlan(file, chatId) ?: parseAndFilter(file, chatId, planTs)
         } catch (exc: Exception) {
             val raw = exc.message.orEmpty()
             stats.filesFailed += 1

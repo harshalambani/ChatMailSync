@@ -147,6 +147,8 @@ class CoreApiGoldenParityTest {
 
         rec("progress_state_fresh", a.progressState(), ux16OverallEmpty)
         val events = mutableListOf<Map<String, Any?>>()
+        // BUG-40: the two made-up chats hold identical messages, which looks like a renamed chat; "not the same chat" here, as the Python twin never asks.
+        StateRepository({ StateRepository.now() }) { SqliteJdbcStateDb(a.paths.stateDbPath.absolutePath) }.declineChatLink("rohan_mehta", "meera_iyer")
         rec("sync_stats", a.sync(transport = CountingTransport(), onProgress = { events.add(HashMap(it)) }))
         rec("sync_events", events)
         rec("progress_state_after_sync", a.progressState(), ux16OverallEmpty)

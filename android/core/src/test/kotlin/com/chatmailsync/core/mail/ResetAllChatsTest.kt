@@ -22,13 +22,13 @@ class ResetAllChatsTest {
 
     private fun api(root: File) = CoreApi(root, { SqliteJdbcStateDb(it.absolutePath) })
 
-    private fun text(name: String, vararg days: Int) = days.joinToString("\n") { "%02d/03/25, 09:00 - %s: message %d".format(it, name, it) } + "\n"
+    private fun text(name: String, vararg days: Int, word: String = "message") = days.joinToString("\n") { "%02d/03/25, 09:00 - %s: %s %d".format(it, name, word, it) } + "\n"
 
     private fun twoChatApi(): Pair<CoreApi, CountingTransport> {
         val a = api(tmp.newFolder())
         a.paths.inboxDir.mkdirs()
         File(a.paths.inboxDir, "WhatsApp Chat with Meera Iyer.txt").writeText(text("Meera Iyer", 20, 21))
-        File(a.paths.inboxDir, "WhatsApp Chat with Rohan Mehta.txt").writeText(text("Rohan Mehta", 20, 21, 22))
+        File(a.paths.inboxDir, "WhatsApp Chat with Rohan Mehta.txt").writeText(text("Rohan Mehta", 20, 21, 22, word = "meeting")) // BUG-40: other texts, not a rename
         val t = CountingTransport()
         a.sync(transport = t)
         // The fake transport leaves the thread fields empty; seed them so clearing them is visible.
