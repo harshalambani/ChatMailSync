@@ -374,7 +374,7 @@ class Bug35MisreadChatTest {
     fun anOldAddUnderTheExchangedFingerprintIsSentOnceAlsoWithAnInterruptedRunOfTheOldVersion() {
         val e = Env()
         val all = days(3, 1..31)
-        e.seed(all.filter { it.day in listOf(1, 2, 4, 5) }, "2026-06-01T10:00:00")
+        e.seed(all.filter { it.day in listOf(1, 2, 3, 4, 5) }, "2026-06-01T10:00:00")
         e.seed(all.filter { it.day in listOf(6, 7, 8, 10, 11, 12) }, "2026-06-01T10:30:00", complete = false)
         answeredUnderExchanged(e, all.first { it.day == 9 }, StateRepository.GAP_ADD)
         e.now = syncClock
@@ -434,6 +434,27 @@ class Bug35MisreadChatTest {
         assertEquals(0, s.filesFailed)
     }
 
+    @Test
+    fun aLaterExportWithNoMisreadMessageLeftAsksAboutOlderNewMessagesInsteadOfDroppingThem() {
+        val e = Env()
+        val old = days(3, 1..12)
+        e.seed(old, "2026-06-01T10:00:00")
+        assertEquals("the old mark is still a date far ahead", "2026-12-03T09:00:00", old.last().oldTs)
+        val june = days(6, 20..28)
+        e.now = syncClock
+        e.write(june, dayFirst = false)
+        val s1 = e.sync(detect = true)
+        assertEquals("NEGATIVE: nothing is sent on its own", 0, s1.messagesSynced)
+        assertEquals("every new message is an open question", june.size, s1.gapsOpen)
+        assertTrue("the export stays in the queue", e.exists())
+        assertEquals(old.size, e.rows())
+        answerGaps(e.repo, e.inbox, null, chatId, add = true, includeMaybe = true)
+        val s2 = e.sync(detect = true)
+        assertEquals("after add they are sent, once", june.size, s2.messagesSynced)
+        assertEquals(old.size + june.size, e.rows())
+        assertFalse(e.exists())
+    }
+
     // ---- corrections: a wrong mark whose message is no longer in the export -----------------------
 
     @Test
@@ -449,13 +470,11 @@ class Bug35MisreadChatTest {
         assertEquals(0, e.sync().messagesSynced)
     }
 
-    private fun anyRow(ts: String, body: String, run: Long, end: String) = row(ts, body, run, end)
-
     @Test
     fun onlyTheRowsOfARunWithAnAcceptedMisreadMessageAreWrongDates() {
         val ms = listOf(1, 2, 4, 5, 6).map { msg(chatId, "2026-03-%02dT09:00:00".format(it), rohan, "m$it") }
-        val misreadRows = listOf(1, 2, 4, 5, 6, 7).map { anyRow("2026-%02d-03T09:00:00".format(it), "m$it", 2, "2026-06-01T10:00:00") }
-        val honestRow = anyRow("2026-02-04T09:00:00", "other", 1, "2026-02-05T10:00:00")
+        val misreadRows = listOf(1, 2, 4, 5, 6, 7).map { row("2026-%02d-03T09:00:00".format(it), "m$it", 2, "2026-06-01T10:00:00") }
+        val honestRow = row("2026-02-04T09:00:00", "other", 1, "2026-02-05T10:00:00")
         val r = findMisreadMessages(chatId, ms, misreadRows + honestRow)
         assertEquals(5, r.count)
         assertTrue("the row of the 7th, whose message is gone", "2026-07-03T09:00:00" in r.wrongTimes)
