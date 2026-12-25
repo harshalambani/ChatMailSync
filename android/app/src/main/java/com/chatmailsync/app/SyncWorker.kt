@@ -595,7 +595,7 @@ internal fun exportsKeptLine(filesFailed: Int, filesUnreadable: Int = 0): String
  */
 internal fun unreadableDatesLine(u: UnreadableDates, dryRun: Boolean = false): String? {
     if (u.messages <= 0) return null
-    val first = "${u.messages} of ${u.total} message${if (u.messages == 1) "" else "s"} could not be read."
+    val first = "${u.messages} of ${u.total} messages could not be read."
     if (dryRun) return first
     val moved = (u.exports - u.inQueue).coerceAtLeast(0)
     val parts = mutableListOf(first)
@@ -619,7 +619,7 @@ internal fun syncNotificationText(
     dryRun: Boolean = false,
 ): String {
     val base = "$label — $messagesSynced message(s) synced"
-    val parts = listOfNotNull(unreadableDatesLine(unreadableDates, dryRun), exportsKeptLine(filesFailed, filesUnreadable))
+    val parts = listOfNotNull(exportsKeptLine(filesFailed, filesUnreadable), unreadableDatesLine(unreadableDates, dryRun))
     if (parts.isEmpty()) return base
     return "$base; ${parts.joinToString("; ")}"
 }

@@ -21,7 +21,7 @@ class Bug35ResultTextTest {
     }
 
     @Test
-    fun oneMessageUsesTheSingular() {
+    fun theWordFollowsTheTotalSoItIsAlwaysMessages() {
         assertEquals(
             "1 of 600 messages could not be read. The export was kept: $cannotBeRead.",
             unreadableDatesLine(UnreadableDates(1, 600, 1, 0)),
@@ -52,6 +52,15 @@ class Bug35ResultTextTest {
     @Test
     fun nothingUnreadableMeansNoLine() {
         assertNull(unreadableDatesLine(UnreadableDates.NONE))
+    }
+
+    @Test
+    fun bothPartsAreJoinedWithoutAStrayFullStop() {
+        val text = syncNotificationText("Sync complete", 230, 1, 0, UnreadableDates(370, 600, 1, 0))
+        assertTrue(text, !text.contains(".;"))
+        val kept = text.indexOf("kept")
+        assertTrue(text, text.indexOf("370 of 600 messages") > kept)
+        assertTrue(text, text.endsWith("\"Cannot be read\" on Home."))
     }
 
     @Test
