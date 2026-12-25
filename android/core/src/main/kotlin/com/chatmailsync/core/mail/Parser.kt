@@ -298,7 +298,8 @@ private fun logParseAnomalies(
 /**
  * Parse a WhatsApp export filename into (chat_id, display_name). Twin of
  * `parser.py:extract_chat_info`. Handles Android (`WhatsApp Chat with
- * Name.txt`) and iOS (`Name.txt`).
+ * Name.txt`) and iOS (`Name.txt`). Unlike the Python twin, only a short number (one to three digits)
+ * in brackets at the end is dropped as a file copy; a year such as "(2024)" stays part of the name (BUG-38).
  */
 fun extractChatInfo(filename: String): ChatInfo {
     val stem = pathStem(filename)
@@ -330,6 +331,17 @@ fun extractChatInfo(filename: String): ChatInfo {
 }
 
 /**
+ * The name as versions up to 3.0.9 read it: without a number of any length in brackets at the end.
+ * Null when the name has no such number or nothing is left without it.
+ */
+internal fun nameWithoutAnyCounter(displayName: String): String? {
+    val matcher = ANY_TRAILING_COUNTER_RE.matcher(displayName)
+    if (!matcher.find()) return null
+    val stripped = pythonStrip(matcher.replaceAll(""))
+    return stripped.ifEmpty { null }
+}
+
+/**
  * The ASCII part of a chat's id rule: ASCII letters and digits only, spaces collapsed to underscores.
  * Empty when the name has no ASCII letter or digit. Shared by [extractChatInfo] and the chat identity
  * check, so both read the rule from one place.
@@ -350,6 +362,10 @@ internal fun nameDerivedChatId(displayName: String): String {
 }
 
 private val TRAILING_COUNTER_RE: Pattern =
+    pyPattern("\\s*\\([0-9]{1,3}\\)$")
+
+/** The rule up to 3.0.9: a number of any length in brackets at the end. */
+private val ANY_TRAILING_COUNTER_RE: Pattern =
     pyPattern("\\s*\\([0-9]+\\)$")
 private val NON_ASCII_ALNUM_RE: Pattern =
     pyPattern("[^a-z0-9\\s]")

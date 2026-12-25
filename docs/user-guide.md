@@ -765,7 +765,7 @@ first.
 
 ### Q. Two different chats ended up in one mailbox folder. Why, and what can I do?
 
-**A.** Versions up to 3.0.9 told chats apart only by the Latin letters and digits in their names. Two chats whose names differ only in an emoji, or in letters of another script such as Hindi, were taken for one chat. Newer versions keep them apart. If an export could be a renamed chat, the app asks "Is this the same chat?". Chats that were already filed together stay together. To separate them, open that chat, use Reset, clear its old mailbox folder as the app asks, and share a fresh export of each chat.
+**A.** Versions up to 3.0.9 told chats apart only by the Latin letters and digits in their names. Two chats whose names differ only in an emoji, in letters of another script such as Hindi, or in a year in brackets such as (2024), were taken for one chat. Newer versions keep them apart. Only a short number at the end, such as (1) or (12), is still read as a second copy of the same file, so two chats that differ only in that are filed together: give one of them another name in WhatsApp before you export it. If an export could be a renamed chat, the app asks "Is this the same chat?". Chats that were already filed together stay together. To separate them, open that chat, use Reset, clear its old mailbox folder as the app asks, and share a fresh export of each chat.
 
 ---
 

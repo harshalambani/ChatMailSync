@@ -67,23 +67,59 @@ private fun decide(repo: StateRepository, file: File, plain: ChatInfo): ChatInfo
     val ownInfo = ChatInfo(own, plain.displayName)
     if (repo.getChat(own) != null || repo.isAlias(own)) return ownInfo
 
-    val holder = repo.getChat(repo.resolveChatId(plain.chatId)) ?: return plain
+    val holder = repo.getChat(repo.resolveChatId(plain.chatId))
+        ?: return olderRecord(repo, file, plain, own) ?: plain
     if (nameKey(plain.displayName) == nameKey(holder.displayName)) return plain
     // After a confirmed rename the record carries the new name; an export under the old name is the same chat.
-    if (asciiChatId(holder.displayName) != plain.chatId) return plain
+    // A record that only took over a name with a year ("Goa Trip (2024)" under "goa_trip") is no rename: the messages decide.
+    if (asciiChatId(holder.displayName) != plain.chatId && !tookOverName(holder, plain)) return plain
 
-    // The messages decide.
-    val rows = repo.archivedRows(holder.chatId)
-    if (rows.isEmpty()) return ownInfo
-    val messages = parseFile(file, holder.chatId).toList()
-    if (messages.isEmpty()) return plain
+    return when (compareWithArchive(repo, file, holder.chatId)) {
+        Verdict.SAME, Verdict.UNREADABLE -> plain
+        Verdict.NO_ARCHIVE, Verdict.DIFFERENT -> olderRecord(repo, file, plain, own) ?: ownInfo
+    }
+}
+
+/** True when [holder] is filed under [plain]'s id only because it was given a longer name that ends in a year. */
+private fun tookOverName(holder: Chat, plain: ChatInfo): Boolean {
+    val short = nameWithoutAnyCounter(holder.displayName) ?: return false
+    return asciiChatId(short) == plain.chatId
+}
+
+/**
+ * Versions up to 3.0.9 read a number in brackets at the end of any length as a file copy, so the chat
+ * "Goa Trip (2024)" was filed as "Goa Trip" (id `goa_trip`). The record such a version made for [plain],
+ * when it is certain to be the same chat, with the full name so that the record takes it; else null.
+ */
+private fun olderRecord(repo: StateRepository, file: File, plain: ChatInfo, own: String): ChatInfo? {
+    val short = nameWithoutAnyCounter(plain.displayName) ?: return null
+    val shortId = asciiChatId(short).ifEmpty { nameDerivedChatId(short) }
+    if (shortId == LEGACY_CHAT_ID || shortId == plain.chatId) return null
+    val record = repo.getChat(repo.resolveChatId(shortId)) ?: return null
+    val found = ChatInfo(record.chatId, plain.displayName)
+    if (nameKey(record.displayName) == nameKey(plain.displayName)) return found
+    if (repo.isLinkDeclined(plain.chatId, record.chatId) || repo.isLinkDeclined(own, record.chatId)) return null
+    return when (compareWithArchive(repo, file, record.chatId)) {
+        Verdict.NO_ARCHIVE -> if (nameKey(record.displayName) == nameKey(short)) found else null
+        Verdict.SAME -> found
+        Verdict.DIFFERENT, Verdict.UNREADABLE -> null
+    }
+}
+
+private enum class Verdict { NO_ARCHIVE, UNREADABLE, SAME, DIFFERENT }
+
+/** The messages decide: the export is the chat [chatId] when at least two match and at least half of the text inside its archived time range. */
+private fun compareWithArchive(repo: StateRepository, file: File, chatId: String): Verdict {
+    val rows = repo.archivedRows(chatId)
+    if (rows.isEmpty()) return Verdict.NO_ARCHIVE
+    val messages = parseFile(file, chatId).toList()
+    if (messages.isEmpty()) return Verdict.UNREADABLE
     val first = rows.minOf { it.ts }
     val last = rows.maxOf { it.ts }
     val window = messages.count { isText(it) && it.timestampIso >= first && it.timestampIso <= last }
-    val matches = matchedOldHashes(repo, holder.chatId, messages, rows.map { it.hash }.toSet()).values
+    val matches = matchedOldHashes(repo, chatId, messages, rows.map { it.hash }.toSet()).values
     val matchedText = matches.count { isText(it) }
-    val same = matches.size >= MIN_LINK_MATCHES && matchedText * 2 >= window
-    return if (same) plain else ownInfo
+    return if (matches.size >= MIN_LINK_MATCHES && matchedText * 2 >= window) Verdict.SAME else Verdict.DIFFERENT
 }
 
 private fun isText(m: ParsedMessage): Boolean = m.attachmentFilename.isNullOrEmpty()

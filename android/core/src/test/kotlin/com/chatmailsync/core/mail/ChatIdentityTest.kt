@@ -397,4 +397,222 @@ class ChatIdentityTest {
         assertNotNull(e.repo.getChat("office"))
         assertFalse(e.repo.listChats().any { it.chatId.startsWith("office_") })
     }
+
+    // ---- BUG-38, second commit: a year in brackets is part of the name ------
+
+    private val goa = "Goa Trip"
+    private val goa24 = "Goa Trip (2024)"
+    private val goa25 = "Goa Trip (2025)"
+
+    /** The record version 3.0.9 filed "Goa Trip (2024)" under: the plain name, `goa_trip`, holding [files]. */
+    private fun Env.olderRecord(vararg files: File) = mixedRecord("goa_trip", goa, *files)
+
+    @Test
+    fun aYearInBracketsStaysInTheNameAndAShortNumberIsAFileCopy() {
+        val table = listOf(
+            "WhatsApp Chat with Goa Trip (2024).txt" to ("goa_trip_2024" to "Goa Trip (2024)"),
+            "WhatsApp Chat with Goa Trip (2024) (1).txt" to ("goa_trip_2024" to "Goa Trip (2024)"),
+            "WhatsApp Chat with Goa Trip (1).txt" to ("goa_trip" to "Goa Trip"),
+            "WhatsApp Chat with Goa Trip (12).txt" to ("goa_trip" to "Goa Trip"),
+            "WhatsApp Chat with Goa Trip (123).txt" to ("goa_trip" to "Goa Trip"),
+            "WhatsApp Chat with Flat (1203).txt" to ("flat_1203" to "Flat (1203)"),
+        )
+        for ((file, want) in table) {
+            val got = extractChatInfo(file)
+            assertEquals(file, want, got.chatId to got.displayName)
+        }
+    }
+
+    @Test
+    fun twoYearsInOneRunStayTwoChats() {
+        val e = Env()
+        e.chat(goa24, "alpha", 1..6)
+        e.chat(goa25, "beta", 1..6)
+        assertEquals(0, e.sync().filesHeld)
+        assertTwoSeparateChats(e, 6)
+        assertEquals(setOf("goa_trip_2024", "goa_trip_2025"), e.repo.listChats().map { it.chatId }.toSet())
+    }
+
+    @Test
+    fun twoYearsInTwoRunsStayTwoChats() {
+        val e = Env()
+        e.chat(goa24, "alpha", 1..6)
+        e.sync()
+        e.chat(goa25, "beta", 1..6)
+        assertEquals(0, e.sync().filesHeld)
+        assertTwoSeparateChats(e, 6)
+    }
+
+    @Test
+    fun aRecordFiledByAnOlderVersionContinuesUnderTheLongerName() {
+        val e = Env()
+        e.olderRecord(e.chat(goa, "alpha", 1..6, dir = e.scratch))
+        val f = e.chat(goa24, "alpha", 1..8)
+        assertEquals("goa_trip", chatInfoFor(e.repo, f).chatId)
+        assertEquals(0, e.proposals().size)
+        val s = e.sync()
+        assertEquals("no question", 0, s.filesHeld)
+        assertEquals("one record", 1, e.repo.listChats().size)
+        assertEquals("only the new messages go out", 2, e.transport.inserted.size)
+        assertEquals(goa24, e.repo.getChat("goa_trip")!!.displayName)
+        assertEquals("the folder takes the name with the year", 1, e.transport.renameCalls.size)
+        // The next export is found by its name.
+        e.chat(goa24, "alpha", 1..9)
+        assertEquals("goa_trip", chatInfoFor(e.repo, File(e.inbox, "WhatsApp Chat with $goa24.txt")).chatId)
+        assertEquals(0, e.sync().filesHeld)
+        assertEquals(1, e.repo.listChats().size)
+        assertEquals(3, e.transport.inserted.size)
+    }
+
+    @Test
+    fun anotherYearWithNothingInCommonIsAChatOfItsOwnAndTheFirstYearGoesOnInTheOldRecord() {
+        val e = Env()
+        e.olderRecord(e.chat(goa, "alpha", 1..6, dir = e.scratch))
+        e.chat(goa25, "beta", 1..6)
+        val s = e.sync()
+        assertEquals(0, s.filesHeld)
+        assertEquals(2, e.repo.listChats().size)
+        assertEquals(6, e.repo.countArchivedMessages("goa_trip_2025"))
+        assertEquals(6, e.transport.inserted.size)
+        val f = e.chat(goa24, "alpha", 1..8)
+        assertEquals("goa_trip", chatInfoFor(e.repo, f).chatId)
+        assertEquals(0, e.sync().filesHeld)
+        assertEquals(2, e.repo.listChats().size)
+        assertEquals(6 + 2, e.transport.inserted.size)
+    }
+
+    @Test
+    fun aRecordMixedFromBothYearsGoesOnForBothWithoutAQuestion() {
+        val e = Env()
+        val a = e.chat(goa, "alpha", 1..6, dir = e.scratch)
+        val b = e.export("b.txt", (1..6).associateWith { "beta $it" }, dir = e.scratch)
+        e.olderRecord(a, b)
+        e.chat(goa24, "alpha", 1..8)
+        e.chat(goa25, "beta", 1..8)
+        val s = e.sync()
+        assertEquals(0, s.filesHeld)
+        assertEquals("still one record", 1, e.repo.listChats().size)
+        assertEquals("only the two new messages of each export go out", 4, e.transport.inserted.size)
+        assertEquals(12 + 4, e.repo.countArchivedMessages("goa_trip"))
+    }
+
+    @Test
+    fun aResetRecordThenBothYearsGivesTwoCompleteChats() {
+        val e = Env()
+        val a = e.chat(goa, "alpha", 1..6, dir = e.scratch)
+        val b = e.export("b.txt", (1..6).associateWith { "beta $it" }, dir = e.scratch)
+        e.olderRecord(a, b)
+        e.repo.resetChat("goa_trip", confirmedMailboxCleared = true)
+        e.chat(goa24, "alpha", 1..6)
+        e.chat(goa25, "beta", 1..6)
+        assertEquals(0, e.sync().filesHeld)
+        assertTwoSeparateChats(e, 6)
+    }
+
+    private fun almostSameYear(e: Env): File {
+        e.olderRecord(e.chat(goa, "alpha", 1..10, dir = e.scratch))
+        return e.export("WhatsApp Chat with $goa25.txt", (1..10).associateWith { if (it <= 2) "alpha $it" else "beta $it" })
+    }
+
+    @Test
+    fun twoOfTenMessagesTheSameIsHeldWithOneQuestion() {
+        val e = Env()
+        almostSameYear(e)
+        val s = e.sync()
+        assertEquals(1, s.filesHeld)
+        assertEquals(0, e.transport.inserted.size)
+        val p = e.proposals().single()
+        assertEquals("goa_trip", p.oldChatId)
+        assertEquals(2, p.matched)
+    }
+
+    @Test
+    fun yesJoinsTheOlderRecordWithoutSendingTwice() {
+        val e = Env()
+        val f = almostSameYear(e)
+        val p = e.proposals().single()
+        applyLink(e.repo, p, f)
+        e.sync()
+        assertTrue(e.repo.isAlias(p.newChatId))
+        assertEquals(1, e.repo.listChats().size)
+        assertEquals(1, e.transport.inserted.size)
+        assertEquals(0, e.proposals().size)
+    }
+
+    @Test
+    fun noGivesAChatOfItsOwnIsNotAskedAgainAndNeverOverruled() {
+        val e = Env()
+        almostSameYear(e)
+        val p = e.proposals().single()
+        declineLink(e.repo, p)
+        assertEquals(0, e.sync().filesHeld)
+        assertEquals(2, e.repo.listChats().size)
+        assertEquals(10, e.repo.countArchivedMessages(p.newChatId))
+        // A later export that matches more of the older chat is still not joined.
+        e.export("WhatsApp Chat with $goa25.txt", (1..12).associateWith { if (it <= 6) "alpha $it" else "beta $it" })
+        assertEquals(0, e.sync().filesHeld)
+        assertEquals(2, e.repo.listChats().size)
+        assertEquals(0, e.proposals().size)
+    }
+
+    @Test
+    fun aChatCalledJustGoaTripIsNotMixedIntoTheChatThatTookOverTheName() {
+        val e = Env()
+        e.olderRecord(e.chat(goa, "alpha", 1..6, dir = e.scratch))
+        e.chat(goa24, "alpha", 1..8)
+        e.sync()
+        assertEquals(goa24, e.repo.getChat("goa_trip")!!.displayName)
+        val f = e.chat(goa, "gamma", 1..6)
+        assertNotEquals("goa_trip", chatInfoFor(e.repo, f).chatId)
+        assertEquals(0, e.sync().filesHeld)
+        assertEquals(2, e.repo.listChats().size)
+        assertEquals(2 + 6, e.transport.inserted.size)
+    }
+
+    @Test
+    fun aNameInAnotherScriptWithAYearGoesOnInTheRecordFiledUnderItsNameDerivedId() {
+        val e = Env()
+        val name = "\u0930\u093e\u0939\u0941\u0932"
+        val oldId = nameDerivedChatId(name)
+        e.mixedRecord(oldId, name, e.chat(name, "alpha", 1..6, dir = e.scratch))
+        val f = e.chat("$name (2024)", "alpha", 1..8)
+        assertEquals(oldId, chatInfoFor(e.repo, f).chatId)
+        assertEquals(0, e.sync().filesHeld)
+        assertEquals(1, e.repo.listChats().size)
+        assertEquals(2, e.transport.inserted.size)
+    }
+
+    @Test
+    fun twoNamesInAnotherScriptWithTheSameYearStayTwoChats() {
+        val e = Env()
+        e.chat("$rahul (2024)".replace(" (Office)", ""), "alpha", 1..6)
+        e.chat("$priya (2024)".replace(" (Office)", ""), "beta", 1..6)
+        assertEquals(0, e.sync().filesHeld)
+        assertTwoSeparateChats(e, 6)
+    }
+
+    @Test
+    fun previewLinkScanAndGapScanAgreeWithTheSyncForTheYearCases() {
+        val root = tmp.newFolder("api2")
+        val api = CoreApi(root, { SqliteJdbcStateDb(it.absolutePath) }, { null })
+        api.paths.inboxDir.mkdirs()
+        val e = Env()
+        e.chat(goa, "alpha", 1..6, dir = api.paths.inboxDir)
+        api.sync(transport = e.transport)
+        val dbPath = api.paths.stateDbPath.absolutePath
+        val repo = StateRepository(clock = { SyncTestSupport.FROZEN_NOW }) { SqliteJdbcStateDb(dbPath) }
+        repo.setChatCutoff("goa_trip", "2025-02-01")
+        val same = e.chat(goa24, "alpha", 1..8, dir = e.scratch)
+        val other = e.chat(goa25, "beta", 1..6, dir = e.scratch)
+        assertEquals("the same chat keeps its start date", "2025-02-01", api.preview(same.absolutePath)["cutoff_date"])
+        assertEquals("another chat does not inherit it", null, api.preview(other.absolutePath)["cutoff_date"])
+        File(e.scratch, same.name).copyTo(File(api.paths.inboxDir, same.name))
+        File(e.scratch, other.name).copyTo(File(api.paths.inboxDir, other.name))
+        assertEquals(0, scanLinkProposals(repo, api.paths.inboxDir).size)
+        assertEquals(0, listGapQuestions(repo, api.paths.inboxDir).size)
+        val before = e.transport.inserted.size
+        api.sync(transport = e.transport)
+        assertEquals(0, api.lastSyncFilesHeld)
+        assertEquals(before + 2 + 6, e.transport.inserted.size)
+    }
 }
