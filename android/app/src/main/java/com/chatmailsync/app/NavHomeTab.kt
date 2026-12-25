@@ -94,7 +94,7 @@ internal fun NavGraphBuilder.homeTabRoutes(
             onOpenQueue = { navController.navigate("queue") },
             onOpenBackup = { navController.navigate("backupRestore") },
             meLabel = homeMeDisplay.label,
-            meColor = homeMeDisplay.color,
+            meSource = homeMeDisplay.source,
             meDescription = selfSenderContentDescription(selfSender.selfSenderSource, selfSender.selfSenderName),
             onMeClick = { navController.navigate("me") },
             lastBackupAt = lastBackupAt,

@@ -89,14 +89,13 @@ object ConnectionState {
 }
 
 /**
- * The dot's colour on the navy masthead, and the words beside it.
+ * The dot's colour on the navy masthead of the light theme, and the words beside it.
  *
  * These are the palette's own colours, taken from the *dark* scheme rather
- * than the light one: the band is postmark blue whatever the system theme is,
- * so the dot is always drawn on a dark ground and needs the same treatment a
- * dark theme gives it. ArchiveGreen (#3F6B52) on #2E4374 is barely a colour -
- * #9FCBB2 is that same green, and is already the theme's `tertiary` in dark
- * mode. Same story for the red, which is the dark scheme's `error`.
+ * than the light one, because this band is dark. ArchiveGreen (#3F6B52) on
+ * #2E4374 is barely a colour - #9FCBB2 is that same green, and is already the
+ * theme's `tertiary` in dark mode. Same story for the red, which is the dark
+ * scheme's `error`. The dark theme's band is light blue and takes [dotColorOn].
  */
 val ConnectionStatus.dotColor: Color
     get() = when (this) {
@@ -104,6 +103,19 @@ val ConnectionStatus.dotColor: Color
         ConnectionStatus.UNVERIFIED -> Color(0xFFE3B872)
         ConnectionStatus.FAILED -> Color(0xFFF2B8B2)
         ConnectionStatus.NONE -> Color(0xFF93A8D6)
+    }
+
+/** UX-24: the dot's colour on the band that is there; [barIsLight] comes from the band's own colour. */
+fun ConnectionStatus.dotColorOn(barIsLight: Boolean): Color =
+    if (!barIsLight) {
+        dotColor
+    } else {
+        when (this) {
+            ConnectionStatus.OK -> Color(0xFF14432C)
+            ConnectionStatus.UNVERIFIED -> Color(0xFF4A3000)
+            ConnectionStatus.FAILED -> Color(0xFF6B1712)
+            ConnectionStatus.NONE -> Color(0xFF33405C)
+        }
     }
 
 /**

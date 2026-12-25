@@ -47,7 +47,7 @@ private val Oxblood = Color(0xFF8C2F2A)
 // theme role so screens stop hardcoding one-off greens for "OK" indicators.
 private val ArchiveGreen = Color(0xFF3F6B52)
 
-private val QuietArchiveLight = lightColorScheme(
+internal val QuietArchiveLight = lightColorScheme(
     primary = PostmarkBlue,
     onPrimary = Color.White,
     primaryContainer = Color(0xFFDDE4F0),
@@ -106,7 +106,7 @@ private val QuietArchiveLight = lightColorScheme(
     inverseOnSurface = Color(0xFFF1F2EE),
 )
 
-private val QuietArchiveDark = darkColorScheme(
+internal val QuietArchiveDark = darkColorScheme(
     primary = PostmarkBlueLight,
     onPrimary = Color(0xFF16233F),
     primaryContainer = PostmarkBlue,

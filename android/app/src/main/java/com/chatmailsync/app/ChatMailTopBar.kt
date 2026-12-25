@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -128,6 +129,12 @@ private fun BackAffordance(label: String, onBack: () -> Unit) {
 val LocalConnectionPillAction = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /**
+ * UX-24: whether the masthead's own colour is a light one. The bar's colour decides, not the system's
+ * theme setting: the app has a theme setting of its own.
+ */
+internal fun barIsLight(bar: Color): Boolean = bar.luminance() > 0.18f
+
+/**
  * The connection pill: a coloured dot and two words, at the right-hand end of
  * the masthead.
  *
@@ -172,7 +179,7 @@ private fun ConnectionPill(status: ConnectionStatus) {
             modifier = Modifier
                 .size(8.dp)
                 .clip(CircleShape)
-                .background(status.dotColor),
+                .background(status.dotColorOn(barIsLight(MaterialTheme.colorScheme.primary))),
         )
         Text(
             status.label,
@@ -190,13 +197,14 @@ private fun ConnectionPill(status: ConnectionStatus) {
  * Its own >=48dp tap target, not a caption squeezed under the title -- this
  * is the same information Settings used to be the only place to find, so it
  * earns a real touch target rather than a label that merely happens to be
- * clickable. [label] and [color] come from [selfSenderDisplay], and
+ * clickable. [label] and [source] come from [selfSenderDisplay], and
  * [description] from [selfSenderContentDescription] -- the two places that
  * derive them, so this row never re-derives the colour or spoken language on
  * its own.
  */
 @Composable
-private fun MeRow(label: String, color: Color, description: String, onClick: () -> Unit) {
+private fun MeRow(label: String, source: SelfSenderSource, description: String, onClick: () -> Unit) {
+    val color = source.headerColor(barIsLight(MaterialTheme.colorScheme.primary))
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -253,8 +261,8 @@ fun ChatMailTopBar(
     // reason the mark steps aside.
     showMe: Boolean = false,
     meLabel: String = "",
-    meColor: Color = Color.Unspecified,
-    // The spoken counterpart of meLabel/meColor -- from
+    meSource: SelfSenderSource = SelfSenderSource.UNKNOWN,
+    // The spoken counterpart of meLabel/meSource -- from
     // selfSenderContentDescription(), the same single source the caller
     // already uses for the label and colour, so this row and Settings' row
     // never drift into saying this two different ways.
@@ -344,7 +352,7 @@ fun ChatMailTopBar(
                         }
                         if (showConnection) ConnectionPill(ConnectionState.current)
                     }
-                    if (meVisible) MeRow(meLabel, meColor, meDescription, onMeClick!!)
+                    if (meVisible) MeRow(meLabel, meSource, meDescription, onMeClick!!)
                 }
             }
         },
