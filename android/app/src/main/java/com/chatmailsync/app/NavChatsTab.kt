@@ -27,7 +27,7 @@ internal fun NavGraphBuilder.chatsTabRoutes(
             // either place lands in the same inbox.
             onImportChat = { a.pickFile.launch(arrayOf("*/*")) },
             meLabel = chatsMeDisplay.label,
-            meColor = chatsMeDisplay.color,
+            meSource = chatsMeDisplay.source,
             meDescription = selfSenderContentDescription(selfSender.selfSenderSource, selfSender.selfSenderName),
             onMeClick = { navController.navigate("me") },
             syncInProgress = anySyncRunning,

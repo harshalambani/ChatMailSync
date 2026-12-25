@@ -211,7 +211,7 @@ fun SettingsScreen(
                 title = "Settings",
                 showMe = true,
                 meLabel = meDisplay.label,
-                meColor = meDisplay.color,
+                meSource = meDisplay.source,
                 meDescription = selfSenderContentDescription(selfSenderSource, selfSenderName),
                 onMeClick = onOpenMe,
             )

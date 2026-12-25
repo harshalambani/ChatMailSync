@@ -58,16 +58,17 @@ fun shouldRefreshSelfSender(liveStamp: String?, shownStamp: String): Boolean =
  * later screen that repeats it. One place, so a fourth spot never re-derives
  * this slightly differently from the other three.
  */
-data class SelfSenderDisplay(val label: String, val color: Color)
+data class SelfSenderDisplay(val label: String, val color: Color, val source: SelfSenderSource)
 
 /**
  * The colour half of [SelfSenderDisplay], on its own because a chip that only
  * needs the colour (the state pill on the Me screen, its own label already
  * fixed) would otherwise have to build a label it throws away.
  *
- * Fixed values, not MaterialTheme roles: this reads the same on the navy
- * masthead band and on a light screen surface, which no single theme colour
- * does in both places at once.
+ * Fixed values, not MaterialTheme roles. These are the colours for the navy
+ * masthead band of the light theme and for the chip on the Me screen, which
+ * paints them as a background under black text in both themes. The dark
+ * theme's band is light, so the masthead takes [headerColor] instead.
  *  - [SelfSenderSource.LEARNED] -- an off-white that reads as white on the
  *    navy band and as a muted grey on a light surface. Calm: the app worked
  *    this out on its own and it is happy with the answer.
@@ -87,6 +88,20 @@ val SelfSenderSource.color: Color
     }
 
 /**
+ * UX-24: the colour of the name on the masthead. [barIsLight] comes from the band's own colour (see
+ * [barIsLight]): the dark theme's band is light blue, where the colours of [color] cannot be read.
+ */
+fun SelfSenderSource.headerColor(barIsLight: Boolean): Color = if (!barIsLight) {
+    color
+} else {
+    when (this) {
+        SelfSenderSource.LEARNED -> Color(0xFF2A3245)
+        SelfSenderSource.UNKNOWN -> Color(0xFF561713)
+        SelfSenderSource.OVERRIDE -> Color(0xFF4A3000)
+    }
+}
+
+/**
  * Builds the full [SelfSenderDisplay] from the raw fields
  * `CoreApi.getSelfSender()` returns.
  *
@@ -101,7 +116,7 @@ fun selfSenderDisplay(source: String?, name: String?): SelfSenderDisplay {
         SelfSenderSource.LEARNED, SelfSenderSource.OVERRIDE -> name ?: ""
         SelfSenderSource.UNKNOWN -> "Me: not known yet"
     }
-    return SelfSenderDisplay(label, resolved.color)
+    return SelfSenderDisplay(label, resolved.color, resolved)
 }
 
 // A LEARNED/OVERRIDE source that names no one isn't actually a known state --

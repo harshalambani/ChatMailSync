@@ -213,7 +213,7 @@ fun ChatsListScreen(
     // selfSenderDisplay() in MainActivity, so this screen just displays
     // them rather than re-deriving the colour language itself.
     meLabel: String = "",
-    meColor: Color = Color.Unspecified,
+    meSource: SelfSenderSource = SelfSenderSource.UNKNOWN,
     meDescription: String = "",
     onMeClick: () -> Unit = {},
     syncInProgress: Boolean = false,
@@ -358,7 +358,7 @@ fun ChatsListScreen(
                 title = "Chats",
                 showMe = true,
                 meLabel = meLabel,
-                meColor = meColor,
+                meSource = meSource,
                 meDescription = meDescription,
                 onMeClick = onMeClick,
                 actions = {

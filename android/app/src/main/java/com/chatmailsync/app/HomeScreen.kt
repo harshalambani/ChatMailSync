@@ -251,7 +251,7 @@ fun HomeScreen(
     // selfSenderDisplay() in MainActivity, so this screen just displays
     // them rather than re-deriving the colour language itself.
     meLabel: String = "",
-    meColor: Color = Color.Unspecified,
+    meSource: SelfSenderSource = SelfSenderSource.UNKNOWN,
     meDescription: String = "",
     onMeClick: () -> Unit = {},
     // The one-time "the app worked out who you are" card -- null/blank
@@ -305,7 +305,7 @@ fun HomeScreen(
                 subtitle = "Private mail archive",
                 showMe = true,
                 meLabel = meLabel,
-                meColor = meColor,
+                meSource = meSource,
                 meDescription = meDescription,
                 onMeClick = onMeClick,
             )
