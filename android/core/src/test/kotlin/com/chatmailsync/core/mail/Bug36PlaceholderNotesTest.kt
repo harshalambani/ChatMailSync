@@ -69,6 +69,24 @@ class Bug36PlaceholderNotesTest {
         }
     }
 
+    private fun assertFiledAsOrdinaryMessage(body: String) {
+        assertEquals(listOf(body), parse(line(20, "09:00", meera, body)).map { it.body })
+        val e = Env()
+        e.put(line(20, "09:00", meera, body))
+        assertEquals(1, e.sync().messagesSynced)
+        assertEquals(1, e.sent())
+    }
+
+    @Test
+    fun aMessageThatApologisesForAMissedVoiceCallIsFiled() {
+        assertFiledAsOrdinaryMessage("Sorry, I just saw your missed voice call. The keys are under the mat")
+    }
+
+    @Test
+    fun aQuestionAboutADeletedMessageIsFiled() {
+        assertFiledAsOrdinaryMessage("why does it say this message was deleted?")
+    }
+
     @Test
     fun aNoteWithACaptionIsKeptWithItsTextWordForWord() {
         val got = parse(
