@@ -29,7 +29,7 @@ class Bug37UnmatchedFilesTest {
         return bodies.mapIndexed { i, b -> "20/03/25, 09:%02d - %s: %s".format(i, who[i % 2], b) }.joinToString("\n") + "\n"
     }
 
-    private fun zip(name: String = "WhatsApp Chat with Meera Iyer.zip", vararg entries: Pair<String, ByteArray>): File {
+    private fun zip(name: String = "WhatsApp Chat with Meera Iyer.zip", entries: Array<Pair<String, ByteArray>>): File {
         val f = File(tmp.newFolder(), name)
         ZipOutputStream(f.outputStream()).use { z ->
             for ((n, data) in entries) {
