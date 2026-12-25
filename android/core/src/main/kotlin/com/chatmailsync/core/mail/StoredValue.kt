@@ -24,8 +24,8 @@ internal object StoredValue {
     }
 
     /** True when [value] is a whole number from 0 to [Int.MAX_VALUE] (as [count] reads it). */
-    fun isCount(value: Any?): Boolean =
-        (value is Long || value is Int || value is Short || value is Byte) && (value as Number).toLong() in 0L..Int.MAX_VALUE.toLong()
+    fun isCount(value: Any?): Boolean = (value is Long || value is Int || value is Short || value is Byte) &&
+        (value as Number).toLong() in 0L..Int.MAX_VALUE.toLong()
 
     /** Text that is not empty, else null. */
     fun text(value: Any?): String? = (value as? String)?.takeIf { it.isNotEmpty() }

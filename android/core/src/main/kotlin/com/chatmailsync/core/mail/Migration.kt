@@ -798,7 +798,10 @@ private fun mergeRows(src: StateDb, dst: StateDb, now: LocalDateTime): MergeCoun
             "INSERT OR IGNORE INTO chat_senders (chat_id, sender, first_seen, last_seen, msg_count) " +
                 "VALUES (?, ?, ?, ?, ?)",
             listOf(
-                senderChat, sender, row["first_seen"] as? String, row["last_seen"] as? String,
+                senderChat,
+                sender,
+                row["first_seen"] as? String,
+                row["last_seen"] as? String,
                 StoredValue.count(row["msg_count"]),
             ),
         )

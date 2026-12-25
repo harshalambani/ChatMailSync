@@ -40,8 +40,15 @@ class RestoreDamagedFieldsTest {
 
         fun write(vararg days: Int) = File(inbox, fileName).writeText(text(*days))
 
-        fun sync(cutoff: String? = null) =
-            SyncManager(repo, fake, inbox, File(root, "processed"), dryRun = false, cutoffDate = cutoff, sleeper = { }).run()
+        fun sync(cutoff: String? = null) = SyncManager(
+            repo,
+            fake,
+            inbox,
+            File(root, "processed"),
+            dryRun = false,
+            cutoffDate = cutoff,
+            sleeper = { },
+        ).run()
 
         fun q(sql: String, vararg cols: String) = SyncRunSupport.rows(dbFile.absolutePath, sql, cols.toList())
 
@@ -247,8 +254,15 @@ class RestoreDamagedFieldsTest {
         )
         val target = Env()
         assertEquals(0, mergeDb(target.dbFile, loose, openDb).leftOut)
-        val row = target.q("SELECT display_name, source_filename, gmail_thread_id, typeof(created_at) AS created_type, typeof(updated_at) AS updated_type FROM chats",
-            "display_name", "source_filename", "gmail_thread_id", "created_type", "updated_type").single()
+        val row = target.q(
+            "SELECT display_name, source_filename, gmail_thread_id, typeof(created_at) AS created_type, " +
+                "typeof(updated_at) AS updated_type FROM chats",
+            "display_name",
+            "source_filename",
+            "gmail_thread_id",
+            "created_type",
+            "updated_type",
+        ).single()
         assertEquals(listOf<String?>(chat, chat, null, "text", "text"), row)
     }
 
