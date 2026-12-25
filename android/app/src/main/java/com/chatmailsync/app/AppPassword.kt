@@ -45,3 +45,48 @@ fun appPasswordHint(provider: String, normalized: String): String? {
         "App passwords are usually 16 letters. Check you copied the whole thing."
     }
 }
+
+/** What "Save & connect" does with the password field. Never carries the saved password out on a refusal. */
+internal sealed interface SavePasswordDecision {
+    /** Connect and, on success, save with [password] (typed, or the saved one for the same account). */
+    data class Use(val password: String) : SavePasswordDecision {
+        /** The generated text form would print the password; this one never does. */
+        override fun toString() = "Use(password not shown)"
+    }
+
+    /** Do not connect and write nothing; show [message]. */
+    data class Refuse(val message: String) : SavePasswordDecision
+}
+
+internal const val MESSAGE_ENTER_PASSWORD = "Enter the app password to connect with."
+internal const val MESSAGE_ENTER_PASSWORD_AGAIN =
+    "You changed the provider, server or address. Enter the app password for this account to connect."
+
+/**
+ * SEC-29: decides which password "Save & connect" on the Mail account screen may use. A typed password
+ * is used as typed (after [normalizeAppPassword]), whether or not the account changed. A blank field
+ * (only spaces counts as blank, for every provider) means "use the saved one", but only for the same
+ * account: when the provider, server or address differs from the SAVED one, the saved password is not
+ * used and the user is asked again. The comparison is [restoreChangesAccount], the same rule that
+ * drops the saved password when a restore changes the account, so the Mail account screen and a
+ * restore agree on what "another account" is. [savedProvider], [savedEmail] and [savedHost] are the
+ * values saved in the preferences, never the ones being typed.
+ */
+internal fun decideSavePassword(
+    provider: String,
+    typedPassword: String,
+    savedPassword: String?,
+    savedProvider: String,
+    savedEmail: String,
+    savedHost: String,
+    email: String,
+    effectiveHost: String,
+): SavePasswordDecision {
+    val typed = normalizeAppPassword(provider, typedPassword)
+    if (typed.isNotBlank()) return SavePasswordDecision.Use(typed)
+    if (savedPassword.isNullOrBlank()) return SavePasswordDecision.Refuse(MESSAGE_ENTER_PASSWORD)
+    if (restoreChangesAccount(savedProvider, savedEmail, savedHost, provider, email, effectiveHost)) {
+        return SavePasswordDecision.Refuse(MESSAGE_ENTER_PASSWORD_AGAIN)
+    }
+    return SavePasswordDecision.Use(savedPassword)
+}

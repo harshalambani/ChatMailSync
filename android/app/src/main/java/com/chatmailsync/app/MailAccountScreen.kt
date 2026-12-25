@@ -288,6 +288,7 @@ fun MailAccountScreen(
     imapEmail: String,
     onImapEmailChange: (String) -> Unit,
     imapPasswordSaved: Boolean,
+    savedImapEmail: String,
     onSaveImapSettings: (String, String, Int, String, String, (Boolean, String) -> Unit) -> Unit,
     onForgetImapPassword: () -> Unit,
     onRunWizard: () -> Unit,
@@ -314,8 +315,10 @@ fun MailAccountScreen(
     // password back into a text field is exactly the kind of surfacing the
     // security spec for this feature rules out. An empty field with
     // imapPasswordSaved shown as a separate status line says the same thing
-    // without ever redisplaying the secret: "Leave blank to keep the
-    // currently saved password. The password is never shown or logged."
+    // without ever redisplaying the secret. A blank field keeps the saved
+    // password only for the same account: after a change of provider, server
+    // or address the app asks for it again (decideSavePassword, SEC-29), and
+    // the status line names the SAVED address, never the one being typed.
     var imapPasswordInput by remember { mutableStateOf("") }
     var imapPasswordVisible by remember { mutableStateOf(false) }
     var imapSaveBusy by remember { mutableStateOf(false) }
@@ -501,9 +504,10 @@ fun MailAccountScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
 
+            val passwordStatus =
+                if (imapPasswordSaved) "An app password is saved for $savedImapEmail." else "No app password saved yet."
             Text(
-                if (imapPasswordSaved) "An app password is saved for $imapEmail."
-                else "No app password saved yet.",
+                passwordStatus,
                 style = MaterialTheme.typography.bodySmall,
             )
             if (passwordWasLost && !imapPasswordSaved) {
@@ -518,6 +522,7 @@ fun MailAccountScreen(
             }
             Text(
                 "Leave the password field blank to keep the currently saved password. " +
+                    "If you change the provider, server or address, enter the app password again. " +
                     "The password is never shown or logged.",
                 style = MaterialTheme.typography.bodySmall,
             )

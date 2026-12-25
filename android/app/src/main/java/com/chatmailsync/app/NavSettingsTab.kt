@@ -75,6 +75,7 @@ internal fun NavGraphBuilder.settingsTabRoutes(
             imapEmail = mail.imapEmail,
             onImapEmailChange = { mail.imapEmail = it },
             imapPasswordSaved = mail.imapPasswordSaved,
+            savedImapEmail = mail.savedImapEmail,
             onSaveImapSettings = a.saveImapSettings,
             onForgetImapPassword = a.forgetImapPassword,
             onRunWizard = { navController.navigate("mailWizard") },

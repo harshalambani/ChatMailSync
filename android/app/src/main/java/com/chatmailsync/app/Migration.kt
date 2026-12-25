@@ -106,7 +106,11 @@ internal fun restoreWouldEnableDelete(restored: String?, current: String): Boole
 
 internal val RESTORABLE_THEME_MODES = setOf("system", "light", "dark")
 
-/** F-01: true when the account the phone points at after a restore differs from the one before it. */
+/**
+ * F-01: true when the account the phone points at after a restore differs from the one before it.
+ * SEC-29: the Mail account screen's "Save & connect" uses the same rule ([decideSavePassword]) to
+ * decide whether a blank password field may reuse the saved password.
+ */
 internal fun restoreChangesAccount(
     oldProvider: String, oldEmail: String, oldHost: String,
     newProvider: String, newEmail: String, newHost: String,

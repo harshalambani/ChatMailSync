@@ -195,3 +195,45 @@ def test_bug32_the_guard_can_fail_on_made_up_text() -> None:
     assert _unproducible("val x = 1", ok) == {"moved to Cannot be read"}
     # A text that quotes nothing is found out by the floor in the real test.
     assert _quoted_endings("nothing quoted here") == set()
+
+
+# SEC-29: a changed provider, server or address means the app asks for the password again.
+_SEC29_SENTENCE = (
+    "It is only ever sent to the mail server you entered it for: if you change the provider, "
+    "server or address, the app asks for it again."
+)
+_SEC29_FIELD_LINE = (
+    "Leave the password field blank to keep the currently saved password. "
+    "If you change the provider, server or address, enter the app password again. "
+    "The password is never shown or logged."
+)
+MAIL_ACCOUNT = HELP.parent / "MailAccountScreen.kt"
+
+
+def _has_sentence(flat_text: str, sentence: str) -> bool:
+    return sentence in " ".join(flat_text.replace('" +', "").split()).replace('" "', " ")
+
+
+def test_sec29_help_and_guide_say_the_same_new_sentence() -> None:
+    for label, path in (("HelpScreen.kt", HELP), ("docs/user-guide.md", GUIDE)):
+        assert _has_sentence(_flat(path), _SEC29_SENTENCE), f"{label} lacks the password-is-asked-again sentence"
+
+
+def test_sec29_the_line_under_the_field_names_provider_server_and_address() -> None:
+    assert _has_sentence(_flat(MAIL_ACCOUNT), _SEC29_FIELD_LINE)
+
+
+def test_sec29_text_checks_can_fail_on_made_up_text() -> None:
+    assert _has_sentence("A. " + _SEC29_SENTENCE + " B.", _SEC29_SENTENCE)
+    # The old Help answer, without the sentence.
+    assert not _has_sentence("Encrypted on this device. It's never written into the app's settings.", _SEC29_SENTENCE)
+    # The sentence reworded to drop one of the three things that can change.
+    assert not _has_sentence(
+        "It is only ever sent to the mail server you entered it for: if you change the server, the app asks for it again.",
+        _SEC29_SENTENCE,
+    )
+    # The old line under the field.
+    assert not _has_sentence(
+        "Leave the password field blank to keep the currently saved password. The password is never shown or logged.",
+        _SEC29_FIELD_LINE,
+    )
