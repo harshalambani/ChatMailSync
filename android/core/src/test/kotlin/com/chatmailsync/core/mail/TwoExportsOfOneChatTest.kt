@@ -55,8 +55,14 @@ class TwoExportsOfOneChatTest {
         }
 
         fun manager(t: MailTransport, detectGaps: Boolean = false, dryRun: Boolean = false) = SyncManager(
-            repo, t, inbox, File(root, "processed"),
-            dryRun = dryRun, sleeper = { }, detectGaps = detectGaps, onProgress = { events.add(it) },
+            repo,
+            t,
+            inbox,
+            File(root, "processed"),
+            dryRun = dryRun,
+            sleeper = { },
+            detectGaps = detectGaps,
+            onProgress = { events.add(it) },
         )
 
         fun files(): List<String> = inbox.listFiles()!!.map { it.name }.sorted()
