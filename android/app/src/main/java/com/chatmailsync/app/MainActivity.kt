@@ -1056,7 +1056,14 @@ fun ChatMailApp(
         mail.imapEmail = restored.imapEmail
         mail.savedImapEmail = AppPrefs.getImapEmail(context)
         syncCfg.chunkSize = restored.chunkSize
+        val rescheduleWatch = WatchFolderWorker.shouldRescheduleAfterRestore(
+            watch.watchIntervalMinutes,
+            restored.watchIntervalMinutes,
+            watch.autoWatchEnabled,
+        )
         watch.watchIntervalMinutes = restored.watchIntervalMinutes
+        // N-08: Android keeps the old schedule until it is asked to change it (enqueue UPDATEs the existing work).
+        if (rescheduleWatch) WatchFolderWorker.enqueue(context, restored.watchIntervalMinutes)
         watch.syncedFilePolicy = restored.syncedFilePolicy
         syncCfg.dryRunDefault = restored.dryRunDefault
         // Goes through the same setter onCreate wires up, not a direct

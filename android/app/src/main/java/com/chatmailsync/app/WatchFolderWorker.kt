@@ -82,6 +82,13 @@ class WatchFolderWorker(appContext: Context, params: WorkerParameters) :
             )
         }
 
+        /**
+         * N-08: after a restore, the check schedule is set again only when the restored interval differs from the
+         * one in use and Auto-import is on. A failed, cancelled or already-imported restore changes nothing, so the
+         * two intervals are equal and nothing is scheduled.
+         */
+        internal fun shouldRescheduleAfterRestore(was: Long, now: Long, autoOn: Boolean): Boolean = autoOn && now != was
+
         fun cancel(context: Context) {
             WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_WORK_NAME)
         }

@@ -75,8 +75,14 @@ internal fun validateRestoredSettings(raw: Map<String, Any?>): Map<String, Any> 
         // The parser falls back to "day" for anything unknown, so "day" itself is the one case to name.
         if (t == "day" || parseChunkSize(t) != ChunkSize.Day) out["chunk_size"] = t
     }
+    // SEC-30: only an interval the settings screen offers is taken over (a value below the minimum becomes the
+    // minimum, as before); anything else is left out, so the phone keeps its own.
     (raw["watch_interval_minutes"] as? Number)?.let {
-        out["watch_interval_minutes"] = it.toLong().coerceAtLeast(AppPrefs.MIN_WATCH_INTERVAL_MINUTES)
+        val minutes = it.toLong()
+        if (it.toDouble() == minutes.toDouble()) {
+            val offered = minutes.coerceAtLeast(AppPrefs.MIN_WATCH_INTERVAL_MINUTES)
+            if (WATCH_INTERVAL_LABELS.any { (m, _) -> m == offered }) out["watch_interval_minutes"] = offered
+        }
     }
     (raw["synced_file_policy"] as? String)?.let {
         if (it in SYNCED_FILE_POLICY_LABELS.keys) out["synced_file_policy"] = it
