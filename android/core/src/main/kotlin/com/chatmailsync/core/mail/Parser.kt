@@ -320,15 +320,24 @@ fun extractChatInfo(filename: String): ChatInfo {
         displayName = stripped
     }
 
-    // Normalize: ASCII alphanumeric only, spaces collapsed to underscores.
-    var chatId = NON_ASCII_ALNUM_RE.matcher(displayName.lowercase(Locale.ROOT)).replaceAll("")
-    chatId = WHITESPACE_RUN_RE.matcher(pythonStrip(chatId)).replaceAll("_").trim('_')
+    var chatId = asciiChatId(displayName)
     // BUG-06: a name with no ASCII letter or digit used to collapse to one shared id, so
     // different chats shared one record. Such a name now gets an id derived from the name
     // itself. Any name that already gives a non-empty id keeps it EXACTLY.
     if (chatId.isEmpty()) chatId = nameDerivedChatId(displayName)
 
     return ChatInfo(chatId, displayName)
+}
+
+/**
+ * The ASCII part of a chat's id rule: ASCII letters and digits only, spaces collapsed to underscores.
+ * Empty when the name has no ASCII letter or digit. Shared by [extractChatInfo] and the chat identity
+ * check, so both read the rule from one place.
+ */
+internal fun asciiChatId(displayName: String): String {
+    // Normalize: ASCII alphanumeric only, spaces collapsed to underscores.
+    val chatId = NON_ASCII_ALNUM_RE.matcher(displayName.lowercase(Locale.ROOT)).replaceAll("")
+    return WHITESPACE_RUN_RE.matcher(pythonStrip(chatId)).replaceAll("_").trim('_')
 }
 
 /** "nl_" plus 16 hex of SHA-256 over the NFC-normalised, lower-cased name. Stable and distinct per name. */

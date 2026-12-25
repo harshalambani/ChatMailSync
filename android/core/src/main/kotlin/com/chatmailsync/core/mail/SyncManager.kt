@@ -63,6 +63,8 @@ class SyncManager(
 
     /** What parsing and filtering one file decided; the pre-scan caches these. */
     private class Planned(
+        /** BUG-38: the chat id the plan was made under; a plan made under another id is not used. */
+        val chatId: String,
         val all: List<ParsedMessage>,
         val new: List<ParsedMessage>,
         val skipped: Int,
@@ -93,6 +95,9 @@ class SyncManager(
     /** BUG-05: per export path, whether it waits on a rename question. Decided once per run. */
     private val heldCache = HashMap<String, Boolean>()
 
+    /** BUG-38: the plan for [file] if it was made under [chatId]; it is taken out of the cache either way. */
+    private fun takePlan(file: File, chatId: String): Planned? = prescanCache.remove(file.path)?.takeIf { it.chatId == chatId }
+
     /** The chat an export belongs to: its own id unless the user confirmed a rename. */
     private fun effectiveId(info: ChatInfo): String = repo.resolveChatId(info.chatId)
 
@@ -102,7 +107,7 @@ class SyncManager(
      * it now would mail the whole history again under a second chat.
      */
     private fun isHeld(file: File, info: ChatInfo): Boolean =
-        detectRenames && heldCache.getOrPut(file.path) {
+        detectRenames && heldCache.getOrPut(file.path + "\u0000" + info.chatId) {
             try {
                 findLinkProposals(repo, file, info).isNotEmpty()
             } catch (_: Exception) {
@@ -204,7 +209,7 @@ class SyncManager(
         if (inbox.isEmpty()) return stats
 
         for (file in inbox) {
-            val info = extractChatInfo(file.name)
+            val info = chatInfoFor(repo, file)
             val chatId = effectiveId(info)
             if (!matchesFilter(chatFilter, info, chatId)) continue
             if (isHeld(file, info)) {
@@ -232,7 +237,7 @@ class SyncManager(
     private fun estimateTotalNewMessages(files: List<File>, chatFilter: String?): Int {
         var total = 0
         for (file in files) {
-            val info = extractChatInfo(file.name)
+            val info = chatInfoFor(repo, file)
             val chatId = effectiveId(info)
             if (!matchesFilter(chatFilter, info, chatId)) continue
             try {
@@ -296,7 +301,7 @@ class SyncManager(
         val report = if (detectGaps && !lastSyncedTs.isNullOrEmpty()) gapReportFor(repo, chatId, all, cutoffDate) else GapReport.EMPTY
         val approved = if (report.open.isEmpty()) report.approved.map { it.hash }.toSet() else emptySet()
         val f = filterFor(chatId, all, lastSyncedTs, approved)
-        return Planned(all, f.newMessages, f.skipped, f.cutoff, report.open.size)
+        return Planned(chatId, all, f.newMessages, f.skipped, f.cutoff, report.open.size)
     }
 
     /**
@@ -323,7 +328,7 @@ class SyncManager(
         if (shouldStop()) return
         emit(mapOf("type" to "syncing", "name" to displayName))
         // Read before the work runs: parseOrCached() removes the entry.
-        val planned = prescanCache[file.path]?.new?.size ?: 0
+        val planned = prescanCache[file.path]?.takeIf { it.chatId == chatId }?.new?.size ?: 0
         syncFileCore(file, chatId, displayName, stats)
         filesDone += 1
         // Messages accounted for, not messages delivered: a file that failed
@@ -372,7 +377,7 @@ class SyncManager(
         // as it is: no run row, nothing sent, nothing deleted. It is parsed here, before a run row exists.
         var peeked: Planned? = null
         if (detectGaps) {
-            peeked = prescanCache.remove(file.path) ?: try {
+            peeked = takePlan(file, chatId) ?: try {
                 parseAndFilter(file, chatId, lastTs)
             } catch (_: Exception) {
                 null
@@ -390,7 +395,7 @@ class SyncManager(
         }
 
         val planned = try {
-            peeked ?: prescanCache.remove(file.path) ?: parseAndFilter(file, chatId, lastTs)
+            peeked ?: takePlan(file, chatId) ?: parseAndFilter(file, chatId, lastTs)
         } catch (exc: Exception) {
             val raw = exc.message.orEmpty()
             stats.filesFailed += 1

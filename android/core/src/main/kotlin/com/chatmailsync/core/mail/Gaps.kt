@@ -80,7 +80,7 @@ private fun openGapsByChat(repo: StateRepository, inboxDir: File, appCutoff: Str
     val out = LinkedHashMap<String, ChatGaps>()
     for (file in listInboxFiles(inboxDir)) {
         try {
-            val info = extractChatInfo(file.name)
+            val info = chatInfoFor(repo, file)
             val chatId = repo.resolveChatId(info.chatId)
             if (repo.getChat(chatId) == null) continue
             val report = gapReportFor(repo, chatId, parseFile(file, chatId).toList(), appCutoff)

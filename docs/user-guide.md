@@ -763,6 +763,12 @@ first.
 
 ---
 
+### Q. Two different chats ended up in one mailbox folder. Why, and what can I do?
+
+**A.** Versions up to 3.0.9 told chats apart only by the Latin letters and digits in their names. Two chats whose names differ only in an emoji, or in letters of another script such as Hindi, were taken for one chat. Newer versions keep them apart. If an export could be a renamed chat, the app asks "Is this the same chat?". Chats that were already filed together stay together. To separate them, open that chat, use Reset, clear its old mailbox folder as the app asks, and share a fresh export of each chat.
+
+---
+
 ### Q. A chat asks "Add missing messages?". What is that?
 
 **A.** New messages in an export always go out as usual. But an export can also hold older messages the app never filed: ones from before the archive starts, or gaps in between (for example when the first export was made without media). The app cannot delete mail, so it never adds those by itself. It asks once per chat, "Add missing messages?", and shows two counts, "Before the archive starts" and "Missing in between". If some messages may already be filed under different wording, an unticked box "Also add N that may already be filed with different wording" appears; tick it only if you accept possible duplicates. "Add them" adds the counted messages (and the boxed ones only if ticked). "No, skip" leaves them out for good and the app does not ask again. "Ask me later", or the Back button, stores nothing and keeps the export waiting; Home marks it "Waiting for your answer" with an "Answer now" button, and a background check posts a notification titled "A chat is waiting for your answer". Tapping outside the box does nothing. Messages before your cutoff date are never counted. Nothing older is sent before you answer. To change your mind after "No, skip", open the chat and tap "Ask again" beside "Skipped older messages: N"; the next sync asks again. That button is off while a sync is running.
