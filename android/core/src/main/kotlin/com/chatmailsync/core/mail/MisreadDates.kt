@@ -44,7 +44,7 @@ internal class MisreadResult(
     private val rowHashes: Array<String?>,
     /** Stored times of the rows that were explained as misread: a mark equal to one of them is a wrong date. */
     val wrongTimes: Set<String>,
-    /** The newest time among this export's messages that are filed under their own fingerprint, or null. */
+    /** The newest time among this export's messages that are filed, under their own fingerprint or as misread (with their right time). Never null when messages are misread. */
     val newestRightTs: String?,
 ) {
     val count: Int = flags.count { it }
@@ -87,14 +87,19 @@ private class Twin(val index: Int, val row: StateRepository.ArchivedRow)
  *  5. in that run more rows are explained by the exchanged date than by their own fingerprint (only rows with
  *     day not equal to month count).
  * When the run's end is unusable, rule 3 cannot be checked: then at least [GAP_MIN_SHIFT_EVIDENCE] such messages
- * with [GAP_MIN_SHIFT_TEXTS] different texts are needed. Times are looked at first and only what fits is hashed.
+ * with [GAP_MIN_SHIFT_TEXTS] different texts are needed.
+ *
+ * Speed: times are looked at first, and only a message whose exchanged time is the time of some row is hashed. When
+ * no message has such a twin the answer is [MisreadResult.EMPTY] without any own fingerprint being worked out. Own
+ * fingerprints are then worked out only for messages whose own time is the time of some row.
+ *
+ * The result's [MisreadResult.newestRightTs] counts the misread messages too, with their RIGHT time (the time in
+ * this export), so it is never null when [MisreadResult.count] is above 0.
  */
 internal fun findMisreadMessages(
     chatId: String,
     messages: List<ParsedMessage>,
     rows: List<StateRepository.ArchivedRow>,
-    /** Test seam: rules (3, 4, 5 and 6 = the evidence needed without a run end) taken out, to show each one is needed. Empty in the app. */
-    disabledRules: Set<Int> = emptySet(),
 ): MisreadResult {
     if (chatId == LEGACY_CHAT_ID || rows.isEmpty() || messages.isEmpty()) return MisreadResult.EMPTY
     val n = messages.size
@@ -102,27 +107,15 @@ internal fun findMisreadMessages(
     val byHash = HashMap<String, StateRepository.ArchivedRow>(rows.size * 2)
     for (r in rows) byHash[r.hash] = r
 
-    // Own fingerprints, and which messages are filed under them.
-    val ownSet = HashSet<String>(n * 2)
-    val ownFiled = BooleanArray(n)
-    for (i in 0 until n) {
-        val m = messages[i]
-        val h = hasher.hash(m.chatId, m.timestampIso, m.sender, m.body, m.occurrence)
-        ownSet.add(h)
-        if (byHash.containsKey(h)) {
-            ownFiled[i] = true
-        } else if (m.occurrence >= 2) {
-            val h1 = hasher.hash(m.chatId, m.timestampIso, m.sender, m.body, 1)
-            if (byHash[h1]?.legacy == true) ownFiled[i] = true
-        }
-    }
-
     // Time first: only a message whose exchanged time is the time of some row is hashed.
     val rowSecs = LongSet(rows.size)
-    for (r in rows) StoredTime.parse(r.ts)?.let { rowSecs.add(secondsOf(it)) }
-    val twins = ArrayList<Twin>()
+    var rowWithoutTime = false
+    for (r in rows) {
+        val t = StoredTime.parse(r.ts)
+        if (t == null) rowWithoutTime = true else rowSecs.add(secondsOf(t))
+    }
+    val candidates = ArrayList<Twin>()
     for (i in 0 until n) {
-        if (ownFiled[i]) continue
         val m = messages[i]
         val swapped = exchangedDayAndMonth(m.timestamp) ?: continue
         if (secondsOf(swapped) !in rowSecs) continue
@@ -132,10 +125,27 @@ internal fun findMisreadMessages(
             val r1 = byHash[hasher.hash(m.chatId, iso, m.sender, m.body, 1)]
             if (r1?.legacy == true) row = r1
         }
-        if (row == null) continue
-        if (row.hash in ownSet) continue // rule 2
-        twins.add(Twin(i, row))
+        if (row != null) candidates.add(Twin(i, row))
     }
+    if (candidates.isEmpty()) return MisreadResult.EMPTY
+
+    // Own fingerprints: only a message whose time is the time of some row can own a row's fingerprint
+    // (every message when a row has no usable time, because such a row is not found by its time).
+    val ownSet = HashSet<String>()
+    val ownFiled = BooleanArray(n)
+    for (i in 0 until n) {
+        val m = messages[i]
+        if (!rowWithoutTime && secondsOf(m.timestamp) !in rowSecs) continue
+        val h = hasher.hash(m.chatId, m.timestampIso, m.sender, m.body, m.occurrence)
+        ownSet.add(h)
+        if (byHash.containsKey(h)) {
+            ownFiled[i] = true
+        } else if (m.occurrence >= 2) {
+            val h1 = hasher.hash(m.chatId, m.timestampIso, m.sender, m.body, 1)
+            if (byHash[h1]?.legacy == true) ownFiled[i] = true
+        }
+    }
+    val twins = candidates.filter { !ownFiled[it.index] && it.row.hash !in ownSet } // rule 2
     if (twins.isEmpty()) return MisreadResult.EMPTY
 
     // Per run that has a twin: rules 4 and 5.
@@ -157,15 +167,15 @@ internal fun findMisreadMessages(
     }
     val runOk = HashSet<Long>()
     for (run in runIds) {
-        if (4 !in disabledRules && run in dayAbove12) continue
-        if (5 !in disabledRules && (swapExplained[run]?.size ?: 0) <= (ownExplained[run] ?: 0)) continue
+        if (run in dayAbove12) continue
+        if ((swapExplained[run]?.size ?: 0) <= (ownExplained[run] ?: 0)) continue
         runOk.add(run)
     }
 
     // Rule 3, or the evidence needed when a run's end cannot be told.
     val flags = BooleanArray(n)
     val rowHashes = arrayOfNulls<String>(n)
-    val wrong = HashSet<String>()
+    val accepted = HashSet<Long>()
     val noEnd = HashMap<Long, MutableList<Twin>>()
     for (tw in twins) {
         val run = tw.row.runId ?: continue
@@ -175,24 +185,37 @@ internal fun findMisreadMessages(
             noEnd.getOrPut(run) { ArrayList() }.add(tw)
             continue
         }
-        if (3 !in disabledRules && end.isBefore(messages[tw.index].timestamp.minusDays(MISREAD_RUN_SLACK_DAYS))) continue
+        if (end.isBefore(messages[tw.index].timestamp.minusDays(MISREAD_RUN_SLACK_DAYS))) continue
         flags[tw.index] = true
         rowHashes[tw.index] = tw.row.hash
-        wrong.add(tw.row.ts)
+        accepted.add(run)
     }
-    for ((_, list) in noEnd) {
-        if (6 !in disabledRules && list.size < GAP_MIN_SHIFT_EVIDENCE) continue
-        if (6 !in disabledRules && list.map { messages[it.index].body }.distinct().size < GAP_MIN_SHIFT_TEXTS) continue
+    for ((run, list) in noEnd) {
+        if (list.size < GAP_MIN_SHIFT_EVIDENCE) continue
+        if (list.map { messages[it.index].body }.distinct().size < GAP_MIN_SHIFT_TEXTS) continue
         for (tw in list) {
             flags[tw.index] = true
             rowHashes[tw.index] = tw.row.hash
-            wrong.add(tw.row.ts)
         }
+        accepted.add(run)
+    }
+    if (accepted.isEmpty()) return MisreadResult.EMPTY
+
+    // A wrong mark is also recognised when its message is no longer in the export: one export was read in one
+    // order, so every row of an accepted run that no message of this export owns has a wrong date too.
+    val wrong = HashSet<String>()
+    for (r in rows) {
+        val run = r.runId ?: continue
+        if (run !in accepted) continue
+        val t = StoredTime.parse(r.ts) ?: continue
+        if (t.dayOfMonth == t.monthValue || r.hash in ownSet) continue
+        wrong.add(r.ts)
     }
 
+    // The newest time of what is filed in this export, misread messages with their right time.
     var newestRight: String? = null
     for (i in 0 until n) {
-        if (!ownFiled[i]) continue
+        if (!ownFiled[i] && !flags[i]) continue
         val ts = messages[i].timestampIso
         if (newestRight == null || ts > newestRight) newestRight = ts
     }

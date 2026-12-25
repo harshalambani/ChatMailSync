@@ -28,13 +28,20 @@ internal fun baselineTsFor(repo: StateRepository, chatId: String): String? {
  * with this chat's archived rows, sender labels, mark, cutoff and stored answers read from [repo].
  * Empty for [LEGACY_CHAT_ID], a chat with nothing archived, or a chat with no mark yet.
  */
-internal fun gapReportFor(repo: StateRepository, chatId: String, messages: List<ParsedMessage>, appCutoff: String?): GapReport {
+internal fun gapReportFor(
+    repo: StateRepository,
+    chatId: String,
+    messages: List<ParsedMessage>,
+    appCutoff: String?,
+    knownRows: List<StateRepository.ArchivedRow>? = null,
+    knownMisread: MisreadResult? = null,
+): GapReport {
     if (chatId == LEGACY_CHAT_ID) return GapReport.EMPTY
     val rawBaseline = baselineTsFor(repo, chatId) ?: return GapReport.EMPTY
-    val rows = repo.archivedRows(chatId)
+    val rows = knownRows ?: repo.archivedRows(chatId)
     if (rows.isEmpty()) return GapReport.EMPTY
     // BUG-35: messages filed under the exchanged date count as filed; a mark that is such a row's time is a wrong date.
-    val misread = findMisreadMessages(chatId, messages, rows)
+    val misread = knownMisread ?: findMisreadMessages(chatId, messages, rows)
     val baseline = misread.correctedMark(rawBaseline) ?: return GapReport.EMPTY
     return findGaps(
         chatId = chatId,
@@ -43,9 +50,51 @@ internal fun gapReportFor(repo: StateRepository, chatId: String, messages: List<
         labels = repo.listChatSenders(chatId).map { it.sender },
         baseline = baseline,
         cutoff = effectiveCutoff(repo, chatId, appCutoff),
-        answers = repo.gapAnswers(chatId),
+        answers = effectiveGapAnswers(repo, chatId, messages, misread),
         misread = misread,
     )
+}
+
+/**
+ * BUG-35: the stored answers of [chatId] as they apply to [messages], keyed by each message's OWN fingerprint. This is
+ * the only place that knows about the exchanged fingerprint. Stored answers under own fingerprints come first and
+ * always win. With none stored it returns at once and hashes nothing. Only when [misread] holds messages (the chat is
+ * known to have been filed with day and month exchanged), a message without an answer of its own takes the answer
+ * stored under its exchanged fingerprint, and only if (i) no message of this export has that fingerprint as its own
+ * and (ii) the answer was given no earlier than 2 days before the message was sent (a time that cannot be used does
+ * not count). In an honest chat an answer for one message is never taken for another.
+ */
+internal fun effectiveGapAnswers(
+    repo: StateRepository,
+    chatId: String,
+    messages: List<ParsedMessage>,
+    misread: MisreadResult,
+): Map<String, String> {
+    val stored = repo.gapAnswers(chatId)
+    if (stored.isEmpty() || misread.count == 0) return stored
+    val times = repo.gapAnswerTimes(chatId)
+    val hasher = FastHasher()
+    val own = arrayOfNulls<String>(messages.size)
+    val ownSet = HashSet<String>(messages.size * 2)
+    for (i in messages.indices) {
+        val m = messages[i]
+        val h = hasher.hash(m.chatId, m.timestampIso, m.sender, m.body, m.occurrence)
+        own[i] = h
+        ownSet.add(h)
+    }
+    val out = LinkedHashMap(stored)
+    for (i in messages.indices) {
+        val ownHash = own[i]!!
+        if (ownHash in stored) continue
+        val m = messages[i]
+        val ex = exchangedHashOf(hasher, m) ?: continue
+        val answer = stored[ex] ?: continue
+        if (ex in ownSet) continue
+        val at = StoredTime.parse(times[ex]) ?: continue
+        if (at.isBefore(m.timestamp.minusDays(2))) continue
+        out[ownHash] = answer
+    }
+    return out
 }
 
 /**

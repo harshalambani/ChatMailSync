@@ -364,6 +364,7 @@ class SyncManager(
         lastSyncedTs: String?,
         approvedGaps: Set<String> = emptySet(),
         misread: MisreadResult = misreadFor(chatId, all),
+        answers: Map<String, String> = effectiveGapAnswers(repo, chatId, all, misread),
     ): FilterResult = filterMessages(
         repo,
         all,
@@ -375,12 +376,12 @@ class SyncManager(
         atMarkIsFiled = filedUnderOldFingerprint(chatId, all),
         approvedGaps = approvedGaps,
         filedAsMisread = if (misread.count > 0) misread.asPredicate(all) else null,
-        skipAnswers = repo.gapAnswers(chatId).filterValues { it == StateRepository.GAP_SKIP }.keys,
+        skipAnswers = answers.filterValues { it == StateRepository.GAP_SKIP }.keys,
     )
 
     /** BUG-35: which messages of [all] are already filed under the exchanged day and month. Worked out anew every time. */
-    internal fun misreadFor(chatId: String, all: List<ParsedMessage>): MisreadResult =
-        if (chatId == LEGACY_CHAT_ID) MisreadResult.EMPTY else findMisreadMessages(chatId, all, repo.archivedRows(chatId))
+    internal fun misreadFor(chatId: String, all: List<ParsedMessage>, rows: List<StateRepository.ArchivedRow>? = null): MisreadResult =
+        if (chatId == LEGACY_CHAT_ID) MisreadResult.EMPTY else findMisreadMessages(chatId, all, rows ?: repo.archivedRows(chatId))
 
     /** Test seam (BUG-31): how many times an export has been parsed and planned. */
     internal var plansMade = 0
@@ -391,8 +392,9 @@ class SyncManager(
         val read = readChat(file, chatId)
         val all = read.messages
         // UX-19: with detection on, the gaps decide which older messages may go out (only once every one is answered).
-        val misread = misreadFor(chatId, all)
-        val report = if (detectGaps && !lastSyncedTs.isNullOrEmpty()) gapReportFor(repo, chatId, all, cutoffDate) else GapReport.EMPTY
+        val rows = if (chatId == LEGACY_CHAT_ID) emptyList() else repo.archivedRows(chatId)
+        val misread = misreadFor(chatId, all, rows)
+        val report = if (detectGaps && !lastSyncedTs.isNullOrEmpty()) gapReportFor(repo, chatId, all, cutoffDate, rows, misread) else GapReport.EMPTY
         val approved = if (report.open.isEmpty()) report.approved.map { it.hash }.toSet() else emptySet()
         val f = filterFor(chatId, all, lastSyncedTs, approved, misread)
         return Planned(chatId, all, f.newMessages, f.skipped, f.cutoff, report.open.size, read.unreadable, misread.correctedMark(lastSyncedTs))

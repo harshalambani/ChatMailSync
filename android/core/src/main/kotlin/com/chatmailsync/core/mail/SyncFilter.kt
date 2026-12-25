@@ -59,8 +59,9 @@ fun effectiveCutoff(repo: StateRepository, chatId: String, appCutoff: String?): 
  *
  * BUG-35: [filedAsMisread] says a message is already filed under the exchanged day and month (an older
  * version read its export the wrong way round); it counts as filed, also above the mark. [skipAnswers] holds
- * the fingerprints the user answered "No, skip" for: such a message is not sent, also when a corrected mark
- * would let it through, and an answer stored under the exchanged fingerprint counts too.
+ * the fingerprints (the messages' OWN ones) the user answered "No, skip" for: such a message is not sent, also when a
+ * corrected mark would let it through. An answer stored under the exchanged fingerprint is brought over by
+ * [effectiveGapAnswers] only in a chat known to be misread; this function looks at own fingerprints only.
  */
 fun filterMessages(
     repo: StateRepository,
@@ -86,7 +87,7 @@ fun filterMessages(
         }
         if (hasher != null) {
             val own = hasher.hash(msg.chatId, msg.timestampIso, msg.sender, msg.body, msg.occurrence)
-            if (own in skipAnswers || exchangedHashOf(hasher, msg)?.let { it in skipAnswers } == true) {
+            if (own in skipAnswers) {
                 skipped++
                 continue
             }

@@ -836,6 +836,16 @@ class StateRepository(
         }
     }
 
+    /** When each stored answer of [chatId] was given: fingerprint to the stored time (null when it is not text). */
+    fun gapAnswerTimes(chatId: String): Map<String, String?> = withDb { db ->
+        val out = LinkedHashMap<String, String?>()
+        for (r in db.query("SELECT hash, answered_at FROM gap_answers WHERE chat_id = ?", listOf(chatId))) {
+            val h = r["hash"] as? String ?: continue
+            out[h] = r["answered_at"] as? String
+        }
+        out
+    }
+
     /** How many of [chatId]'s stored answers are [answer]. */
     fun countGapAnswers(chatId: String, answer: String): Int = withDb { db ->
         (

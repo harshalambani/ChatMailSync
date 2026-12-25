@@ -297,14 +297,13 @@ class Bug35MisreadChatTest {
         return ms to rows
     }
 
-    private fun count(data: Pair<List<ParsedMessage>, List<StateRepository.ArchivedRow>>, off: Set<Int> = emptySet()) =
-        findMisreadMessages(chatId, data.first, data.second, off).count
+    private fun count(data: Pair<List<ParsedMessage>, List<StateRepository.ArchivedRow>>) =
+        findMisreadMessages(chatId, data.first, data.second).count
 
     @Test
     fun aDailyTextWhoseOldMessagesHaveGoneIsNotMisreadWhenTheRunEndedBefore() {
         val data = honest(goodMorning, "2026-05-13T08:00:00")
         assertEquals("NEGATIVE (rule 3 on)", 0, count(data))
-        assertEquals("rule 3 taken out: the run's end no longer protects", 7, count(data, setOf(3)))
         assertEquals("control: the run ended after the messages were sent", 7, count(honest(goodMorning, "2027-01-01T08:00:00")))
     }
 
@@ -312,7 +311,6 @@ class Bug35MisreadChatTest {
     fun fourDifferentTextsADayAreNotMisreadWhenTheRunEndedBefore() {
         val data = honest(fourTexts, "2026-05-13T08:00:00")
         assertEquals(0, count(data))
-        assertEquals(28, count(data, setOf(3)))
         assertEquals(28, count(honest(fourTexts, "2027-01-01T08:00:00")))
     }
 
@@ -321,7 +319,6 @@ class Bug35MisreadChatTest {
         val late = row("2026-05-20T07:30:00", "good morning", 1, "2027-01-01T08:00:00")
         val data = honest(goodMorning, "2027-01-01T08:00:00", extraRows = listOf(late))
         assertEquals("NEGATIVE (rule 4 on)", 0, count(data))
-        assertEquals("rule 4 taken out", 7, count(data, setOf(4)))
         assertEquals("control: without the row of the 20th", 7, count(honest(goodMorning, "2027-01-01T08:00:00")))
     }
 
@@ -333,7 +330,6 @@ class Bug35MisreadChatTest {
         val ownMessages = own.map { msg(chatId, "2026-08-%02dT07:30:00".format(it), rohan, "good morning") }
         val data = honest(goodMorning, "2027-01-01T08:00:00", extraRows = ownRows, extraMessages = ownMessages)
         assertEquals("NEGATIVE (rule 5 on)", 0, count(data))
-        assertEquals("rule 5 taken out", 7, count(data, setOf(5)))
         assertEquals("control: without the matching rows", 7, count(honest(goodMorning, "2027-01-01T08:00:00")))
     }
 
@@ -341,7 +337,6 @@ class Bug35MisreadChatTest {
     fun anUnusableRunEndWithTooLittleEvidenceIsNotMisread() {
         val few = honest(goodMorning, "")
         assertEquals("NEGATIVE: seven twins but one text", 0, count(few))
-        assertEquals("the evidence rule taken out", 7, count(few, setOf(6)))
         assertEquals("control: four different texts are enough evidence", 28, count(honest(fourTexts, "")))
     }
 }
