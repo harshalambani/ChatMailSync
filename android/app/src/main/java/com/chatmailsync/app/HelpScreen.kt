@@ -48,9 +48,15 @@ import androidx.compose.ui.unit.sp
 internal val FAQ = listOf(
     "How do I export a chat from WhatsApp?" to
         "Open the chat in WhatsApp -> tap the three-dot menu -> More -> Export chat. " +
-        "Choose \"Include media\" for a .zip with photos/videos, or \"Without media\" for a plain .txt. " +
-        "Choose \"Include media\" the first time if you want the chat's photos and files: a later " +
-        "export with media only brings attachments for newer messages. " +
+        "Choose \"Include media\" or \"Without media\": today's WhatsApp gives a .zip with either " +
+        "(an older WhatsApp may give a .txt, and the app takes both). " +
+        "Choose \"Include media\" if you want the chat's photos and files, and also if you want the " +
+        "text written under them: with \"Without media\" WhatsApp leaves those captions out of the " +
+        "export as well. With \"Include media\", a photo that is no longer on the phone comes only as " +
+        "WhatsApp's note \"<Media omitted>\" with its caption. " +
+        "Set WhatsApp to English before you export: in another language the app cannot link photos " +
+        "and files to their messages, and some languages it cannot read at all. " +
+        "Exports made on an iPhone are not supported. " +
         "Then share it to this app (or use \"Choose exports to import\" on Home). " +
         "One chat at a time: WhatsApp has no multi-select export, so you cannot tick several chats " +
         "and export them together — each one has to be exported from inside that chat. This app has " +
@@ -133,13 +139,17 @@ internal val FAQ = listOf(
         "share sheet dismissed early leaves nothing behind. If the file came from another app or a " +
         "watched folder, close the app completely and open it again; that re-reads the queue.",
     "My photos and files didn't come through." to
-        "You probably exported \"Without media\", and that can't be topped up later. A message the " +
-        "app has already handled is never sent again, so a new export with \"Include media\" only " +
-        "brings attachments for messages newer than your last sync. A message sent in the same " +
-        "minute as the last one filed still arrives if the app has not filed it yet. To get the older photos and " +
-        "files, use \"Reset (forget sync history)\" on that chat: it tells you to delete that " +
-        "chat's mail from your mailbox first. Then export with \"Include media\" and sync; the " +
-        "whole chat is filed again (every message of the chat, photos included). If you skip the delete, you get a second copy of every message.",
+        "There are two usual reasons. (1) The chat was exported \"Without media\": export it again " +
+        "with \"Include media\" and sync. The app finds the photos and files it never filed, with " +
+        "their captions, and asks \"Add missing messages?\"; tap \"Add them\". Only a photo that is " +
+        "still on your phone can come. (2) WhatsApp was not set to English: the preview and the sync " +
+        "result say how many photos or files are not linked to a message. Set WhatsApp to English, " +
+        "export again with \"Include media\" and sync. In \"Add missing messages?\" tick the box " +
+        "\"Also add N that may already be filed with different wording\" and tap \"Add them\"; their " +
+        "text may then be in the mailbox twice. A message that is already filed is never sent again: " +
+        "if its photo was missing in that export, only \"Reset (forget sync history)\" on that chat " +
+        "brings it. It tells you to delete that chat's mail from your mailbox first; without that, " +
+        "you get a second copy of every message.",
     "Emoji reactions on messages didn't come through." to
         "WhatsApp keeps them, but it doesn't put them in the file it exports. Export chat writes " +
         "one line per message — a time, a sender and the text — and WhatsApp has chosen not " +
@@ -394,7 +404,8 @@ internal val FAQ = listOf(
         "Home and on the Sync queue screen, and the result says so. For a zero-message export " +
         "the log says \"no messages found - moved to Cannot be read\". Remove there clears it, and sharing a good copy with the same name queues " +
         "it fresh. Any other file that could not be handled stays in the queue, and the result " +
-        "says \"was kept - see Sync log\". Check that you exported the chat itself as a .txt or " +
+        "says \"was kept - see Sync log\". An export made on an iPhone, or with WhatsApp in some " +
+        "other languages, reads as zero messages. Check that you exported the chat itself as a .txt or " +
         ".zip, open Settings -> Troubleshooting -> Sync log for the reason, then remove the " +
         "file (with its X in the queue, or Remove in the list) and import a fresh export.",
     "Some messages in my mailbox have day and month exchanged." to
@@ -442,7 +453,8 @@ internal val FAQ = listOf(
         "It can't read your existing mail, send email on your behalf, or keep syncing live in the " +
         "background continuously — each sync is a one-time pass over whatever's waiting in the " +
         "inbox. It also can't remove anything from your mailbox, which is why some answers above " +
-        "ask you to clear a folder by hand.",
+        "ask you to clear a folder by hand. It can't read exports made on an iPhone, and it links " +
+        "photos and files to their messages only when WhatsApp was set to English.",
     "Can I run the setup walkthrough again?" to
         "Yes — Settings -> Troubleshooting -> \"Run setup again\" reopens it. Nothing is cleared unless " +
         "you choose to change it: an existing mailbox, watched folder or interval is left exactly " +
