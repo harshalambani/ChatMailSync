@@ -232,9 +232,6 @@ const val DATE_ORDER = "DMY"
 /** Number of leading file lines to inspect when detecting the timestamp format. */
 const val FORMAT_DETECTION_LINES = 20
 
-/** Number of messages to scan when resolving DD/MM vs MM/DD ambiguity. */
-const val DATE_ORDER_SCAN_MESSAGES = 50
-
 /**
  * Ranked list of (format_key, regex_pattern) pairs tried during format
  * detection — verbatim copy of `config.py:TIMESTAMP_PATTERNS`'s pattern

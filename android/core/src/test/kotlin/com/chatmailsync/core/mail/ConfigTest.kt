@@ -285,9 +285,18 @@ class ConfigTest {
     }
 
     @Test
-    fun formatDetectionAndDateOrderScanWindowsAreUnchanged() {
+    fun formatDetectionWindowIsUnchanged() {
         assertEquals(20, FORMAT_DETECTION_LINES)
-        assertEquals(50, DATE_ORDER_SCAN_MESSAGES)
+    }
+
+    // BUG-35: the date order is no longer worked out from the first 50 messages. A day above 12 that
+    // comes after message 50 decides it.
+    @Test
+    fun aDayAbove12AfterTheFirst50MessagesDecidesTheDateOrder() {
+        val lineRe = buildLineRegex("([0-9]{1,2}/[0-9]{1,2}/[0-9]{2,4})\\s([0-9]{1,2}:[0-9]{2})")
+        val lines = (1..60).map { "05/0${(it % 9) + 1}/25 10:00 - Meera Iyer: m$it" } +
+            "13/06/25 10:00 - Meera Iyer: late"
+        assertEquals("DMY", resolveDateOrder(lines, lineRe, "plain_24h", region = "MDY"))
     }
 
     @Test
