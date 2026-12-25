@@ -163,7 +163,7 @@ internal fun findPlaceholderMessages(
         val key = m.chatId + "\u0000" + m.timestampIso + "\u0000" + m.sender + "\u0000" + form
         val occurrence = (formCount[key] ?: 0) + 1
         formCount[key] = occurrence
-        if (!attached || misread.isMisread(i)) continue
+        if (!attached || misread.isMisread(i) || ownFiled(m) != null) continue
         var h = hasher.hash(m.chatId, m.timestampIso, m.sender, form, occurrence)
         if (!byHash.containsKey(h) && occurrence >= 2) {
             val h1 = hasher.hash(m.chatId, m.timestampIso, m.sender, form, 1)

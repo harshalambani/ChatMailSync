@@ -35,6 +35,7 @@ internal fun gapReportFor(
     appCutoff: String?,
     knownRows: List<StateRepository.ArchivedRow>? = null,
     knownMisread: MisreadResult? = null,
+    knownPlaceholders: PlaceholderResult? = null,
 ): GapReport {
     if (chatId == LEGACY_CHAT_ID) return GapReport.EMPTY
     val rawBaseline = baselineTsFor(repo, chatId) ?: return GapReport.EMPTY
@@ -52,6 +53,7 @@ internal fun gapReportFor(
         cutoff = effectiveCutoff(repo, chatId, appCutoff),
         answers = effectiveGapAnswers(repo, chatId, messages, misread),
         misread = misread,
+        placeholders = knownPlaceholders ?: findPlaceholderMessages(chatId, messages, rows, misread),
     )
 }
 
