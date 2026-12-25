@@ -95,8 +95,21 @@ class SyncManager(
     /** BUG-05: per export path, whether it waits on a rename question. Decided once per run. */
     private val heldCache = HashMap<String, Boolean>()
 
-    /** BUG-38: the plan for [file] if it was made under [chatId]; it is taken out of the cache either way. */
-    private fun takePlan(file: File, chatId: String): Planned? = prescanCache.remove(file.path)?.takeIf { it.chatId == chatId }
+    /**
+     * BUG-40: the chats an export of this run has been filed into (also a push that failed partway: it filed
+     * something). The pre-scan plans were made before the first file went out, so for a second export of such a
+     * chat the plan is out of date. Never filled in a dry run, which files nothing. Cleared at the start of a run.
+     */
+    private val filedThisRun = HashSet<String>()
+
+    /**
+     * BUG-38: the plan for [file] if it was made under [chatId]; it is taken out of the cache either way.
+     * BUG-40: no plan for a chat that an earlier export of this run was filed into: the file is planned afresh.
+     */
+    private fun takePlan(file: File, chatId: String): Planned? {
+        val plan = prescanCache.remove(file.path)
+        return if (chatId in filedThisRun) null else plan?.takeIf { it.chatId == chatId }
+    }
 
     /** The chat an export belongs to: its own id unless the user confirmed a rename. */
     private fun effectiveId(info: ChatInfo): String = repo.resolveChatId(info.chatId)
@@ -195,6 +208,7 @@ class SyncManager(
 
         val stats = SyncStats()
         keptForGaps.clear()
+        filedThisRun.clear()
 
         // Step 1: recover interrupted runs before starting new ones.
         val hadPending = repo.getPendingRuns().isNotEmpty()
@@ -215,6 +229,8 @@ class SyncManager(
             if (isHeld(file, info)) {
                 // BUG-05: waits for the user's answer; left in the inbox, nothing sent.
                 stats.filesHeld += 1
+                // BUG-40: the pre-scan counted this file (it was not held then); its share is done for the progress bar.
+                priorMsgsDone += prescanCache.remove(file.path)?.takeIf { it.chatId == chatId }?.new?.size ?: 0
                 emit(mapOf("type" to "link_pending"))
                 continue
             }
@@ -330,6 +346,11 @@ class SyncManager(
         // Read before the work runs: parseOrCached() removes the entry.
         val planned = prescanCache[file.path]?.takeIf { it.chatId == chatId }?.new?.size ?: 0
         syncFileCore(file, chatId, displayName, stats)
+        if (!dryRun) {
+            // BUG-40: later plans and "not held" answers of this run are out of date now; a file that is held stays held.
+            filedThisRun.add(chatId)
+            heldCache.entries.removeIf { !it.value }
+        }
         filesDone += 1
         // Messages accounted for, not messages delivered: a file that failed
         // its push still used up its share of the pre-scan total, so keying the
