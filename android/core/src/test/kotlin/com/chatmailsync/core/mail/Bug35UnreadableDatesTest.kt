@@ -41,8 +41,14 @@ class Bug35UnreadableDatesTest {
         fun write(lines: List<String>, name: String = fileName) = File(inbox, name).writeText(lines.joinToString("\n") + "\n")
 
         fun sync(dryRun: Boolean = false, detect: Boolean = false, useFolder: Boolean = true) = SyncManager(
-            repo, fake, inbox, File(root, "processed"), sleeper = { }, dryRun = dryRun,
-            unreadableDir = if (useFolder) unreadable else null, detectGaps = detect,
+            repo,
+            fake,
+            inbox,
+            File(root, "processed"),
+            sleeper = { },
+            dryRun = dryRun,
+            unreadableDir = if (useFolder) unreadable else null,
+            detectGaps = detect,
         ).run()
 
         fun inInbox(name: String = fileName) = File(inbox, name).exists()

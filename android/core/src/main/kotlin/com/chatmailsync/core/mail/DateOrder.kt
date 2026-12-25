@@ -10,7 +10,7 @@ import java.time.format.FormatStyle
 import java.util.Locale
 import java.util.regex.Pattern
 
-/**
+/*
  * BUG-35: works out whether an export writes the day first ("DMY") or the month first ("MDY").
  *
  * The whole file decides. The first rule that decides wins:
@@ -77,7 +77,11 @@ fun dateOrderOf(locale: Locale): String? {
     return null
 }
 
-private fun yearOf(raw: Int): Int = if (raw >= 100) raw else if (raw < 50) 2000 + raw else 1900 + raw
+private fun yearOf(raw: Int): Int = when {
+    raw >= 100 -> raw
+    raw < 50 -> 2000 + raw
+    else -> 1900 + raw
+}
 
 private fun realDate(year: Int, month: Int, day: Int): LocalDate? {
     if (month !in 1..12 || day < 1) return null

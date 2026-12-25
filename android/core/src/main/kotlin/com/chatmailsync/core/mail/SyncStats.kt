@@ -72,8 +72,7 @@ class SyncStats {
     /** BUG-35: of those, the ones that stayed in the queue (open questions, or the move was refused). Not in [asMap]. */
     var exportsUnreadableInQueue: Int = 0
 
-    fun unreadableDates(): UnreadableDates =
-        UnreadableDates(messagesUnreadable, messagesUnreadableOf, exportsUnreadableDates, exportsUnreadableInQueue)
+    fun unreadableDates(): UnreadableDates = UnreadableDates(messagesUnreadable, messagesUnreadableOf, exportsUnreadableDates, exportsUnreadableInQueue)
     val errors: MutableList<String> = mutableListOf()
     /**
      * Media that no email could carry, or that a file name made unsafe to

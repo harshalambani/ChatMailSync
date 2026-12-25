@@ -16,8 +16,7 @@ class Bug35DateOrderRulesTest {
 
     private fun l(date: String, who: String = "Meera Iyer") = "$date 10:00 - $who: text"
 
-    private fun order(lines: List<String>, file: Long = 0L, now: Long = millis(2026, 12, 25), region: String? = null) =
-        resolveDateOrder(lines, lineRe, "plain_24h", file, now, region)
+    private fun order(lines: List<String>, file: Long = 0L, now: Long = millis(2026, 12, 25), region: String? = null) = resolveDateOrder(lines, lineRe, "plain_24h", file, now, region)
 
     private fun millis(y: Int, m: Int, d: Int) = LocalDate.of(y, m, d).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
 

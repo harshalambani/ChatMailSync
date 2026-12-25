@@ -53,8 +53,7 @@ class Bug35MisreadChatTest {
 
         fun write(ms: List<M>, dayFirst: Boolean, name: String = fileName) = File(inbox, name).writeText(text(ms, dayFirst))
 
-        fun sync(detect: Boolean = false, dryRun: Boolean = false) =
-            SyncManager(repo, fake, inbox, File(root, "processed"), sleeper = { }, detectGaps = detect, dryRun = dryRun).run()
+        fun sync(detect: Boolean = false, dryRun: Boolean = false) = SyncManager(repo, fake, inbox, File(root, "processed"), sleeper = { }, detectGaps = detect, dryRun = dryRun).run()
 
         fun rows() = repo.archivedRows(chatId).size
 
@@ -488,8 +487,7 @@ class Bug35MisreadChatTest {
     private val goodMorning = listOf("07:30" to "good morning")
     private val fourTexts = listOf("07:30" to "good morning", "12:30" to "lunch?", "18:00" to "home?", "22:00" to "good night")
 
-    private fun row(ts: String, body: String, run: Long, end: String) =
-        StateRepository.ArchivedRow(computeMessageHash(chatId, ts, rohan, body), ts, false, run, end)
+    private fun row(ts: String, body: String, run: Long, end: String) = StateRepository.ArchivedRow(computeMessageHash(chatId, ts, rohan, body), ts, false, run, end)
 
     /** Rows: the daily texts of 1 to 12 May, filed by one run. Messages: the same texts on the 5th of June to December. */
     private fun honest(texts: List<Pair<String, String>>, end: String, extraRows: List<StateRepository.ArchivedRow> = emptyList(), extraMessages: List<ParsedMessage> = emptyList()): Pair<List<ParsedMessage>, List<StateRepository.ArchivedRow>> {
@@ -502,8 +500,7 @@ class Bug35MisreadChatTest {
         return ms to rows
     }
 
-    private fun count(data: Pair<List<ParsedMessage>, List<StateRepository.ArchivedRow>>) =
-        findMisreadMessages(chatId, data.first, data.second).count
+    private fun count(data: Pair<List<ParsedMessage>, List<StateRepository.ArchivedRow>>) = findMisreadMessages(chatId, data.first, data.second).count
 
     @Test
     fun aDailyTextWhoseOldMessagesHaveGoneIsNotMisreadWhenTheRunEndedBefore() {

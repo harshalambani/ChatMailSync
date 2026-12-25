@@ -380,8 +380,7 @@ class SyncManager(
     )
 
     /** BUG-35: which messages of [all] are already filed under the exchanged day and month. Worked out anew every time. */
-    internal fun misreadFor(chatId: String, all: List<ParsedMessage>, rows: List<StateRepository.ArchivedRow>? = null): MisreadResult =
-        if (chatId == LEGACY_CHAT_ID) MisreadResult.EMPTY else findMisreadMessages(chatId, all, rows ?: repo.archivedRows(chatId))
+    internal fun misreadFor(chatId: String, all: List<ParsedMessage>, rows: List<StateRepository.ArchivedRow>? = null): MisreadResult = if (chatId == LEGACY_CHAT_ID) MisreadResult.EMPTY else findMisreadMessages(chatId, all, rows ?: repo.archivedRows(chatId))
 
     /** Test seam (BUG-31): how many times an export has been parsed and planned. */
     internal var plansMade = 0

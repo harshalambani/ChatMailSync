@@ -69,8 +69,7 @@ internal class MisreadResult(
     }
 
     /** The mark to use for this export: a mark that is the time of a misread row is a wrong date and is replaced. */
-    fun correctedMark(mark: String?): String? =
-        if (count > 0 && mark != null && mark in wrongTimes) newestRightTs else mark
+    fun correctedMark(mark: String?): String? = if (count > 0 && mark != null && mark in wrongTimes) newestRightTs else mark
 
     companion object {
         val EMPTY = MisreadResult(BooleanArray(0), arrayOfNulls(0), emptySet(), null)

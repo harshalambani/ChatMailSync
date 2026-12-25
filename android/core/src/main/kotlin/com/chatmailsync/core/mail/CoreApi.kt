@@ -8,8 +8,7 @@ import java.nio.file.NoSuchFileException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** BUG-35: preview line for messages whose date or time cannot be read. */
-fun previewUnreadableLine(n: Long): String =
-    if (n == 1L) "1 more message could not be read: its date is not valid." else "$n more messages could not be read: their dates are not valid."
+fun previewUnreadableLine(n: Long): String = if (n == 1L) "1 more message could not be read: its date is not valid." else "$n more messages could not be read: their dates are not valid."
 
 /** UX-08: preview line for an export with no photos or files and no "omitted" markers. */
 const val PREVIEW_NO_MEDIA_LINE = "No photos or files in this export."
