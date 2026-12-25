@@ -112,8 +112,16 @@ class SyncManager(
         return if (chatId in markBeforeRun) null else plan?.takeIf { it.chatId == chatId }
     }
 
+    /**
+     * BUG-40: the questions of this run whose "not held" answer was dropped, so that asking one of them is asking
+     * again. Such an answer needs more than a few shared messages (see [mostlyArchived]): the chats of one queue
+     * are compared with each other then, and a greeting sent to several people must not hold them.
+     */
+    private val askedAgain = HashSet<String>()
+
     /** BUG-40: drops the "not held" answers; a file that is held stays held, and the others are asked again when their turn comes. */
     private fun forgetNotHeld() {
+        askedAgain.addAll(heldCache.filterValues { !it }.keys)
         heldCache.entries.removeIf { !it.value }
     }
 
@@ -125,14 +133,21 @@ class SyncManager(
      * name and the user has not answered yet. Such a file is held in the inbox untouched: sending
      * it now would mail the whole history again under a second chat.
      */
-    private fun isHeld(file: File, info: ChatInfo): Boolean =
-        detectRenames && heldCache.getOrPut(file.path + "\u0000" + info.chatId) {
+    private fun isHeld(file: File, info: ChatInfo): Boolean {
+        val key = file.path + "\u0000" + info.chatId
+        return detectRenames && heldCache.getOrPut(key) {
             try {
-                findLinkProposals(repo, file, info).isNotEmpty()
+                val found = findLinkProposals(repo, file, info)
+                if (key in askedAgain && found.isNotEmpty()) {
+                    mostlyArchived(repo, file, info.chatId, found.map { it.oldChatId })
+                } else {
+                    found.isNotEmpty()
+                }
             } catch (_: Exception) {
                 false
             }
         }
+    }
 
     /**
      * The name to show for [info]: the export's own name, except an export still carrying the
@@ -205,6 +220,9 @@ class SyncManager(
         val files = listInboxFiles(inboxDir)
         filesTotal = files.size
         emit(mapOf("type" to "files_total", "n" to filesTotal))
+
+        // BUG-40: what the pre-scan asks is asked for the first time, also when this manager runs again.
+        askedAgain.clear()
 
         // Local-only pre-scan (parse and dedup, no network) so the progress
         // screen can show one real percentage for the whole sync's workload.

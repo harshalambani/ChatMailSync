@@ -114,12 +114,41 @@ private fun compareWithArchive(repo: StateRepository, file: File, chatId: String
     if (rows.isEmpty()) return Verdict.NO_ARCHIVE
     val messages = parseFile(file, chatId).toList()
     if (messages.isEmpty()) return Verdict.UNREADABLE
+    val found = archiveMatch(repo, chatId, messages, rows)
+    return if (found.matched >= MIN_LINK_MATCHES && found.matchedText * 2 >= found.window) Verdict.SAME else Verdict.DIFFERENT
+}
+
+/** How much of an export one chat's archive holds; [window] is the export's text messages inside the archived time range. */
+internal class ArchiveMatch(val matched: Int, val matchedText: Int, val window: Int)
+
+/** The one way to count it. [rows] must not be empty. */
+internal fun archiveMatch(
+    repo: StateRepository,
+    chatId: String,
+    messages: List<ParsedMessage>,
+    rows: List<StateRepository.ArchivedRow>,
+): ArchiveMatch {
     val first = rows.minOf { it.ts }
     val last = rows.maxOf { it.ts }
     val window = messages.count { isText(it) && it.timestampIso >= first && it.timestampIso <= last }
     val matches = matchedOldHashes(repo, chatId, messages, rows.map { it.hash }.toSet()).values
-    val matchedText = matches.count { isText(it) }
-    return if (matches.size >= MIN_LINK_MATCHES && matchedText * 2 >= window) Verdict.SAME else Verdict.DIFFERENT
+    return ArchiveMatch(matches.size, matches.count { isText(it) }, window)
+}
+
+/**
+ * BUG-40: true when one of [oldChatIds] holds at least three quarters of the export's text messages inside its
+ * archived time range. A few shared messages are not enough here: a greeting sent to several people in the same
+ * minute is in all their chats. An export of the same chat under another name matches nearly everything, and
+ * the last quarter leaves room for edited and deleted messages.
+ */
+internal fun mostlyArchived(repo: StateRepository, file: File, newChatId: String, oldChatIds: List<String>): Boolean {
+    val messages = parseFile(file, newChatId).toList()
+    return oldChatIds.any { chatId ->
+        val rows = repo.archivedRows(chatId)
+        if (rows.isEmpty()) return@any false
+        val found = archiveMatch(repo, chatId, messages, rows)
+        found.matched >= MIN_LINK_MATCHES && found.matchedText * 4 >= found.window * 3
+    }
 }
 
 private fun isText(m: ParsedMessage): Boolean = m.attachmentFilename.isNullOrEmpty()

@@ -65,6 +65,21 @@ class TwoExportsOfOneChatTest {
             )
         }
 
+        /**
+         * The chat with [who], one message per day: on a day in [shared] a greeting of mine that every such chat
+         * holds in the same minute, on the others a message only this chat holds.
+         */
+        fun writeGreeted(who: String, shared: Set<Int>, days: IntRange) {
+            File(inbox, chat(who)).writeText(
+                days.joinToString("\n") {
+                    val line = if (it in shared) "$self: greetings to all $it" else "$who: from $who on $it"
+                    "%02d/03/25, 09:00 - %s".format(it, line)
+                } + "\n",
+            )
+        }
+
+        fun archived(who: String): Int = repo.countArchivedMessages(extractChatInfo(chat(who)).chatId)
+
         fun manager(t: MailTransport, detectGaps: Boolean = false, dryRun: Boolean = false) = SyncManager(
             repo,
             t,
@@ -340,6 +355,88 @@ class TwoExportsOfOneChatTest {
         assertEquals(2, m.plansMade)
         assertEquals(2, stats.filesFound)
         assertFalse(e.files().isEmpty())
+    }
+
+    private val contacts = listOf("Anil Rao", "Bina Das", "Chetan Pai", "Divya Sen")
+
+    @Test
+    fun severalNewChatsThatShareTwoGreetingsAreAllSentAndNoneIsHeld() {
+        val e = Env()
+        for (who in contacts) e.writeGreeted(who, setOf(1, 2), 1..14)
+        val t = Recording()
+        val stats = e.manager(t).run()
+        assertEquals(0, stats.filesHeld)
+        assertEquals("every message of every chat once", (1..14).flatMap { d -> List(contacts.size) { d } }, t.days.sorted())
+        for (who in contacts) assertEquals(who, 14, e.archived(who))
+        assertEquals(emptyList<String>(), e.files())
+    }
+
+    @Test
+    fun newChatsThatShareHalfOfTheirMessagesAreNotHeld() {
+        val e = Env()
+        for (who in contacts) e.writeGreeted(who, setOf(1, 3, 5, 7, 9), 1..10)
+        val t = Recording()
+        val stats = e.manager(t).run()
+        assertEquals(0, stats.filesHeld)
+        assertEquals(40, t.days.size)
+        for (who in contacts) assertEquals(who, 10, e.archived(who))
+    }
+
+    @Test
+    fun aChatFinishedByARecoveryDoesNotHoldAChatThatSharesOnlyTwoGreetings() {
+        val e = Env()
+        e.writeGreeted("Anil Rao", setOf(1, 2), 1..6)
+        try {
+            e.manager(Recording(crashAt = 2)).run()
+            fail("expected the simulated process death")
+        } catch (_: ProcessDeath) {
+            // expected
+        }
+        e.writeGreeted("Bina Das", setOf(1, 2), 1..6)
+        val stats = e.manager(Recording()).run()
+        assertEquals(1, stats.chatsRecovered)
+        assertEquals(0, stats.filesHeld)
+        assertEquals(6, e.archived("Anil Rao"))
+        assertEquals(6, e.archived("Bina Das"))
+    }
+
+    /** "Rohan M" with days 1 to 12, then the same chat as "Rohan Mehta" with days 1 to 14 and the texts of [edited] changed. */
+    private fun renamedInOneQueue(edited: Set<Int>, deleted: Set<Int>): Pair<Env, Int> {
+        val e = Env()
+        e.write(chat("Rohan M"), "Rohan M", *IntArray(12) { it + 1 })
+        e.write(chat("Rohan Mehta"), "Rohan Mehta", *(1..14).filter { it !in deleted }.toIntArray())
+        val file = File(e.inbox, chat("Rohan Mehta"))
+        file.writeText(
+            file.readLines().joinToString("\n") { line ->
+                if (line.take(2).toInt() in edited) line.replace("message", "changed") else line
+            } + "\n",
+        )
+        return e to e.manager(Recording()).run().filesHeld
+    }
+
+    @Test
+    fun anExportUnderANewNameWithOneEditedAndOneDeletedMessageIsStillHeld() {
+        val (e, held) = renamedInOneQueue(edited = setOf(5), deleted = setOf(8))
+        assertEquals(1, held)
+        assertTrue(File(e.inbox, chat("Rohan Mehta")).exists())
+    }
+
+    @Test
+    fun aQuestionAskedAgainNeedsThreeQuartersOfTheArchivedRange() {
+        assertEquals("9 of 12 match", 1, renamedInOneQueue(edited = setOf(3, 6, 9), deleted = emptySet()).second)
+        assertEquals("8 of 12 match", 0, renamedInOneQueue(edited = setOf(3, 6, 9, 11), deleted = emptySet()).second)
+    }
+
+    @Test
+    fun aChatFiledByAnEarlierSyncStillHoldsAnExportThatSharesTwoOfTenMessages() {
+        val e = Env()
+        e.writeGreeted("Anil Rao", setOf(1, 2), 1..10)
+        e.manager(Recording()).run()
+        e.writeGreeted("Bina Das", setOf(1, 2), 1..10)
+        val t = Recording()
+        val stats = e.manager(t).run()
+        assertEquals("the first question of a run is as before", 1, stats.filesHeld)
+        assertTrue(t.days.isEmpty())
     }
 
     /** A first push of "Rohan M" that dies at its second send: one message is delivered and the run stays pending. */
