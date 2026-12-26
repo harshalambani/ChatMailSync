@@ -15,6 +15,7 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.chatmailsync.core.mail.ChunkSize
 import com.chatmailsync.core.mail.ImapTransport
+import com.chatmailsync.core.mail.UnreadableDates
 import com.chatmailsync.core.mail.stripSecret
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -224,13 +225,18 @@ class SyncWorker(appContext: Context, params: WorkerParameters) :
             try {
                 val statsResult =
                     withDispatcherIO(backend, chunkSize, dryRun, trigger, chatFilter, core)
-                        .copy(filesUnreadable = core.lastSyncFilesUnreadable)
+                        .copy(
+                            filesUnreadable = core.lastSyncFilesUnreadable,
+                            unreadableDates = core.lastSyncUnreadableDates,
+                            dryRun = dryRun,
+                        )
                 progressOpen.set(false)
                 pollJob.cancel()
                 postResult(
                     syncResultNotice(
                         dryRun, statsResult.stopped, statsResult.messagesSynced, statsResult.filesFailed,
                         statsResult.filesUnreadable,
+                        statsResult.unreadableDates,
                     )
                 )
                 heldNotice(core.lastSyncFilesHeld, trigger, dryRun, core.lastSyncFilesKeptForGaps)?.let { postHeld(it) }
@@ -498,9 +504,14 @@ private data class SyncStatsResult(
     val stopped: Boolean,
     // BUG-19: how many of the failed files were moved to the Cannot be read list.
     val filesUnreadable: Int = 0,
+    // BUG-35: messages with a date or time that cannot be read, and what became of their exports.
+    val unreadableDates: UnreadableDates = UnreadableDates.NONE,
+    val dryRun: Boolean = false,
 ) {
     fun format(): String {
         val lines = mutableListOf<String>()
+        // BUG-35: first, so it is not buried under the counts.
+        unreadableDatesLine(unreadableDates, dryRun)?.let { lines.add(it) }
         // BUG-12: a failure line first, so it is not buried under the counts.
         exportsKeptLine(filesFailed, filesUnreadable)?.let { lines.add(it) }
         lines.add(
@@ -578,11 +589,39 @@ internal fun exportsKeptLine(filesFailed: Int, filesUnreadable: Int = 0): String
     return listOfNotNull(keptLine, movedLine).joinToString("; ")
 }
 
+/**
+ * BUG-35: the plain line telling how many messages had a date or time that cannot be read and what became
+ * of their exports, or null when none. Never carries a chat name. A test run only gives the first sentence.
+ */
+internal fun unreadableDatesLine(u: UnreadableDates, dryRun: Boolean = false): String? {
+    if (u.messages <= 0) return null
+    val first = "${u.messages} of ${u.total} messages could not be read."
+    if (dryRun) return first
+    val moved = (u.exports - u.inQueue).coerceAtLeast(0)
+    val parts = mutableListOf(first)
+    fun sentence(count: Int, tail: String): String = when {
+        u.exports == 1 -> "The export was kept$tail."
+        count == 1 -> "1 export was kept$tail."
+        else -> "$count exports were kept$tail."
+    }
+    if (moved > 0) parts.add(sentence(moved, ": see \"Cannot be read\" on Home"))
+    if (u.inQueue > 0) parts.add(sentence(u.inQueue, " in the queue"))
+    return parts.joinToString(" ")
+}
+
 /** The finish notification: the existing text, plus the kept-export line when any failed. */
-internal fun syncNotificationText(label: String, messagesSynced: Int, filesFailed: Int, filesUnreadable: Int = 0): String {
+internal fun syncNotificationText(
+    label: String,
+    messagesSynced: Int,
+    filesFailed: Int,
+    filesUnreadable: Int = 0,
+    unreadableDates: UnreadableDates = UnreadableDates.NONE,
+    dryRun: Boolean = false,
+): String {
     val base = "$label — $messagesSynced message(s) synced"
-    val kept = exportsKeptLine(filesFailed, filesUnreadable) ?: return base
-    return "$base; $kept"
+    val parts = listOfNotNull(exportsKeptLine(filesFailed, filesUnreadable), unreadableDatesLine(unreadableDates, dryRun))
+    if (parts.isEmpty()) return base
+    return "$base; ${parts.joinToString("; ")}"
 }
 
 /** What the final notification says, and whether it should alert (sound/pop-up) or stay quiet. */
@@ -598,12 +637,16 @@ internal fun syncResultNotice(
     messagesSynced: Int,
     filesFailed: Int,
     filesUnreadable: Int = 0,
+    unreadableDates: UnreadableDates = UnreadableDates.NONE,
 ): ResultNotice {
     val label = when {
         stopped -> if (dryRun) "Test run stopped" else "Sync stopped"
         else -> if (dryRun) "Test run complete" else "Sync complete"
     }
-    return ResultNotice(syncNotificationText(label, messagesSynced, filesFailed, filesUnreadable), alert = filesFailed > 0)
+    return ResultNotice(
+        syncNotificationText(label, messagesSynced, filesFailed, filesUnreadable, unreadableDates, dryRun),
+        alert = filesFailed > 0 || unreadableDates.messages > 0,
+    )
 }
 
 internal fun syncFailedNotice(message: String?): ResultNotice =

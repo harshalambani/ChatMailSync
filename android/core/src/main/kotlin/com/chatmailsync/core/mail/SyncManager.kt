@@ -71,6 +71,10 @@ class SyncManager(
         val cutoff: Int,
         /** UX-19: gaps in this export that the user has not answered (always 0 with gap detection off). */
         val openGaps: Int = 0,
+        /** BUG-35: messages whose date or time cannot be read. */
+        val unreadable: Int = 0,
+        /** BUG-35: the mark this export is judged and filed by (a wrong date among the filed rows is replaced). */
+        val mark: String? = null,
     )
 
     private val prescanCache = HashMap<String, Planned>()
@@ -80,6 +84,36 @@ class SyncManager(
      * recovery leaves the export in the inbox (it still holds unanswered gaps), the file is planned afresh.
      */
     private val keptForGaps = HashSet<String>()
+
+    /** BUG-35: exports already counted for unreadable dates in this run. */
+    private val unreadableNoted = HashSet<String>()
+
+    /**
+     * BUG-35: counts an export that was kept because [unreadable] of its messages have a date or time that
+     * cannot be read, once per run. [readCount] is how many were read. Not a failure of the file.
+     */
+    internal fun noteUnreadableDates(file: File, unreadable: Int, readCount: Int, moved: Boolean, stats: SyncStats) {
+        if (unreadable <= 0 || !unreadableNoted.add(file.path)) return
+        stats.messagesUnreadable += unreadable
+        stats.messagesUnreadableOf += unreadable + readCount
+        stats.exportsUnreadableDates += 1
+        if (!moved) stats.exportsUnreadableInQueue += 1
+        if (!dryRun) {
+            val where = if (moved) "moved to Cannot be read" else "kept in the inbox"
+            stats.errors.add(clean("${file.name}: $unreadable of ${unreadable + readCount} messages could not be read - $where"))
+        }
+    }
+
+    /** BUG-35: moves a kept export to the "Cannot be read" list; false when it stays (no folder, test run, refused). */
+    internal fun moveKeptExport(file: File): Boolean {
+        val dest = unreadableDir ?: return false
+        if (dryRun) return false
+        return try {
+            moveUnreadableExport(file, inboxDir, dest)
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     /** Counts an export kept for its gaps once per run, however many steps of the run look at it. */
     internal fun noteKeptForGaps(file: File, openGaps: Int, stats: SyncStats) {
@@ -233,6 +267,7 @@ class SyncManager(
         val stats = SyncStats()
         keptForGaps.clear()
         markBeforeRun.clear()
+        unreadableNoted.clear()
 
         // Step 1: recover interrupted runs before starting new ones.
         val hadPending = repo.getPendingRuns().isNotEmpty()
@@ -323,16 +358,29 @@ class SyncManager(
      * where the mark may be an archived message under its old fingerprint. UX-19: [approvedGaps] are the
      * fingerprints the user answered "add" for, which rule 2 then lets through.
      */
-    internal fun filterFor(chatId: String, all: List<ParsedMessage>, lastSyncedTs: String?, approvedGaps: Set<String> = emptySet()): FilterResult = filterMessages(
+    internal fun filterFor(
+        chatId: String,
+        all: List<ParsedMessage>,
+        lastSyncedTs: String?,
+        approvedGaps: Set<String> = emptySet(),
+        misread: MisreadResult = misreadFor(chatId, all),
+        answers: Map<String, String> = effectiveGapAnswers(repo, chatId, all, misread),
+    ): FilterResult = filterMessages(
         repo,
         all,
         chatId,
-        lastSyncedTs,
+        // BUG-35: a mark that is the time of a misread row is a wrong date; the export's newest right time stands in.
+        misread.correctedMark(lastSyncedTs),
         cutoffDate,
         exactMarkIsSkipped = repo.hasAliases(chatId),
         atMarkIsFiled = filedUnderOldFingerprint(chatId, all),
         approvedGaps = approvedGaps,
+        filedAsMisread = if (misread.count > 0) misread.asPredicate(all) else null,
+        skipAnswers = answers.filterValues { it == StateRepository.GAP_SKIP }.keys,
     )
+
+    /** BUG-35: which messages of [all] are already filed under the exchanged day and month. Worked out anew every time. */
+    internal fun misreadFor(chatId: String, all: List<ParsedMessage>, rows: List<StateRepository.ArchivedRow>? = null): MisreadResult = if (chatId == LEGACY_CHAT_ID) MisreadResult.EMPTY else findMisreadMessages(chatId, all, rows ?: repo.archivedRows(chatId))
 
     /** Test seam (BUG-31): how many times an export has been parsed and planned. */
     internal var plansMade = 0
@@ -340,22 +388,32 @@ class SyncManager(
 
     private fun parseAndFilter(file: File, chatId: String, lastSyncedTs: String?): Planned {
         plansMade++
-        val all = parseFile(file, chatId).toList()
+        val read = readChat(file, chatId)
+        val all = read.messages
         // UX-19: with detection on, the gaps decide which older messages may go out (only once every one is answered).
-        val report = if (detectGaps && !lastSyncedTs.isNullOrEmpty()) gapReportFor(repo, chatId, all, cutoffDate) else GapReport.EMPTY
+        val rows = if (chatId == LEGACY_CHAT_ID) emptyList() else repo.archivedRows(chatId)
+        val misread = misreadFor(chatId, all, rows)
+        val report = if (detectGaps && !lastSyncedTs.isNullOrEmpty()) gapReportFor(repo, chatId, all, cutoffDate, rows, misread) else GapReport.EMPTY
         val approved = if (report.open.isEmpty()) report.approved.map { it.hash }.toSet() else emptySet()
-        val f = filterFor(chatId, all, lastSyncedTs, approved)
-        return Planned(chatId, all, f.newMessages, f.skipped, f.cutoff, report.open.size)
+        val f = filterFor(chatId, all, lastSyncedTs, approved, misread)
+        return Planned(chatId, all, f.newMessages, f.skipped, f.cutoff, report.open.size, read.unreadable, misread.correctedMark(lastSyncedTs))
     }
 
     /**
      * PRIV-03 and UX-19: deletes a delivered export, unless it still holds gaps nobody has answered. Then
      * it stays in the inbox and is counted apart from [SyncStats.filesHeld].
      */
-    private fun finishExport(file: File, openGaps: Int, stats: SyncStats) {
+    private fun finishExport(file: File, openGaps: Int, stats: SyncStats, unreadable: Int = 0, readCount: Int = 0) {
         if (detectGaps && openGaps > 0) {
             noteKeptForGaps(file, openGaps, stats)
             emit(mapOf("type" to "gaps_pending"))
+            // BUG-35: it stays in the queue until answered, and moves out afterwards.
+            noteUnreadableDates(file, unreadable, readCount, false, stats)
+            return
+        }
+        if (unreadable > 0) {
+            // BUG-35: some messages could not be read, so the export is not deleted: it moves to "Cannot be read".
+            noteUnreadableDates(file, unreadable, readCount, moveKeptExport(file), stats)
             return
         }
         removeDeliveredExport(file)
@@ -421,22 +479,22 @@ class SyncManager(
         val deferChat = unreadableDir != null
         if (!dryRun && !deferChat) recordChat(file, chatId, displayName)
 
-        val lastTs = baselineTs(chatId)
+        val rawMark = baselineTs(chatId)
         // BUG-40: without gap detection nobody can be asked, so a second export of a chat is planned with the
         // mark from before this run (the hash check removes what was filed); linked names keep the fresh mark.
-        val planTs = if (!detectGaps && chatId in markBeforeRun && !repo.hasAliases(chatId)) markBeforeRun[chatId] else lastTs
+        val planTs = if (!detectGaps && chatId in markBeforeRun && !repo.hasAliases(chatId)) markBeforeRun[chatId] else rawMark
 
         // UX-19 (detection on only): an export with nothing new that still has unanswered gaps is left exactly
         // as it is: no run row, nothing sent, nothing deleted. It is parsed here, before a run row exists.
         var peeked: Planned? = null
         if (detectGaps) {
             peeked = takePlan(file, chatId) ?: try {
-                parseAndFilter(file, chatId, lastTs)
+                parseAndFilter(file, chatId, rawMark)
             } catch (_: Exception) {
                 null
             }
             if (peeked != null && peeked.all.isNotEmpty() && peeked.new.isEmpty() && peeked.openGaps > 0) {
-                finishExport(file, peeked.openGaps, stats)
+                finishExport(file, peeked.openGaps, stats, peeked.unreadable, peeked.all.size)
                 return
             }
         }
@@ -459,6 +517,9 @@ class SyncManager(
             if (exc is ChatTextReadException) moveOutOfQueue(file, stats)
             return
         }
+        // BUG-35: the mark this export is judged by; the same one goes into the run this sync writes.
+        // BUG-40: a plan made with the mark from before the run still files by the chat's present mark.
+        val lastTs = if (planTs == rawMark) planned.mark else misreadFor(chatId, planned.all).correctedMark(rawMark)
         val all = planned.all
         val new = planned.new
         val nSkipped = planned.skipped
@@ -492,7 +553,7 @@ class SyncManager(
                 repo.completeSyncRun(runId, lastTs, null, all.size, 0, nSkipped, nCutoff)
                 recordChatSendersFor(repo, chatId, all, emptyList())
             }
-            finishExport(file, planned.openGaps, stats)
+            finishExport(file, planned.openGaps, stats, planned.unreadable, all.size)
             return
         }
 
@@ -500,6 +561,7 @@ class SyncManager(
         if (dryRun) {
             stats.filesSynced += 1
             stats.messagesSynced += new.size
+            noteUnreadableDates(file, planned.unreadable, all.size, false, stats)
             return
         }
         val rid = runId ?: error("no run row in a real run")
@@ -604,7 +666,7 @@ class SyncManager(
         recordChatSendersFor(repo, chatId, all, emptyList())
 
         // Delete the export only after everything succeeded (PRIV-03); UX-19: unless it still holds unanswered gaps.
-        finishExport(file, planned.openGaps, stats)
+        finishExport(file, planned.openGaps, stats, planned.unreadable, all.size)
 
         stats.filesSynced += 1
         stats.messagesSynced += new.size

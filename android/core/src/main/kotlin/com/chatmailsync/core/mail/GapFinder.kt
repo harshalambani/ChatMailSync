@@ -121,7 +121,7 @@ class GapReport(
 private val GAP_TS_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss")
 
 /** Same bytes and result as [computeMessageHash], without a format call per byte (the finder hashes tens of thousands). */
-private class FastHasher {
+internal class FastHasher {
     private val md = MessageDigest.getInstance("SHA-256")
     private val sb = StringBuilder(128)
     private val hex = "0123456789abcdef".toCharArray()
@@ -142,7 +142,7 @@ private class FastHasher {
 }
 
 /** A set of longs with open addressing: the shift search asks it millions of times, so no boxing. */
-private class LongSet(expected: Int) {
+internal class LongSet(expected: Int) {
     private var cap = Integer.highestOneBit(maxOf(16, expected * 2)) * 2
     private var keys = LongArray(cap)
     private var used = BooleanArray(cap)
@@ -229,7 +229,7 @@ private class Hit(val shiftMinutes: Int, val rowHash: String)
  * Nothing is offered for [LEGACY_CHAT_ID] (several chats share that record), for a chat with nothing archived,
  * or without a [baseline] (a first sync: there is nothing older than a mark).
  */
-fun findGaps(
+internal fun findGaps(
     chatId: String,
     messages: List<ParsedMessage>,
     rows: List<StateRepository.ArchivedRow>,
@@ -237,6 +237,8 @@ fun findGaps(
     baseline: String?,
     cutoff: String?,
     answers: Map<String, String> = emptyMap(),
+    /** BUG-35: messages already filed under the exchanged date (see [findMisreadMessages]); they count as filed. */
+    misread: MisreadResult = MisreadResult.EMPTY,
 ): GapReport {
     if (chatId == LEGACY_CHAT_ID || rows.isEmpty() || messages.isEmpty() || baseline.isNullOrEmpty()) return GapReport.EMPTY
 
@@ -262,6 +264,17 @@ fun findGaps(
                 filed[i] = true
                 leftover.remove(h1)
             }
+        }
+    }
+
+    // a2. BUG-35: a message filed under the exchanged date is filed, and its row is accounted for. Step b2 stays for what is left.
+    var swappedMatches = 0
+    if (misread.count > 0) {
+        for (i in 0 until n) {
+            if (!misread.isMisread(i) || filed[i]) continue
+            filed[i] = true
+            misread.rowOf(i)?.let { leftover.remove(it) }
+            swappedMatches++
         }
     }
 
@@ -306,7 +319,6 @@ fun findGaps(
 
     // b2. A day and month exchanged: a file whose dates all have a day of 12 or lower is read in ONE order for the whole file, so the
     // archive may hold it the other way round (or this export may be the misread one). Needs the same evidence as a time shift.
-    var swappedMatches = 0
     val swapMaybe = HashSet<Int>()
     if (leftover.isNotEmpty()) {
         val rowSecs2 = LongSet(leftover.size)

@@ -634,7 +634,9 @@ fun UnreadableSection(files: List<Pair<String, Long>>, onRemove: (String) -> Uni
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text("Cannot be read", style = MaterialTheme.typography.titleSmall)
         Text(
-            "These were moved out of the queue and will not be synced. Remove clears them.",
+            "These were moved out of the queue. Exports that could not be read at all will not be synced; " +
+                "in an export kept because some messages had an unreadable date, the other messages were sent. " +
+                "Remove clears them.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

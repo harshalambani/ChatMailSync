@@ -384,7 +384,12 @@ internal val FAQ = listOf(
         "The result begins with a line such as \"1 export could not be read and was kept - see " +
         "Sync log\", or, for a file moved aside, \"1 export could not be read and was moved out " +
         "of the queue to Cannot be read on Home - Remove clears it\". The notification alerts " +
-        "you. Nothing was sent from that file. An export whose chat text could not be read, or " +
+        "you. Nothing was sent from a file that could not be read at all. If only some messages " +
+        "in an export have a date or time the app cannot read, the result begins with a line " +
+        "such as \"370 of 600 messages could not be read. The export was kept: see \"Cannot be " +
+        "read\" on Home.\"; the other messages were sent, and the export is kept instead of " +
+        "deleted (or, while \"Add missing messages?\" is open for that chat, it stays in the " +
+        "queue first). An export whose chat text could not be read, or " +
         "that reads as zero messages, is moved out of the queue to a \"Cannot be read\" list on " +
         "Home and on the Sync queue screen, and the result says so. For a zero-message export " +
         "the log says \"no messages found - moved to Cannot be read\". Remove there clears it, and sharing a good copy with the same name queues " +
@@ -392,6 +397,8 @@ internal val FAQ = listOf(
         "says \"was kept - see Sync log\". Check that you exported the chat itself as a .txt or " +
         ".zip, open Settings -> Troubleshooting -> Sync log for the reason, then remove the " +
         "file (with its X in the queue, or Remove in the list) and import a fresh export.",
+    "Some messages in my mailbox have day and month exchanged." to
+        "Versions up to 3.0.9 could take the month for the day when a chat was exported on a phone that writes the month first (such as English (United States)) and nothing early in the export settled it. Messages from the 13th or later of a month were then left out. Newer versions work it out from the whole export. What is already in the mailbox stays as it is and is not sent again; the messages that were left out come with the next export of that chat, some of them after the question \"Add missing messages?\". To have the whole chat filed with the right dates, use Reset on that chat, clear its old folder in the mailbox and export again.",
     "What notifications does the app show?" to
         "While a sync runs, a progress notification keeps it going in the background. When it " +
         "finishes, a \"Sync results\" notification says, for example, \"Sync complete - 12 " +

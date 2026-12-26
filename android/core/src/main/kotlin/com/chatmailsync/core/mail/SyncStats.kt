@@ -12,6 +12,13 @@ import java.util.regex.Pattern
  * the file system.
  */
 
+/** BUG-35: what a sync found about messages whose date or time cannot be read. */
+data class UnreadableDates(val messages: Int, val total: Int, val exports: Int, val inQueue: Int) {
+    companion object {
+        val NONE = UnreadableDates(0, 0, 0, 0)
+    }
+}
+
 /**
  * What one sync pass did. Mirrors `SyncStats`; the counters are plain vars
  * because the run loop adds to them as it goes, exactly like the dataclass.
@@ -49,6 +56,23 @@ class SyncStats {
 
     /** BUG-19: failed files moved out of the queue because their chat text cannot be read. Not in [asMap]. */
     var filesUnreadable: Int = 0
+
+    /**
+     * BUG-35: messages whose date or time cannot be read, in exports that were otherwise read (a file that
+     * reads as nothing at all is a failed file and not counted here). Not in [asMap].
+     */
+    var messagesUnreadable: Int = 0
+
+    /** BUG-35: how many messages those exports hold in all (read and not read). Not in [asMap]. */
+    var messagesUnreadableOf: Int = 0
+
+    /** BUG-35: exports kept because some of their messages could not be read (counted once each). Not in [asMap]. */
+    var exportsUnreadableDates: Int = 0
+
+    /** BUG-35: of those, the ones that stayed in the queue (open questions, or the move was refused). Not in [asMap]. */
+    var exportsUnreadableInQueue: Int = 0
+
+    fun unreadableDates(): UnreadableDates = UnreadableDates(messagesUnreadable, messagesUnreadableOf, exportsUnreadableDates, exportsUnreadableInQueue)
     val errors: MutableList<String> = mutableListOf()
     /**
      * Media that no email could carry, or that a file name made unsafe to

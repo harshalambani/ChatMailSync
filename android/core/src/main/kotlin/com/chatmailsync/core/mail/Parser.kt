@@ -136,7 +136,30 @@ fun parseFile(
     chatId: String,
     dateOrder: String? = null,
     log: ParserLog = NoOpParserLog,
-): Sequence<ParsedMessage> = parseFileRaw(filepath, chatId, dateOrder, log).withOccurrences()
+): Sequence<ParsedMessage> = parseFileRaw(filepath, chatId, dateOrder, log, null).withOccurrences()
+
+/** BUG-35: what one export gave: the readable messages, and how many messages had a date or time that cannot be read. */
+class ChatRead(val messages: List<ParsedMessage>, val unreadable: Int)
+
+/** Counts messages dropped because their date or time cannot be read. */
+internal class UnreadableCounter {
+    var count = 0
+}
+
+/**
+ * BUG-35: like [parseFile], but also counts the lines that would have started a message ("Sender: text",
+ * not a system line) whose date or time cannot be read. The lines below such a line belong to it.
+ */
+fun readChat(
+    filepath: File,
+    chatId: String,
+    dateOrder: String? = null,
+    log: ParserLog = NoOpParserLog,
+): ChatRead {
+    val counter = UnreadableCounter()
+    val msgs = parseFileRaw(filepath, chatId, dateOrder, log, counter).withOccurrences().toList()
+    return ChatRead(msgs, counter.count)
+}
 
 /**
  * BUG-24: numbers identical copies. Within one chat, timestamp, sender and text the first copy in
@@ -157,6 +180,7 @@ private fun parseFileRaw(
     chatId: String,
     dateOrder: String?,
     log: ParserLog,
+    counter: UnreadableCounter?,
 ): Sequence<ParsedMessage> = sequence {
     val text = readChatText(filepath)
     val lines = pythonSplitlines(text)
@@ -172,7 +196,16 @@ private fun parseFileRaw(
     val (formatKey, lineRe) = detected
 
     // --- Date order resolution ---
-    val effectiveOrder = dateOrder ?: resolveDateOrder(lines, lineRe, formatKey)
+    // Every line is cleaned and matched once; the result is used for the date order and for the loop below.
+    val cleaned = lines.map { cleanText(it) }
+    val hits = scanDateLines(cleaned, lineRe)
+    val effectiveOrder = dateOrder ?: resolveDateOrderFrom(
+        hits,
+        formatKey,
+        filepath.lastModified(),
+        System.currentTimeMillis(),
+        DateOrderRegion.current(),
+    )
 
     // --- Line-by-line parsing ---
     var current: CurrentMessage? = null
@@ -182,11 +215,11 @@ private fun parseFileRaw(
     val otherRes = TIMESTAMP_PATTERNS.filter { it.key != formatKey }
         .map { it.key to buildLineRegex(it.pattern) }
 
-    for (rawLine in lines) {
-        val line = cleanText(rawLine)
-        val m = lineRe.matcher(line)
+    for ((lineIndex, rawLine) in lines.withIndex()) {
+        val line = cleaned[lineIndex]
+        val hit = hits[lineIndex]
 
-        if (m.lookingAt() && m.matches()) {
+        if (hit != null) {
             // New timestamp line -- emit whatever was accumulated, then start fresh.
             // (Twin of Python's `line_re.match(line)`: matched at the start AND the
             // pattern itself is anchored with a trailing `$`, so `.matches()` after a
@@ -194,13 +227,13 @@ private fun parseFileRaw(
             // this fully-anchored pattern -- see buildLineRegex.)
             current?.let { toEmit ->
                 val msg = buildMessage(toEmit, chatId, formatKey, effectiveOrder, log)
-                if (msg != null) yield(msg)
+                if (msg != null) yield(msg) else counter?.let { it.count++ }
             }
             current = null
 
-            val dateStr = m.group(1)
-            val timeStr = m.group(2)
-            val content = cleanText(m.group(3))
+            val dateStr = hit.date
+            val timeStr = hit.time
+            val content = cleanText(line.substring(hit.contentStart, hit.contentEnd))
 
             // Bare system messages have no "Sender: body" structure.
             if (!content.contains(": ")) continue
@@ -251,7 +284,7 @@ private fun parseFileRaw(
     // Emit the final accumulated message.
     current?.let { toEmit ->
         val msg = buildMessage(toEmit, chatId, formatKey, effectiveOrder, log)
-        if (msg != null) yield(msg)
+        if (msg != null) yield(msg) else counter?.let { it.count++ }
     }
 
     logParseAnomalies(filepath.name, formatKey, continuationCount, orphanCount, foreignHits, log)
@@ -528,42 +561,7 @@ fun detectFormat(lines: List<String>): DetectedFormat? {
 // Date order resolution
 // ---------------------------------------------------------------------------
 
-/**
- * Determine whether date fields are DD/MM (DMY) or MM/DD (MDY). Twin of
- * `parser.py:_resolve_date_order`. Three-step approach (architecture doc
- * §2): (1) definitive — any first-field value > 12 → DMY, any second-field
- * value > 12 → MDY; (2) heuristic — first-field max > second-field max →
- * DMY (weak signal); (3) default — [DATE_ORDER].
- */
-fun resolveDateOrder(lines: List<String>, lineRe: Pattern, formatKey: String): String {
-    val sep = if (formatKey == "dash_24h") "-" else "/"
-    val firstVals = mutableListOf<Int>()
-    val secondVals = mutableListOf<Int>()
-
-    for (line in lines) {
-        if (firstVals.size >= DATE_ORDER_SCAN_MESSAGES) break
-        val m = lineRe.matcher(cleanText(line))
-        if (!(m.lookingAt() && m.matches())) continue
-        val parts = m.group(1).split(sep)
-        if (parts.size < 2) continue
-        val a = parts[0].toIntOrNull() ?: continue
-        val b = parts[1].toIntOrNull() ?: continue
-        firstVals.add(a)
-        secondVals.add(b)
-    }
-
-    if (firstVals.isEmpty()) return DATE_ORDER
-
-    // Step 1: definitive
-    if (firstVals.any { it > 12 }) return "DMY"
-    if (secondVals.any { it > 12 }) return "MDY"
-
-    // Step 2: heuristic -- days reach higher values than months
-    if ((firstVals.max()) > (secondVals.max())) return "DMY"
-
-    // Step 3: configured default
-    return DATE_ORDER
-}
+// The date order is worked out in DateOrder.kt (BUG-35).
 
 // ---------------------------------------------------------------------------
 // Timestamp construction
@@ -701,8 +699,11 @@ fun isSystemBody(body: String): Boolean {
  * Written as `\u` escapes per this repo's "no literal control/invisible
  * characters in Kotlin sources" rule.
  */
-fun cleanText(text: String): String =
-    text.filterNot { it == '\u200E' || it == '\u200F' || it == '\uFEFF' || it == '\u200B' }
+fun cleanText(text: String): String {
+    fun invisible(c: Char) = c == '\u200E' || c == '\u200F' || c == '\uFEFF' || c == '\u200B'
+    // The same string object when there is nothing to remove: a big chat is not held twice.
+    return if (text.none { invisible(it) }) text else text.filterNot { invisible(it) }
+}
 
 /**
  * Split [text] on every line-boundary character Python's `str.splitlines()`

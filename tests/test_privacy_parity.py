@@ -386,6 +386,7 @@ _RETIRED_POLICY_PHRASES = (
     "purely to avoid sending the same message twice",
     "it holds no permission to delete anything",
     "and no defect in it",
+    "the app deletes that copy, with one exception",
 )
 _RETIRED_ELSEWHERE = {
     "README.md": ("no copy is kept", "stays in the inbox and is reported"),
@@ -399,8 +400,10 @@ _RETIRED_ELSEWHERE = {
     ),
 }
 _NEW_POLICY_PHRASES = (
-    "with one exception: if the app has asked you \"add missing messages?\" about that chat, "
+    "with two exceptions. first, if the app has asked you \"add missing messages?\" about that chat, "
     "the copy stays until you have answered and a later sync of it completes",
+    "second, if some messages in the export have a date or time the app cannot read, the copy is not "
+    "deleted",
     "there is no time limit on that",
     "or if the app is waiting for your answer to \"is this the same chat?\"",
     "moves to a list called \"cannot be read\" and stays there until you remove it",
