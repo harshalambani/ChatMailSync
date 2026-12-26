@@ -429,7 +429,7 @@ class SyncManager(
         val rows = if (chatId == LEGACY_CHAT_ID) emptyList() else repo.archivedRows(chatId)
         val misread = misreadFor(chatId, all, rows)
         val placeholders = placeholdersFor(chatId, all, misread, rows)
-        val report = if (detectGaps && !lastSyncedTs.isNullOrEmpty()) gapReportFor(repo, chatId, all, cutoffDate, rows, misread, placeholders) else GapReport.EMPTY
+        val report = if (detectGaps && !lastSyncedTs.isNullOrEmpty()) gapReportFor(repo, chatId, all, cutoffDate, rows, misread, placeholders, read.noteTimes) else GapReport.EMPTY
         val approved = if (report.open.isEmpty()) report.approved.map { it.hash }.toSet() else emptySet()
         val f = filterFor(chatId, all, lastSyncedTs, approved, misread, placeholders = placeholders)
         // UX-21: GapReport.EMPTY (the same object) is what the finder returns when it did not look, or was not asked.

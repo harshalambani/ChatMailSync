@@ -215,6 +215,9 @@ private class Hit(val shiftMinutes: Int, val rowHash: String)
  *     export made abroad carries every time in the phone's current zone. A shift counts only on strong
  *     evidence ([GAP_MIN_SHIFT_EVIDENCE], [GAP_MIN_SHIFT_TEXTS], each message fitting one shift only).
  *  d. Whatever b and c matched is filed, not a gap.
+ *     Before e, each of [noteTimes] (a left-out or deleted line, UX-22) accounts for at most one still-unaccounted row
+ *     at exactly its time. It files no message and offers none; the row just stops putting others in doubt.
+ *     A row whose minute holds a message that is still open is not taken: that message may be its text, edited since.
  *  e. A remaining candidate is [GapKind.MAYBE] when a still-unaccounted row sits in its minute, or an
  *     already-filed message with the same sender, minute and text exists (identical copies cannot be told
  *     apart by time). When any unaccounted row remains inside the export's span, every candidate within
@@ -241,6 +244,8 @@ internal fun findGaps(
     misread: MisreadResult = MisreadResult.EMPTY,
     /** BUG-36: photos filed under another reading (a left-out photo whose caption row exists), and rows that attached photos account for. */
     placeholders: PlaceholderResult = PlaceholderResult.EMPTY,
+    /** UX-22: the times of the export's left-out and deleted lines ([ChatRead.noteTimes]). */
+    noteTimes: List<String> = emptyList(),
 ): GapReport {
     if (chatId == LEGACY_CHAT_ID || rows.isEmpty() || messages.isEmpty() || baseline.isNullOrEmpty()) return GapReport.EMPTY
 
@@ -438,6 +443,14 @@ internal fun findGaps(
         }
     }
 
+    // UX-22: a note stands where a filed message was (its file was left out, or it was deleted since). Each note
+    // accounts for at most one row still unexplained at exactly its time. No message becomes filed by this and none
+    // becomes a gap: it only takes away doubt. It comes after c, so it takes no row that a shifted copy explains.
+    // A row in the minute of a still-open message stays: that message may be the row's text, edited since.
+    val openMinutes = HashSet<String>()
+    for (i in 0 until n) if (isCandidate(i)) openMinutes.add(messages[i].timestampIso.take(16))
+    accountForNotes(leftover, noteTimes, openMinutes)
+
     // d is the bookkeeping above: matched messages are filed. e and f classify what is left.
     var exportFirst = messages[0].timestampIso
     var exportLast = exportFirst
@@ -545,4 +558,24 @@ internal fun findGaps(
         out, archiveFirstOrNull, archiveLast, exportFirst, exportLast,
         leftoverInSpan, drifted, shifts, renamed, budgetExhausted, swappedMatches,
     )
+}
+
+/** UX-22: removes from [leftover] at most one row per note, at exactly the note's time and outside [openMinutes]. */
+private fun accountForNotes(
+    leftover: MutableMap<String, StateRepository.ArchivedRow>,
+    noteTimes: List<String>,
+    openMinutes: Set<String>,
+) {
+    if (noteTimes.isEmpty()) return
+    val waiting = HashMap<String, Int>()
+    for (t in noteTimes) waiting.merge(t, 1, Int::plus)
+    val rows = leftover.values.iterator()
+    while (rows.hasNext()) {
+        val ts = rows.next().ts
+        if (ts.take(16) in openMinutes) continue
+        val count = waiting[ts] ?: continue
+        if (count == 0) continue
+        waiting[ts] = count - 1
+        rows.remove()
+    }
 }

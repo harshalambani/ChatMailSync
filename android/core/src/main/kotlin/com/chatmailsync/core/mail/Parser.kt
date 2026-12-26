@@ -142,13 +142,24 @@ fun parseFile(
  * BUG-35: what one export gave: the readable messages, and how many messages had a date or time that cannot be read.
  * BUG-43: [badDates] is true when the export is refused because its dates make no sense; it then has no messages and
  * every message of it counts as unreadable.
+ *
+ * UX-22: [noteTimes] are the times, in file order and written like [ParsedMessage.timestampIso], of the lines that are
+ * only WhatsApp's note for left-out media or a deleted message. No sender and no text is kept for them.
  */
-class ChatRead(val messages: List<ParsedMessage>, val unreadable: Int, val badDates: Boolean = false)
+class ChatRead(
+    val messages: List<ParsedMessage>,
+    val unreadable: Int,
+    val badDates: Boolean = false,
+    val noteTimes: List<String> = emptyList(),
+)
 
 /** Counts messages dropped because their date or time cannot be read, and notes that the dates make no sense (BUG-43). */
 internal class UnreadableCounter {
     var count = 0
     var badDates = false
+
+    /** UX-22: see [ChatRead.noteTimes]. */
+    val noteTimes = ArrayList<String>()
 }
 
 /**
@@ -168,7 +179,7 @@ fun readChat(
     val counter = UnreadableCounter()
     val msgs = parseFileRaw(filepath, chatId, dateOrder, log, counter, nowMillis).withOccurrences().toList()
     if (counter.badDates) return ChatRead(emptyList(), counter.count + msgs.size, badDates = true)
-    return ChatRead(msgs, counter.count)
+    return ChatRead(msgs, counter.count, noteTimes = counter.noteTimes)
 }
 
 /**
@@ -247,6 +258,7 @@ private fun parseFileRaw(
                 } else if (!toEmit.isNoteOnly()) {
                     counter?.let { it.count++ }
                 }
+                counter?.let { toEmit.addNoteTimeTo(it.noteTimes, formatKey, effectiveOrder) }
             }
             current = null
 
@@ -309,6 +321,7 @@ private fun parseFileRaw(
         } else if (!toEmit.isNoteOnly()) {
             counter?.let { it.count++ }
         }
+        counter?.let { toEmit.addNoteTimeTo(it.noteTimes, formatKey, effectiveOrder) }
     }
 
     logParseAnomalies(filepath.name, formatKey, continuationCount, orphanCount, foreignHits, log)
@@ -324,6 +337,20 @@ private data class CurrentMessage(
 ) {
     /** BUG-36: a note with nothing but blank lines below it, which is not a message. */
     fun isNoteOnly(): Boolean = note && bodyLines.drop(1).all { pythonStrip(cleanText(it)).isEmpty() }
+
+    /**
+     * UX-22: adds this line's time to [times] when it is only a note for left-out media or a deleted message. A missed
+     * call was never filed, so it stands for nothing. A time that cannot be read is left out.
+     */
+    fun addNoteTimeTo(times: MutableList<String>, formatKey: String, dateOrder: String) {
+        if (!isNoteOnly() || isMissedCallNote(bodyLines[0])) return
+        val t = try {
+            parseTimestamp(dateStr, timeStr, formatKey, dateOrder)
+        } catch (_: TimestampParseException) {
+            return
+        }
+        times.add(ParsedMessage("", t, "", "").timestampIso)
+    }
 }
 
 /** Twin of `parser.py:_log_parse_anomalies`. Counts and format names only —

@@ -47,11 +47,13 @@ private fun SyncManager.recoverRun(run: SyncRun, stats: SyncStats): Boolean {
     val allMessages: List<ParsedMessage>
     var unreadable = 0
     var badDates = false
+    var noteTimes: List<String> = emptyList()
     try {
         val read = readChat(sourceFile, chatId)
         allMessages = read.messages
         unreadable = read.unreadable
         badDates = read.badDates
+        noteTimes = read.noteTimes
     } catch (exc: Exception) {
         repo.failSyncRun(runId, clean("parse error: ${exc.message.orEmpty()}"))
         stats.filesFailed += 1
@@ -102,7 +104,7 @@ private fun SyncManager.recoverRun(run: SyncRun, stats: SyncStats): Boolean {
         )
         recordChatSendersFor(repo, chatId, allMessages, emptyList())
         stats.filesUnmatched += countUnmatchedFiles(sourceFile, allMessages) // BUG-37: counted before the export goes
-        finishRecoveredExport(sourceFile, chatId, allMessages, stats, unreadable)
+        finishRecoveredExport(sourceFile, chatId, allMessages, noteTimes, stats, unreadable)
         return true
     }
 
@@ -185,7 +187,7 @@ private fun SyncManager.recoverRun(run: SyncRun, stats: SyncStats): Boolean {
     // BUG-11: pushed counts were added per email; only the zero-count rows are ensured here.
     recordChatSendersFor(repo, chatId, allMessages, emptyList())
     stats.filesUnmatched += countUnmatchedFiles(sourceFile, allMessages) // BUG-37: counted before the export goes
-    finishRecoveredExport(sourceFile, chatId, allMessages, stats, unreadable)
+    finishRecoveredExport(sourceFile, chatId, allMessages, noteTimes, stats, unreadable)
     stats.messagesSynced += remaining.size
     return true
 }
@@ -198,10 +200,11 @@ private fun SyncManager.finishRecoveredExport(
     file: File,
     chatId: String,
     all: List<ParsedMessage>,
+    noteTimes: List<String>,
     stats: SyncStats,
     unreadable: Int = 0,
 ) {
-    val open = if (detectGaps) gapReportFor(repo, chatId, all, cutoffDate).open.size else 0
+    val open = if (detectGaps) gapReportFor(repo, chatId, all, cutoffDate, noteTimes = noteTimes).open.size else 0
     if (open > 0) {
         forgetPrescan(file)
         noteKeptForGaps(file, open, stats)
