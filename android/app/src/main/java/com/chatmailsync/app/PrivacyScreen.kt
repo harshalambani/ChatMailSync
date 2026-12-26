@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.dp
 // must not say different things about it.
 
 internal const val PRIVACY_LAST_UPDATED =
-    "Last updated: December 25, 2026 - corrected to say that an export in which some messages " +
+    "Last updated: December 26, 2026 - corrected to say that an export in which some messages " +
         "have a date or time the app cannot read is kept in the \"Cannot be read\" list and not " +
         "deleted."
 
