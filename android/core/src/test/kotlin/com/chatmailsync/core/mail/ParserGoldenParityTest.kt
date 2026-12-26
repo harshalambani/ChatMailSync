@@ -1,6 +1,8 @@
 package com.chatmailsync.core.mail
 
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Test
 import java.io.File
 
@@ -23,6 +25,21 @@ import java.io.File
  * `MimeGoldenParityTest.kt`.
  */
 class ParserGoldenParityTest {
+
+    // The Python parser knows no region. On the emulator this test runs inside the app's process, where the app has
+    // set the phone's region, and an ambiguous date would then be read by it. So: no region here, and put it back.
+    private var regionBefore: () -> String? = { null }
+
+    @Before
+    fun noRegion() {
+        regionBefore = DateOrderRegion.provider
+        DateOrderRegion.provider = { null }
+    }
+
+    @After
+    fun restoreRegion() {
+        DateOrderRegion.provider = regionBefore
+    }
 
     private fun readGoldenResource(name: String): String {
         val stream = javaClass.classLoader.getResourceAsStream("golden/$name")
