@@ -1,10 +1,8 @@
 package com.chatmailsync.core.mail
 
 import java.io.File
-import java.io.IOException
 import java.io.InputStream
 import java.util.Locale
-import java.util.zip.ZipException
 import java.util.zip.ZipFile
 
 /**
@@ -224,15 +222,6 @@ internal fun pathBasename(path: String): String {
     }
     val idx = trimmed.lastIndexOf('/')
     return if (idx >= 0) trimmed.substring(idx + 1) else trimmed
-}
-
-/** Twin of `Parser.kt`'s `tryOpenZip` -- detect a ZIP by attempting to open it. */
-private fun tryOpenZip(filepath: File): ZipFile? = try {
-    ZipFile(filepath)
-} catch (_: ZipException) {
-    null
-} catch (_: IOException) {
-    null
 }
 
 /**
