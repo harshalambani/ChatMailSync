@@ -288,17 +288,20 @@ class CoreApi(
     /** Count of WhatsApp "media omitted" lines in the export's text; 0 if it cannot be read. */
     private fun countMediaOmittedMarkers(file: File): Int = try {
         val lines = pythonSplitlines(readChatText(file))
-        val detected = detectFormat(lines.filter { pythonStrip(it).isNotEmpty() }.take(FORMAT_DETECTION_LINES))
+        val detected = detectAnyFormat(lines.filter { pythonStrip(it).isNotEmpty() }.take(FORMAT_DETECTION_LINES))
         if (detected == null) {
             0
         } else {
             val lineRe = detected.lineRegex
+            val otherWords = isExtraStyle(detected.formatKey)
             lines.count { raw ->
                 val m = lineRe.matcher(cleanText(raw))
                 if (!(m.lookingAt() && m.matches())) return@count false
                 val content = cleanText(m.group(3))
                 val sep = content.indexOf(": ")
-                sep >= 0 && isMediaOmittedBody(content.substring(sep + 2))
+                if (sep < 0) return@count false
+                val body = content.substring(sep + 2)
+                isMediaOmittedBody(if (otherWords) englishFirstLine(body) else body)
             }
         }
     } catch (_: Exception) {

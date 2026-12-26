@@ -21,6 +21,9 @@ import java.util.regex.Pattern
  *     date line in the same order, or later than the export can hold);
  *  d. equal: the phone's region ([DateOrderRegion]);
  *  e. [DATE_ORDER] (day first).
+ *
+ * BUG-43: dates with dots are always day first, and dates that start with the year are read as day, month, year by
+ * [dateParts]. Dates with slashes and no comma go through the rules above without rule d.
  */
 
 /** One line that matches the format's line pattern (system lines included), read once. */
@@ -78,7 +81,13 @@ fun dateOrderOf(locale: Locale): String? {
 }
 
 /** The pieces of a date as the line pattern of [formatKey] captured it. */
-internal fun dateParts(date: String, formatKey: String): List<String> = date.split(if (formatKey == "dash_24h") "-" else "/")
+internal fun dateParts(date: String, formatKey: String): List<String> = when (formatKey) {
+    "dash_24h" -> date.split("-")
+    DOTTED_24H -> date.split(".")
+    // Year first is turned round, so that every style gives day, month, year.
+    ISO_24H -> date.split("-").reversed()
+    else -> date.split("/")
+}
 
 /** BUG-43: WhatsApp did not exist before this day. */
 private val OLDEST_DATE: LocalDate = LocalDate.of(2009, 1, 1)
@@ -147,6 +156,7 @@ internal fun resolveDateOrderFrom(
     nowMillis: Long,
     region: String?,
 ): String {
+    if (formatKey == DOTTED_24H || formatKey == ISO_24H) return "DMY"
     val fileMillis = if (fileTimeMillis <= 0L || fileTimeMillis > nowMillis) nowMillis else fileTimeMillis
     val latest = Instant.ofEpochMilli(fileMillis).atZone(ZoneId.systemDefault()).toLocalDate()
         .plusDays(StoredTime.FUTURE_LIMIT_DAYS)
@@ -192,6 +202,7 @@ internal fun resolveDateOrderFrom(
 
     if (impossibleDmy != impossibleMdy) return if (impossibleDmy < impossibleMdy) "DMY" else "MDY"
     if (oddDmy != oddMdy) return if (oddDmy < oddMdy) "DMY" else "MDY"
-    if (region != null) return region
+    // BUG-43: no language is known that writes the month first without a comma, so the phone's region is not asked.
+    if (region != null && formatKey != SLASH_NOCOMMA_24H) return region
     return DATE_ORDER
 }

@@ -198,13 +198,15 @@ private fun parseFileRaw(
 
     // --- Format detection ---
     val detectionLines = lines.filter { pythonStrip(it).isNotEmpty() }.take(FORMAT_DETECTION_LINES)
-    val detected = detectFormat(detectionLines)
+    // BUG-43: the other date styles are for [readChat] only (it hands in a counter); [parseFile] stays the twin.
+    val detected = if (counter != null) detectAnyFormat(detectionLines) else detectFormat(detectionLines)
     if (detected == null) {
         // Twin of `log.warning("No timestamp pattern matched in %s -- skipping file", ...)`.
         log.warn("No timestamp pattern matched in ${filepath.name} -- skipping file")
         return@sequence
     }
     val (formatKey, lineRe) = detected
+    val otherWords = isExtraStyle(formatKey)
 
     // --- Date order resolution ---
     // Every line is cleaned and matched once; the result is used for the date order and for the loop below.
@@ -257,7 +259,9 @@ private fun parseFileRaw(
 
             val sepIndex = content.indexOf(": ")
             val sender = content.substring(0, sepIndex)
-            val body = content.substring(sepIndex + 2)
+            val written = content.substring(sepIndex + 2)
+            // BUG-43: in a newer style, "file attached" and "left out" are read as their English forms.
+            val body = if (otherWords) englishFirstLine(written) else written
 
             // BUG-36: a line that is one of WhatsApp's own notes ("<Media omitted>", "This message was
             // deleted", a missed call) starts a message like any other; it is dropped when emitted if
@@ -267,7 +271,7 @@ private fun parseFileRaw(
                 timeStr = timeStr,
                 sender = pythonStrip(sender),
                 bodyLines = mutableListOf(body),
-                note = isWhatsAppNote(body),
+                note = isWhatsAppNote(body) || (otherWords && isDeletedNoteInAnotherLanguage(body)),
             )
         } else {
             // Continuation line -- append to the previous message body,
@@ -799,7 +803,8 @@ private fun buildMessage(
         return null
     }
 
-    val body = current.bodyLines.joinToString("\n")
+    val joined = current.bodyLines.joinToString("\n")
+    val body = if (isExtraStyle(formatKey)) englishEditedMark(joined) else joined
 
     // Detect attachment lines (Phase 2.5). The body is kept verbatim for
     // hashing stability; attachmentFilename is a separate field for the HTML

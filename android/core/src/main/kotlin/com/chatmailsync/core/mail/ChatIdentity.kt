@@ -50,10 +50,15 @@ internal fun ownChatId(plainId: String, displayName: String): String {
  * Never throws: any failure gives the plain answer.
  */
 fun chatInfoFor(repo: StateRepository?, file: File): ChatInfo {
-    val plain = extractChatInfo(file.name)
+    val whole = extractChatInfo(file.name)
+    // BUG-43: a German or Portuguese export name is read without WhatsApp's words before the chat's name.
+    val rest = afterOtherPrefix(file.nameWithoutExtension)
+    val plain = if (rest == null) whole else extractChatInfo("WhatsApp Chat with $rest.txt")
     if (repo == null) return plain
     return try {
-        decide(repo, file, plain)
+        // A chat already filed under the whole file name (a version before this one read it so) keeps id and name.
+        val filed = if (rest == null) null else decide(repo, file, whole).takeIf { repo.getChat(repo.resolveChatId(it.chatId)) != null }
+        filed ?: decide(repo, file, plain)
     } catch (_: Exception) {
         plain
     }
