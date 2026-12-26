@@ -724,6 +724,30 @@ private fun mergeRows(src: StateDb, dst: StateDb, now: LocalDateTime): MergeCoun
     }
     val knownChats = HashSet<String>()
     for (row in dst.query("SELECT chat_id FROM chats")) StoredValue.id(row["chat_id"])?.let { knownChats.add(it) }
+    fun known(value: Any?): String? = StoredValue.id(value)?.takeIf { it in knownChats }
+
+    // SEC-33: a chat whose own row is gone or damaged, but which a fingerprint (or its run) still names, gets a plain
+    // stand-in row. Without it the history would be lost and its messages sent again. A good backup has none.
+    val named = src.query(
+        "SELECT DISTINCT h.chat_id AS hash_chat, r.chat_id AS run_chat FROM message_hashes h " +
+            "JOIN sync_runs r ON r.run_id = h.run_id WHERE typeof(h.hash) = 'text' AND h.hash != ''",
+    )
+    for (row in named) {
+        if (known(row["hash_chat"]) != null || known(row["run_chat"]) != null) continue
+        val id = StoredValue.id(row["hash_chat"]) ?: StoredValue.id(row["run_chat"]) ?: continue
+        dst.exec(
+            "INSERT OR IGNORE INTO chats ($chatCols) VALUES (${placeholders(CHAT_COLUMNS.size)})",
+            CHAT_COLUMNS.map {
+                when (it) {
+                    "chat_id", "display_name", "source_filename" -> id
+                    "created_at", "updated_at" -> stamp
+                    else -> null
+                }
+            },
+        )
+        chatsAdded += dst.changes()
+        knownChats.add(id)
+    }
 
     // Runs are appended under fresh ids and the old id is remembered only long enough to
     // point the hashes at the new one (run_id is AUTOINCREMENT, so the incoming ids collide
@@ -740,15 +764,23 @@ private fun mergeRows(src: StateDb, dst: StateDb, now: LocalDateTime): MergeCoun
     // SEC-33: two runs of the backup can differ only in a start time that is not usable, and then check out the same.
     // They stay two runs: each takes its own run that is already here, or is added.
     val seenRuns = HashMap<List<Any?>, Long>()
+    // SEC-33: the chat of each restored run, and the runs these checks left out (their fingerprints are counted).
+    val runChats = HashMap<Long, String>()
+    val droppedRuns = HashSet<Long>()
     var runsAdded = 0
     for (row in src.query("SELECT run_id, $runCols, messages_cutoff, stopped FROM sync_runs")) {
         val oldId = historyLong(row["run_id"])
-        val runChat = StoredValue.id(row["chat_id"])
-        if (runChat == null || runChat !in knownChats) {
+        // A run whose own chat id is damaged takes the chat its fingerprints name.
+        val runChat = known(row["chat_id"])
+            ?: src.query("SELECT chat_id FROM message_hashes WHERE run_id = ? GROUP BY chat_id ORDER BY MIN(rowid)", listOf(row["run_id"]))
+                .firstNotNullOfOrNull { known(it["chat_id"]) }
+        if (runChat == null) {
             leftOut++
+            droppedRuns.add(oldId)
             continue
         }
-        val key = checkedRunKey(RUN_COLUMNS.map { row[it] }, now)
+        runChats[oldId] = runChat
+        val key = checkedRunKey(RUN_COLUMNS.map { if (it == "chat_id") runChat else row[it] }, now)
         val same = sameRun(key)
         val own = same + row["started_at"]
         var local = seenRuns[own] ?: existingRuns[same]?.removeFirstOrNull()
@@ -899,13 +931,19 @@ private fun mergeRows(src: StateDb, dst: StateDb, now: LocalDateTime): MergeCoun
             // A hash whose run did not come across is skipped, not repointed at some other
             // run: which run it belonged to is bookkeeping, and inventing a link would
             // corrupt the bookkeeping to save a row we cannot place honestly.
-            val newRun = runIdMap[historyLong(row["run_id"])] ?: continue
+            val oldRun = historyLong(row["run_id"])
+            val newRun = runIdMap[oldRun]
+            if (newRun == null) {
+                if (oldRun in droppedRuns) leftOut++
+                continue
+            }
             val fingerprint = StoredValue.id(row["hash"])
-            val hashChat = StoredValue.id(row["chat_id"])
-            if (fingerprint == null || hashChat == null || hashChat !in knownChats) {
+            if (fingerprint == null) {
                 leftOut++
                 continue
             }
+            // Its own chat when that is one, else its run's: which row named the chat is bookkeeping.
+            val hashChat = known(row["chat_id"]) ?: runChats.getValue(oldRun)
             // SEC-30: the row is always kept (its fingerprint is how the app knows the message is filed); only a
             // time that is not usable is stored as "" (the column is NOT NULL). A usable time in the future stays.
             val ts = row["message_ts"].let { if (StoredTime.isUsable(it)) it else "" }

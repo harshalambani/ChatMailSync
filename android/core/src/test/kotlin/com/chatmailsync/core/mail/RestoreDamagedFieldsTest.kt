@@ -160,7 +160,7 @@ class RestoreDamagedFieldsTest {
         assertEquals(name, sentBefore + 1, e.fake.inserted.size)
     }
 
-    private class Case(val name: String, val statements: List<String>, val leftOut: Int)
+    private class Case(val name: String, val statements: List<String>, val leftOut: Int, val fingerprints: Int = 4)
 
     private val oddValues = listOf("NULL", "X'0102'", "'abc'", "-5", "3000000 * 3333")
 
@@ -222,7 +222,7 @@ class RestoreDamagedFieldsTest {
 
         // message_hashes
         for (h in listOf("NULL", "X'0102'", "''", "5")) add("hash $h", 1, "INSERT INTO message_hashes VALUES ($h, '$chat', '2025-03-20T09:00:00', 1)")
-        for (id in listOf("NULL", "X'0102'", "'nobody'", "''")) add("hash chat_id $id", 1, "INSERT INTO message_hashes VALUES ('extra-${id.hashCode()}', $id, '2025-03-20T09:00:00', 1)")
+        for (id in listOf("NULL", "X'0102'", "'nobody'", "''")) out.add(Case("hash chat_id $id", listOf("INSERT INTO message_hashes VALUES ('extra-${id.hashCode()}', $id, '2025-03-20T09:00:00', 1)"), 0, 5))
         return out
     }
 
@@ -237,7 +237,7 @@ class RestoreDamagedFieldsTest {
             val counts = mergeDb(target.dbFile, loose, openDb)
             assertEquals("${c.name}: damaged entries left out", c.leftOut, counts.leftOut)
             assertNoMissingIds(target, c.name)
-            assertEquals("${c.name}: every fingerprint is kept", 4, target.count("message_hashes"))
+            assertEquals("${c.name}: every fingerprint is kept", c.fingerprints, target.count("message_hashes"))
             assertReadsWork(target, c.name)
             assertSyncStillWorks(target, c.name)
         }
@@ -283,6 +283,74 @@ class RestoreDamagedFieldsTest {
             "messages_parsed", "messages_synced", "messages_skipped", "trigger", "last_synced_hash", "error_message", "started_at", "completed_at",
         ).single()
         assertEquals(listOf<String?>("0", "0", "0", "manual", null, null, StoredValue.UNKNOWN_START, null), row)
+    }
+
+    // ---- 1b. a damaged row next to a good fingerprint -------------------------------------------------
+
+    /**
+     * The days 20 to 23 synced once, then [statements] damage the backup. Restored twice on an empty phone: every
+     * fingerprint is there, [leftOut] is counted, no chat called "nobody" is made and nothing is sent a second time.
+     */
+    private fun expectFingerprintsKept(leftOut: Int, statement: String) {
+        val origin = origin()
+        val loose = looseBackup(copyOf(origin), listOf(statement))
+        val target = Env()
+        val first = mergeDb(target.dbFile, loose, openDb)
+        assertEquals("$statement: fingerprints", origin.hashes(), target.hashes())
+        assertEquals("$statement: left out", leftOut, first.leftOut)
+        assertEquals("$statement: nobody", "0", target.q("SELECT COUNT(*) AS n FROM chats WHERE chat_id = 'nobody'", "n")[0][0])
+        assertNoMissingIds(target, statement)
+        expectNothingAddedAgain(target, loose, statement)
+        assertSyncStillWorks(target, statement)
+    }
+
+    private fun expectNothingAddedAgain(target: Env, loose: File, name: String) {
+        val before = tableCounts(target)
+        val second = mergeDb(target.dbFile, loose, openDb)
+        assertEquals("$name: added the second time", listOf(0, 0, 0), listOf(second.chats, second.runs, second.hashes))
+        assertEquals("$name: every table has the same rows", before, tableCounts(target))
+    }
+
+    @Test
+    fun aDamagedChatIdInTheChatsTableDoesNotLoseTheFingerprints() {
+        for (v in listOf("NULL", "X'0102'", "''")) expectFingerprintsKept(1, "UPDATE chats SET chat_id = $v")
+    }
+
+    @Test
+    fun aDamagedChatIdOfTheRunDoesNotLoseTheFingerprints() {
+        for (v in listOf("NULL", "X'0102'", "''", "'nobody'")) expectFingerprintsKept(0, "UPDATE sync_runs SET chat_id = $v")
+    }
+
+    @Test
+    fun aDamagedChatIdOfTheFingerprintsDoesNotLoseThem() {
+        for (v in listOf("NULL", "X'0102'", "''", "'nobody'")) expectFingerprintsKept(0, "UPDATE message_hashes SET chat_id = $v")
+    }
+
+    @Test
+    fun aRunAndItsFingerprintsThatNameNoChatAreLeftOutAndCounted() {
+        val loose = looseBackup(copyOf(origin()), listOf("UPDATE sync_runs SET chat_id = NULL", "UPDATE message_hashes SET chat_id = X'0102'"))
+        val target = Env()
+        assertEquals(1 + 4, mergeDb(target.dbFile, loose, openDb).leftOut)
+        assertEquals(0, target.count("sync_runs"))
+        assertEquals(0, target.count("message_hashes"))
+        expectNothingAddedAgain(target, loose, "no chat named")
+    }
+
+    @Test
+    fun aFingerprintWhoseRunIsNotInTheBackupIsNeitherRestoredNorCounted() {
+        val origin = origin()
+        val loose = looseBackup(
+            copyOf(origin),
+            listOf(
+                "INSERT INTO message_hashes VALUES ('orphan-1', '$chat', '2025-03-20T09:00:00', 99)",
+                "INSERT INTO message_hashes VALUES ('orphan-2', 'nobody', '2025-03-20T09:00:00', 99)",
+            ),
+        )
+        val target = Env()
+        assertEquals(0, mergeDb(target.dbFile, loose, openDb).leftOut)
+        assertEquals(origin.hashes(), target.hashes())
+        assertEquals(1, target.count("chats"))
+        expectNothingAddedAgain(target, loose, "no run")
     }
 
     // ---- 2. the same damaged backup twice -------------------------------------------------------------
