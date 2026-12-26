@@ -183,4 +183,9 @@ internal fun mostlyArchived(repo: StateRepository, file: File, newChatId: String
     }
 }
 
-private fun isText(m: ParsedMessage): Boolean = m.attachmentFilename.isNullOrEmpty()
+/**
+ * A message that counts when two chats are compared. An attachment does not, and neither does a message that begins
+ * with the note for left-out media (BUG-36): versions up to 3.0.9 dropped those, so an archive cannot hold them.
+ */
+private fun isText(m: ParsedMessage): Boolean =
+    m.attachmentFilename.isNullOrEmpty() && !isLeftOutMediaNote(m.body.substringBefore('\n'))

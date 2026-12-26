@@ -144,10 +144,10 @@ class Bug36PlaceholderNotesTest {
 
     // ---- sync: 4 to 7 -----------------------------------------------------------------------------------------------
 
-    private inner class Env {
+    private inner class Env(clock: String = SyncTestSupport.FROZEN_NOW) {
         val root: File = tmp.newFolder()
         val inbox = File(root, "inbox").also { it.mkdirs() }
-        val repo = newRepo(root)
+        val repo = newRepo(root, clock = { clock })
         val fake = FakeMailTransport()
 
         fun put(vararg lines: String) = File(inbox, fileName).writeText(lines.joinToString("\n") + "\n")
@@ -169,7 +169,7 @@ class Bug36PlaceholderNotesTest {
         assertEquals(3, e.sync().messagesSynced)
         e.put(line(20, "09:00", meera, "Reached"), line(20, "09:05", meera, "<Media omitted>"), "Nice view", tail)
         assertEquals("the same export again sends nothing", 0, e.sync().messagesSynced)
-        assertEquals(3, e.sent())
+        assertEquals("one email per day: 20 and 22 March", 2, e.sent())
 
         e.put(line(20, "09:00", meera, "Reached"), line(20, "09:05", meera, photoLine), "Nice view", tail)
         val s = e.sync()
@@ -177,7 +177,7 @@ class Bug36PlaceholderNotesTest {
         assertEquals(1, s.gapsOpen)
         e.answer()
         assertEquals("a certain gap: sent although 'may already be filed' is not included", 1, e.sync().messagesSynced)
-        assertEquals(4, e.sent())
+        assertEquals(3, e.sent())
         assertEquals("nothing else was sent", 0, e.sync().messagesSynced)
     }
 
@@ -191,7 +191,7 @@ class Bug36PlaceholderNotesTest {
         val s = e.sync()
         assertEquals(0, s.messagesSynced)
         assertEquals(0, s.gapsOpen)
-        assertEquals(3, e.sent())
+        assertEquals("one email per day: 20 and 22 March", 2, e.sent())
     }
 
     @Test
@@ -280,7 +280,8 @@ class Bug36PlaceholderNotesTest {
     @Test
     fun aRowThatBug35ExplainsIsNotTakenForALeftOutPhotoInThatMinute() {
         // The old version filed 1 to 12 March under month = day (day and month exchanged). The row of 4 March is at 3 April 09:00.
-        val e = Env()
+        // The old run ended after these messages were sent; with an earlier clock rule 3 would reject it.
+        val e = Env("2026-06-01T10:00:00")
         val chat = chatId
         e.repo.setAppState(StateRepository.OCCURRENCE_SINCE_KEY, "2026-01-01T00:00:00")
         e.repo.upsertChat(chat, meera, fileName)
@@ -296,6 +297,22 @@ class Bug36PlaceholderNotesTest {
         val s = e.sync()
         assertEquals("only the left-out photo is new: its minute holds a row that belongs to 4 March", 1, s.messagesSynced)
         assertEquals(0, s.gapsOpen)
+    }
+
+    // ---- renamed chats and misread chats --------------------------------------------------------------------------
+
+    @Test
+    fun manyCaptionedPhotosLeftOutDoNotHideThatARenamedChatIsTheSameChat() {
+        val e = Env()
+        val texts = (1..4).map { line(10 + it, "09:00", rohan, "text $it") }
+        val newName = "WhatsApp Chat with Rohan Office.txt"
+        val old = File(e.inbox, "WhatsApp Chat with Rohan Mehta.txt")
+        old.writeText(texts.joinToString("\n") + "\n")
+        e.sync()
+        val photos = (1..6).map { line(10 + it % 4 + 1, "09:3$it", rohan, "<Media omitted>") + "\ncaption $it" }
+        File(e.inbox, newName).writeText((texts.take(3) + photos + texts.last()).joinToString("\n") + "\n")
+        val p = scanLinkProposals(e.repo, e.inbox).single()
+        assertEquals(4, p.matched)
     }
 
     // ---- sync: 7 ---------------------------------------------------------------------------------------------------
