@@ -428,15 +428,17 @@ class TwoExportsOfOneChatTest {
     }
 
     @Test
-    fun aChatFiledByAnEarlierSyncStillHoldsAnExportThatSharesTwoOfTenMessages() {
+    fun aChatFiledByAnEarlierSyncNoLongerHoldsAnExportThatSharesTwoOfTenMessages() {
         val e = Env()
         e.writeGreeted("Anil Rao", setOf(1, 2), 1..10)
         e.manager(Recording()).run()
         e.writeGreeted("Bina Das", setOf(1, 2), 1..10)
         val t = Recording()
         val stats = e.manager(t).run()
-        assertEquals("the first question of a run is as before", 1, stats.filesHeld)
-        assertTrue(t.days.isEmpty())
+        assertEquals("BUG-42: two shared greetings are no reason to ask", 0, stats.filesHeld)
+        assertEquals("all ten messages of the second chat, each once", (1..10).toList(), t.days.sorted())
+        assertEquals(10, e.archived("Anil Rao"))
+        assertEquals(10, e.archived("Bina Das"))
     }
 
     /** A first push of "Rohan M" that dies at its second send: one message is delivered and the run stays pending. */
