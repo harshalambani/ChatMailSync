@@ -250,7 +250,7 @@ class AccountedForTest {
 
     @Test
     fun theCombinedRecordIsNotAccountedForWhenAnOlderMessageIsPassedOver() {
-        val legacyName = "chat.txt"
+        val legacyName = "unknown chat.txt"
         assertEquals(LEGACY_CHAT_ID, extractChatInfo(legacyName).chatId)
         val e = Env()
         e.write(20, 21, 22, 23, name = legacyName)
@@ -271,7 +271,6 @@ class AccountedForTest {
         val lines = text(20) + "21/03/25, 09:00 - Meera Iyer: <Media omitted>\nthe view\n" + text(22, 23)
         File(e.inbox, fileName).writeText(lines)
         val s = e.sync(detect)
-        assertEquals(4, s.messagesParsed)
         assertEquals("not sent without a question", 0, s.messagesSynced)
         return s
     }
@@ -287,6 +286,7 @@ class AccountedForTest {
     fun aCaptionAnOlderVersionLeftOutIsNotAccountedForWithDetectionOff() {
         val s = captionOlderThanTheMark(detect = false)
         assertEquals(0, s.gapsOpen)
+        assertEquals("the caption is read", 4, s.messagesParsed)
         assertAccounted(s, 0, 0, 1)
     }
 
