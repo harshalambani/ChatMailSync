@@ -365,19 +365,46 @@ class SyncManager(
         approvedGaps: Set<String> = emptySet(),
         misread: MisreadResult = misreadFor(chatId, all),
         answers: Map<String, String> = effectiveGapAnswers(repo, chatId, all, misread),
+        placeholders: PlaceholderResult = placeholdersFor(chatId, all, misread),
     ): FilterResult = filterMessages(
         repo,
         all,
         chatId,
         // BUG-35: a mark that is the time of a misread row is a wrong date; the export's newest right time stands in.
-        misread.correctedMark(lastSyncedTs),
+        correctedMarkOf(lastSyncedTs, misread, placeholders),
         cutoffDate,
         exactMarkIsSkipped = repo.hasAliases(chatId),
         atMarkIsFiled = filedUnderOldFingerprint(chatId, all),
         approvedGaps = approvedGaps,
-        filedAsMisread = if (misread.count > 0) misread.asPredicate(all) else null,
+        filedAsMisread = filedUnderAnotherReading(all, misread, placeholders),
         skipAnswers = answers.filterValues { it == StateRepository.GAP_SKIP }.keys,
     )
+
+    /** BUG-35 and BUG-36: a message already filed under the exchanged date, or as the other reading of its photo, counts as filed. */
+    private fun filedUnderAnotherReading(all: List<ParsedMessage>, misread: MisreadResult, placeholders: PlaceholderResult): ((ParsedMessage) -> Boolean)? {
+        val a = if (misread.count > 0) misread.asPredicate(all) else null
+        val b = if (placeholders.count > 0) placeholders.asPredicate(all) else null
+        if (a == null || b == null) return a ?: b
+        return { m -> a(m) || b(m) }
+    }
+
+    /** The mark [rawMark] as this export is judged by it, worked out on the archive as it is now. */
+    private fun presentMark(chatId: String, all: List<ParsedMessage>, rawMark: String?): String? {
+        val misread = misreadFor(chatId, all)
+        return correctedMarkOf(rawMark, misread, placeholdersFor(chatId, all, misread))
+    }
+
+    /** BUG-36: which photos of [all] are filed under another reading. Nothing is read when no message could be one. */
+    internal fun placeholdersFor(
+        chatId: String,
+        all: List<ParsedMessage>,
+        misread: MisreadResult,
+        rows: List<StateRepository.ArchivedRow>? = null,
+    ): PlaceholderResult = if (chatId == LEGACY_CHAT_ID || !anyPlaceholderCandidate(all)) {
+        PlaceholderResult.EMPTY
+    } else {
+        findPlaceholderMessages(chatId, all, rows ?: repo.archivedRows(chatId), misread)
+    }
 
     /** BUG-35: which messages of [all] are already filed under the exchanged day and month. Worked out anew every time. */
     internal fun misreadFor(chatId: String, all: List<ParsedMessage>, rows: List<StateRepository.ArchivedRow>? = null): MisreadResult = if (chatId == LEGACY_CHAT_ID) MisreadResult.EMPTY else findMisreadMessages(chatId, all, rows ?: repo.archivedRows(chatId))
@@ -393,10 +420,11 @@ class SyncManager(
         // UX-19: with detection on, the gaps decide which older messages may go out (only once every one is answered).
         val rows = if (chatId == LEGACY_CHAT_ID) emptyList() else repo.archivedRows(chatId)
         val misread = misreadFor(chatId, all, rows)
-        val report = if (detectGaps && !lastSyncedTs.isNullOrEmpty()) gapReportFor(repo, chatId, all, cutoffDate, rows, misread) else GapReport.EMPTY
+        val placeholders = placeholdersFor(chatId, all, misread, rows)
+        val report = if (detectGaps && !lastSyncedTs.isNullOrEmpty()) gapReportFor(repo, chatId, all, cutoffDate, rows, misread, placeholders) else GapReport.EMPTY
         val approved = if (report.open.isEmpty()) report.approved.map { it.hash }.toSet() else emptySet()
-        val f = filterFor(chatId, all, lastSyncedTs, approved, misread)
-        return Planned(chatId, all, f.newMessages, f.skipped, f.cutoff, report.open.size, read.unreadable, misread.correctedMark(lastSyncedTs))
+        val f = filterFor(chatId, all, lastSyncedTs, approved, misread, placeholders = placeholders)
+        return Planned(chatId, all, f.newMessages, f.skipped, f.cutoff, report.open.size, read.unreadable, correctedMarkOf(lastSyncedTs, misread, placeholders))
     }
 
     /**
@@ -519,7 +547,7 @@ class SyncManager(
         }
         // BUG-35: the mark this export is judged by; the same one goes into the run this sync writes.
         // BUG-40: a plan made with the mark from before the run still files by the chat's present mark.
-        val lastTs = if (planTs == rawMark) planned.mark else misreadFor(chatId, planned.all).correctedMark(rawMark)
+        val lastTs = if (planTs == rawMark) planned.mark else presentMark(chatId, planned.all, rawMark)
         val all = planned.all
         val new = planned.new
         val nSkipped = planned.skipped

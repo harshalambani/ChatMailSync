@@ -239,6 +239,8 @@ internal fun findGaps(
     answers: Map<String, String> = emptyMap(),
     /** BUG-35: messages already filed under the exchanged date (see [findMisreadMessages]); they count as filed. */
     misread: MisreadResult = MisreadResult.EMPTY,
+    /** BUG-36: photos filed under another reading (a left-out photo whose caption row exists), and rows that attached photos account for. */
+    placeholders: PlaceholderResult = PlaceholderResult.EMPTY,
 ): GapReport {
     if (chatId == LEGACY_CHAT_ID || rows.isEmpty() || messages.isEmpty() || baseline.isNullOrEmpty()) return GapReport.EMPTY
 
@@ -275,6 +277,18 @@ internal fun findGaps(
             filed[i] = true
             misread.rowOf(i)?.let { leftover.remove(it) }
             swappedMatches++
+        }
+    }
+
+    // a3. BUG-36: a left-out photo whose caption row is in the archive is filed (d); the row of an attached photo's left-out form is
+    // accounted for, and that photo stays a gap (e). Exact fingerprints and BUG-35's twins went first, so no row serves two messages.
+    if (placeholders !== PlaceholderResult.EMPTY) {
+        for (i in 0 until n) {
+            if (placeholders.isFiled(i) && !filed[i]) {
+                filed[i] = true
+                placeholders.rowOf(i)?.let { leftover.remove(it) }
+            }
+            placeholders.captionRowOf(i)?.let { leftover.remove(it) }
         }
     }
 
