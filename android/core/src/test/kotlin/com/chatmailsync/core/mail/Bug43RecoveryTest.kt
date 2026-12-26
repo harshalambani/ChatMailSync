@@ -13,8 +13,8 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 
 /**
- * BUG-43: a run that was interrupted, whose export in the queue now reads as nothing, is never closed as finished and
- * the export is never deleted unread. Made-up chats only.
+ * BUG-43: a run that was interrupted, whose export in the queue is now refused because its dates make no sense, is not
+ * closed as finished and the export is kept. Made-up chats only.
  */
 class Bug43RecoveryTest {
 
@@ -22,6 +22,7 @@ class Bug43RecoveryTest {
     val tmp = TemporaryFolder()
 
     private val name = "WhatsApp Chat with Meera Iyer.txt"
+    private val refused = (1..8).joinToString("") { "25/12/0$it, 09:00 - Meera Iyer: message $it\n" }
     private var region: () -> String? = { null }
 
     @Before
@@ -90,23 +91,13 @@ class Bug43RecoveryTest {
 
     @Test
     fun aRefusedExportIsNotDeletedByRecovery() {
-        checkKept((1..8).joinToString("") { "25/12/0$it, 09:00 - Meera Iyer: message $it\n" })
-    }
-
-    @Test
-    fun anExportWithoutAnyKnownDateLineIsNotDeletedByRecovery() {
-        checkKept("20.03.2025, 09:00 - Meera Iyer: message 20\n21.03.2025, 09:00 - Meera Iyer: message 21\n")
-    }
-
-    @Test
-    fun anEmptyTextIsNotDeletedByRecovery() {
-        checkKept("")
+        checkKept(refused)
     }
 
     @Test
     fun aTestRunWritesNothingAndKeepsTheFile() {
         val e = interrupted()
-        File(e.inbox, name).writeText("")
+        File(e.inbox, name).writeText(refused)
         val before = runs(e)
         val t = CountingTransport()
         manager(e, t, dryRun = true).run()

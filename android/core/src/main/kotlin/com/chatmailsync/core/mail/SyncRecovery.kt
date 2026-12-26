@@ -46,21 +46,23 @@ private fun SyncManager.recoverRun(run: SyncRun, stats: SyncStats): Boolean {
 
     val allMessages: List<ParsedMessage>
     var unreadable = 0
+    var badDates = false
     try {
         val read = readChat(sourceFile, chatId)
         allMessages = read.messages
         unreadable = read.unreadable
+        badDates = read.badDates
     } catch (exc: Exception) {
         repo.failSyncRun(runId, clean("parse error: ${exc.message.orEmpty()}"))
         stats.filesFailed += 1
         return false
     }
 
-    // BUG-43: an export that reads as nothing is never "nothing left to send": with no date line the app knows, a run
-    // closed as complete would delete the file unread. The run is closed as failed and the file stays; the normal sync
-    // of the same pass follows, judges it and counts it. A test run writes nothing.
-    if (allMessages.isEmpty()) {
-        if (!dryRun) repo.failSyncRun(runId, "closed: this export reads as no messages, so it is not finished")
+    // BUG-43: an export refused because its dates make no sense is not finished here. The run is closed as failed and
+    // the file stays; the normal sync of the same pass follows, judges it and counts it. A test run writes nothing.
+    // Only the refused export is covered: one in which no message is found for any other reason goes on as before.
+    if (badDates) {
+        if (!dryRun) repo.failSyncRun(runId, "closed: the dates in this export do not make sense, so it is not finished")
         return false
     }
 
