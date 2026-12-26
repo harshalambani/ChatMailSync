@@ -20,6 +20,17 @@ data class UnreadableDates(val messages: Int, val total: Int, val exports: Int, 
 }
 
 /**
+ * UX-21: what a sync found about whether every message of the exports it read is accounted for (in the mailbox, held back by
+ * the cutoff date, or left out at the user's answer, and none unreadable). [messages] counts only exports that are fully
+ * accounted for; the claim holds only when [exportsAccounted] equals [exportsHandled].
+ */
+data class AccountedFor(val messages: Int, val exportsAccounted: Int, val exportsHandled: Int) {
+    companion object {
+        val NONE = AccountedFor(0, 0, 0)
+    }
+}
+
+/**
  * What one sync pass did. Mirrors `SyncStats`; the counters are plain vars
  * because the run loop adds to them as it goes, exactly like the dataclass.
  */
@@ -76,6 +87,18 @@ class SyncStats {
     var exportsUnreadableInQueue: Int = 0
 
     fun unreadableDates(): UnreadableDates = UnreadableDates(messagesUnreadable, messagesUnreadableOf, exportsUnreadableDates, exportsUnreadableInQueue)
+
+    /** UX-21: the messages of the exports of this run that are fully accounted for. Not in [asMap] or [toString]. */
+    var messagesAccounted: Int = 0
+
+    /** UX-21: how many exports of this run are fully accounted for. */
+    var exportsAccounted: Int = 0
+
+    /** UX-21: every export of this run that matches the chat filter, also one that was held, failed, stopped or kept. */
+    var exportsHandled: Int = 0
+
+    fun accountedFor(): AccountedFor = AccountedFor(messagesAccounted, exportsAccounted, exportsHandled)
+
     val errors: MutableList<String> = mutableListOf()
     /**
      * Media that no email could carry, or that a file name made unsafe to

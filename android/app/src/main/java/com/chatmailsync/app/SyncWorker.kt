@@ -13,6 +13,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import com.chatmailsync.core.mail.AccountedFor
 import com.chatmailsync.core.mail.ChunkSize
 import com.chatmailsync.core.mail.ImapTransport
 import com.chatmailsync.core.mail.UnreadableDates
@@ -229,6 +230,7 @@ class SyncWorker(appContext: Context, params: WorkerParameters) :
                             filesUnreadable = core.lastSyncFilesUnreadable,
                             filesUnmatched = core.lastSyncFilesUnmatched,
                             unreadableDates = core.lastSyncUnreadableDates,
+                            accounted = core.lastSyncAccounted,
                             dryRun = dryRun,
                         )
                 progressOpen.set(false)
@@ -510,6 +512,8 @@ internal data class SyncStatsResult(
     val filesUnmatched: Int = 0,
     // BUG-35: messages with a date or time that cannot be read, and what became of their exports.
     val unreadableDates: UnreadableDates = UnreadableDates.NONE,
+    // UX-21: whether every message of the exports this run read is accounted for.
+    val accounted: AccountedFor = AccountedFor.NONE,
     val dryRun: Boolean = false,
 ) {
     fun format(): String {
@@ -525,6 +529,8 @@ internal data class SyncStatsResult(
             "Files   : found=$filesFound  synced=$filesSynced  skipped=$filesSkipped  failed=$filesFailed",
             "Messages: parsed=$messagesParsed  synced=$messagesSynced  skipped=$messagesSkipped",
         ))
+        // UX-21: directly under "Messages:". Never beside BUG-35's warning (that one means some messages were not read).
+        if (unreadableDates.messages <= 0) accountedLine(accounted, stopped, dryRun)?.let { lines.add(it) }
         if (messagesCutoff > 0) {
             lines.add("Held back $messagesCutoff message(s) from before your cutoff date")
         }
@@ -592,6 +598,15 @@ internal fun exportsKeptLine(filesFailed: Int, filesUnreadable: Int = 0): String
         else -> "$moved exports could not be read and were moved out of the queue to Cannot be read on Home - Remove clears them"
     }
     return listOfNotNull(keptLine, movedLine).joinToString("; ")
+}
+
+/**
+ * UX-21: "All 600 messages are accounted for.", or null. Only for a real run that was not stopped and read at least one export,
+ * and only when every export it read is fully accounted for. Result text only: no notification and no alert.
+ */
+internal fun accountedLine(a: AccountedFor, stopped: Boolean, dryRun: Boolean): String? {
+    if (dryRun || stopped || a.exportsHandled <= 0 || a.exportsAccounted != a.exportsHandled || a.messages <= 0) return null
+    return if (a.messages == 1) "1 message is accounted for." else "All ${a.messages} messages are accounted for."
 }
 
 /**
