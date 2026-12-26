@@ -71,8 +71,10 @@ section 4) — nothing needs to leave the device.
 > are on the phone you can add as many as you like at once and sync them in one
 > run.
 
-Set WhatsApp to English before you export. In another language the app cannot link
-photos and files to their messages, and some languages it cannot read at all.
+Exports are read with their photos and files when WhatsApp is set to English,
+German or Portuguese (Brazil). In other languages the app may read the text but
+cannot link photos and files, and some it cannot read at all. English is the safe
+choice.
 
 ### On Android
 
@@ -288,8 +290,11 @@ FAQ** screen carries the same questions in the same order.
 **A.** On your phone, open the chat → the three-dot menu → **More** → **Export
 chat**, then choose **Include media** or **Without media** (today's WhatsApp
 gives a `.zip` with either). Choose **Include media** if you want the chat's photos
-and files, and the text written under them. Set WhatsApp to English first, and know
-that exports made on an iPhone are not supported. Section 3 has the longer version. One chat at a time — WhatsApp has no multi-select export — but the app
+and files, and the text written under them. Exports are read with their photos and
+files when WhatsApp is set to English, German or Portuguese (Brazil). In other
+languages the app may read the text but cannot link photos and files, and some it
+cannot read at all. English is the safe choice. Exports made on an iPhone are not
+supported. Section 3 has the longer version. One chat at a time — WhatsApp has no multi-select export — but the app
 itself will take as many exported files at once as you have.
 
 ---
@@ -432,7 +437,8 @@ re-reads the queue.
    and sync. The app finds the photos and files it never filed, with their
    captions, and asks "Add missing messages?"; tap "Add them". Only a photo that is
    still on your phone can come.
-2. WhatsApp was not set to English. The preview and the sync result say how many
+2. WhatsApp was set to a language other than English, German or Portuguese
+   (Brazil). The preview and the sync result say how many
    photos or files are not linked to a message. Set WhatsApp to English, export
    again with **Include media** and sync. In "Add missing messages?" tick the box
    "Also add N that may already be filed with different wording" and tap "Add
@@ -847,7 +853,7 @@ cannot sync continuously in the background — each sync is a one-time pass over
 whatever is waiting in the inbox. It also cannot remove anything from your
 mailbox, which is why several answers above ask you to clear a folder by hand. It
 cannot read exports made on an iPhone, and it links photos and files to their
-messages only when WhatsApp was set to English.
+messages only when WhatsApp was set to English, German or Portuguese (Brazil).
 
 ---
 

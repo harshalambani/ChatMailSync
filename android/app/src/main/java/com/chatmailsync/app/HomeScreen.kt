@@ -42,11 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-
-// Mirrors extract_chat_info's prefix-stripping (src/parser.py) so the queued
-// name shown here matches the display name used everywhere else, without the
-// repeated "WhatsApp Chat with " boilerplate eating the row's limited width.
-private const val WA_PREFIX = "whatsapp chat with "
+import com.chatmailsync.core.mail.nameWithoutExportPrefix
 
 // How many queued files Home lists before handing off to the Sync queue
 // screen. See the comment at the call site for why there is a cap at all.
@@ -54,10 +50,8 @@ private const val HOME_QUEUE_ROWS = 4
 
 // internal, not private: the in-app export picker shows the same names over
 // the same files, and two copies of this rule would eventually disagree.
-internal fun displayNameFor(filename: String): String {
-    val stem = filename.substringBeforeLast('.')
-    return if (stem.lowercase().startsWith(WA_PREFIX)) stem.substring(WA_PREFIX.length) else stem
-}
+// The prefix rule is core's, so the queued name matches the chat's name (BUG-43).
+internal fun displayNameFor(filename: String): String = nameWithoutExportPrefix(filename.substringBeforeLast('.'))
 
 // internal, not private: exercised directly by a plain unit test rather than
 // a Compose test, since it is the whole decision behind the one-time Home

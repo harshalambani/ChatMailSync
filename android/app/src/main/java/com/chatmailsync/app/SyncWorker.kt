@@ -631,7 +631,8 @@ internal fun unreadableDatesLine(u: UnreadableDates, dryRun: Boolean = false): S
 
 /**
  * BUG-37: the plain line telling how many photos or files of the finished exports no message names (WhatsApp
- * was probably not set to English), or null for none. A count only: no chat name, no file name.
+ * was probably set to a language the app cannot link files in), or null for none. A count only: no chat name,
+ * no file name.
  */
 internal fun unmatchedFilesLine(n: Int): String? = when {
     n <= 0 -> null
