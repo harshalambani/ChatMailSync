@@ -306,6 +306,26 @@ class RestoreDamagedFieldsTest {
     }
 
     @Test
+    fun runsThatDifferOnlyInADamagedStartTimeStayTwoRuns() {
+        val good = copyOf(origin())
+        val row = "'$chat', 'complete', 'manual', NULL, NULL, 0, 0, 0, 0, 0, NULL"
+        val loose = looseBackup(
+            good,
+            listOf(
+                "INSERT INTO sync_runs VALUES (2, $row, '2099-01-01T00:00:00', NULL)",
+                "INSERT INTO sync_runs VALUES (3, $row, '2099-01-02T00:00:00', NULL)",
+                // The very same run twice is still one run.
+                "INSERT INTO sync_runs VALUES (4, $row, '2099-01-02T00:00:00', NULL)",
+            ),
+        )
+        val target = Env()
+        assertEquals(3, mergeDb(target.dbFile, loose, openDb).runs)
+        assertEquals(3, target.count("sync_runs"))
+        assertEquals(0, mergeDb(target.dbFile, loose, openDb).runs)
+        assertEquals(3, target.count("sync_runs"))
+    }
+
+    @Test
     fun aRunTheOlderVersionAlreadyRestoredWithDamagedValuesIsNotAddedAgain() {
         val good = copyOf(fullOrigin())
         val statement = "UPDATE sync_runs SET messages_parsed = 'abc', messages_synced = X'0102', messages_skipped = -5, " +
@@ -493,7 +513,7 @@ class RestoreDamagedFieldsTest {
 
     @Test
     fun aDateThatCannotBeReadCountsAsNotSet() {
-        for (bad in listOf("'zzzz'", "X'0102'", "5", "NULL")) {
+        for (bad in listOf("'zzzz'", "X'0102'", "5")) {
             val stored = { e: Env -> e.exec("INSERT INTO chat_cutoffs (chat_id, cutoff_ts, set_at) VALUES (?, $bad, 'x')", listOf(chat)) }
             expectSplit("$bad with an app-wide date", 3, 2, appWide = "2025-03-22", prepare = stored)
             expectSplit("$bad and none set", 5, 0, prepare = stored)

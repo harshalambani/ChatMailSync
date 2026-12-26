@@ -731,11 +731,15 @@ private fun mergeRows(src: StateDb, dst: StateDb, now: LocalDateTime): MergeCoun
     // already here is skipped and its incoming id mapped onto the local row, so the hashes
     // underneath it still repoint correctly.
     val runCols = RUN_COLUMNS.joinToString(", ")
-    val existingRuns = HashMap<List<Any?>, Long>()
+    val existingRuns = HashMap<List<Any?>, ArrayDeque<Long>>()
     for (row in dst.query("SELECT run_id, $runCols FROM sync_runs")) {
-        existingRuns[sameRun(checkedRunKey(RUN_COLUMNS.map { row[it] }, now))] = historyLong(row["run_id"])
+        val key = sameRun(checkedRunKey(RUN_COLUMNS.map { row[it] }, now))
+        existingRuns.getOrPut(key) { ArrayDeque() }.add(historyLong(row["run_id"]))
     }
     val runIdMap = HashMap<Long, Long>()
+    // SEC-33: two runs of the backup can differ only in a start time that is not usable, and then check out the same.
+    // They stay two runs: each takes its own run that is already here, or is added.
+    val seenRuns = HashMap<List<Any?>, Long>()
     var runsAdded = 0
     for (row in src.query("SELECT run_id, $runCols, messages_cutoff, stopped FROM sync_runs")) {
         val oldId = historyLong(row["run_id"])
@@ -746,7 +750,8 @@ private fun mergeRows(src: StateDb, dst: StateDb, now: LocalDateTime): MergeCoun
         }
         val key = checkedRunKey(RUN_COLUMNS.map { row[it] }, now)
         val same = sameRun(key)
-        var local = existingRuns[same]
+        val own = same + row["started_at"]
+        var local = seenRuns[own] ?: existingRuns[same]?.removeFirstOrNull()
         if (local == null) {
             // BUG-09: messages_cutoff is carried across (Python drops it) but is not part of the
             // natural key, so a run already here keeps its own value and is never rewritten.
@@ -758,9 +763,9 @@ private fun mergeRows(src: StateDb, dst: StateDb, now: LocalDateTime): MergeCoun
                 key + cutoff + stopped,
             )
             local = dst.lastInsertRowId()
-            existingRuns[same] = local
             runsAdded++
         }
+        seenRuns[own] = local
         runIdMap[oldId] = local
     }
 
