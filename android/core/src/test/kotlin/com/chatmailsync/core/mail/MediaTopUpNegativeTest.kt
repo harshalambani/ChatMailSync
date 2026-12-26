@@ -11,7 +11,9 @@ import java.io.File
 
 /**
  * DOC-03: a chat first synced from a "Without media" export cannot be topped up
- * with photos by exporting again "Include media". A message the app has already
+ * with photos by the plain filter alone. (BUG-37: since UX-19 the app asks "Add missing
+ * messages?" and "Add them" files those photos; Bug37TopUpProofTest shows that. The tests
+ * here only pin what the filter itself does, without that question.) A message the app has already
  * handled is never sent again, and a photo message missing from the first export
  * (WhatsApp wrote "<Media omitted>", the parser drops that line) that is older than
  * the last filed message is skipped too. Only messages later than the last filed one
@@ -74,8 +76,8 @@ class MediaTopUpNegativeTest {
     }
 
     /**
-     * Backs the FAQ claim: a later Include-media export only brings attachments for newer
-     * messages. Uses only messages strictly older than the mark (10:00, 10:05) plus newer
+     * Pins the plain filter: without the "Add missing messages?" question, a later Include-media
+     * export only brings attachments for newer messages. Uses only messages strictly older than the mark (10:00, 10:05) plus newer
      * ones (10:20, 10:25), so it holds for both `<=` and BUG-23's `<`. The 10:10 messages
      * at the mark are left out on purpose: Bug23SameMinuteTest pins that boundary.
      */

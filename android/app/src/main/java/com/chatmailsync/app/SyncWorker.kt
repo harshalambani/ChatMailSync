@@ -227,6 +227,7 @@ class SyncWorker(appContext: Context, params: WorkerParameters) :
                     withDispatcherIO(backend, chunkSize, dryRun, trigger, chatFilter, core)
                         .copy(
                             filesUnreadable = core.lastSyncFilesUnreadable,
+                            filesUnmatched = core.lastSyncFilesUnmatched,
                             unreadableDates = core.lastSyncUnreadableDates,
                             dryRun = dryRun,
                         )
@@ -237,6 +238,7 @@ class SyncWorker(appContext: Context, params: WorkerParameters) :
                         dryRun, statsResult.stopped, statsResult.messagesSynced, statsResult.filesFailed,
                         statsResult.filesUnreadable,
                         statsResult.unreadableDates,
+                        statsResult.filesUnmatched,
                     )
                 )
                 heldNotice(core.lastSyncFilesHeld, trigger, dryRun, core.lastSyncFilesKeptForGaps)?.let { postHeld(it) }
@@ -481,7 +483,7 @@ class SyncWorker(appContext: Context, params: WorkerParameters) :
  * Mirrors SyncStats.__str__ (src/sync_manager.py) so the Android result
  * screen shows a readable breakdown instead of a raw Python dict repr.
  */
-private data class SyncStatsResult(
+internal data class SyncStatsResult(
     val filesFound: Int,
     val filesSynced: Int,
     val filesSkipped: Int,
@@ -504,6 +506,8 @@ private data class SyncStatsResult(
     val stopped: Boolean,
     // BUG-19: how many of the failed files were moved to the Cannot be read list.
     val filesUnreadable: Int = 0,
+    // BUG-37: photos or files of finished exports that no message names.
+    val filesUnmatched: Int = 0,
     // BUG-35: messages with a date or time that cannot be read, and what became of their exports.
     val unreadableDates: UnreadableDates = UnreadableDates.NONE,
     val dryRun: Boolean = false,
@@ -525,6 +529,7 @@ private data class SyncStatsResult(
             lines.add("Held back $messagesCutoff message(s) from before your cutoff date")
         }
         if (chatsRecovered > 0) lines.add("Recovered $chatsRecovered interrupted run(s)")
+        unmatchedFilesLine(filesUnmatched)?.let { lines.add(it) }
         if (mediaOmitted.isNotEmpty()) {
             lines.add("Media too large to email (archived without the file - it stays in your WhatsApp export):")
             mediaOmitted.forEach { lines.add("  - $it") }
@@ -609,6 +614,16 @@ internal fun unreadableDatesLine(u: UnreadableDates, dryRun: Boolean = false): S
     return parts.joinToString(" ")
 }
 
+/**
+ * BUG-37: the plain line telling how many photos or files of the finished exports no message names (WhatsApp
+ * was probably not set to English), or null for none. A count only: no chat name, no file name.
+ */
+internal fun unmatchedFilesLine(n: Int): String? = when {
+    n <= 0 -> null
+    n == 1 -> "1 photo or file could not be linked to a message and is left out - see Help"
+    else -> "$n photos or files could not be linked to a message and are left out - see Help"
+}
+
 /** The finish notification: the existing text, plus the kept-export line when any failed. */
 internal fun syncNotificationText(
     label: String,
@@ -617,9 +632,14 @@ internal fun syncNotificationText(
     filesUnreadable: Int = 0,
     unreadableDates: UnreadableDates = UnreadableDates.NONE,
     dryRun: Boolean = false,
+    filesUnmatched: Int = 0,
 ): String {
     val base = "$label — $messagesSynced message(s) synced"
-    val parts = listOfNotNull(exportsKeptLine(filesFailed, filesUnreadable), unreadableDatesLine(unreadableDates, dryRun))
+    val parts = listOfNotNull(
+        exportsKeptLine(filesFailed, filesUnreadable),
+        unreadableDatesLine(unreadableDates, dryRun),
+        unmatchedFilesLine(filesUnmatched),
+    )
     if (parts.isEmpty()) return base
     return "$base; ${parts.joinToString("; ")}"
 }
@@ -638,13 +658,14 @@ internal fun syncResultNotice(
     filesFailed: Int,
     filesUnreadable: Int = 0,
     unreadableDates: UnreadableDates = UnreadableDates.NONE,
+    filesUnmatched: Int = 0,
 ): ResultNotice {
     val label = when {
         stopped -> if (dryRun) "Test run stopped" else "Sync stopped"
         else -> if (dryRun) "Test run complete" else "Sync complete"
     }
     return ResultNotice(
-        syncNotificationText(label, messagesSynced, filesFailed, filesUnreadable, unreadableDates, dryRun),
+        syncNotificationText(label, messagesSynced, filesFailed, filesUnreadable, unreadableDates, dryRun, filesUnmatched),
         alert = filesFailed > 0 || unreadableDates.messages > 0,
     )
 }

@@ -581,6 +581,7 @@ class SyncManager(
                 repo.completeSyncRun(runId, lastTs, null, all.size, 0, nSkipped, nCutoff)
                 recordChatSendersFor(repo, chatId, all, emptyList())
             }
+            stats.filesUnmatched += countUnmatchedFiles(file, all) // BUG-37: counted before the export goes
             finishExport(file, planned.openGaps, stats, planned.unreadable, all.size)
             return
         }
@@ -589,6 +590,7 @@ class SyncManager(
         if (dryRun) {
             stats.filesSynced += 1
             stats.messagesSynced += new.size
+            stats.filesUnmatched += countUnmatchedFiles(file, all) // BUG-37
             noteUnreadableDates(file, planned.unreadable, all.size, false, stats)
             return
         }
@@ -694,6 +696,7 @@ class SyncManager(
         recordChatSendersFor(repo, chatId, all, emptyList())
 
         // Delete the export only after everything succeeded (PRIV-03); UX-19: unless it still holds unanswered gaps.
+        stats.filesUnmatched += countUnmatchedFiles(file, all) // BUG-37: counted before the export goes
         finishExport(file, planned.openGaps, stats, planned.unreadable, all.size)
 
         stats.filesSynced += 1

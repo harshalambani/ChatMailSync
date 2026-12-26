@@ -57,6 +57,9 @@ class SyncStats {
     /** BUG-19: failed files moved out of the queue because their chat text cannot be read. Not in [asMap]. */
     var filesUnreadable: Int = 0
 
+    /** BUG-37: photos or files of finished exports that no message names (counted once per export). Not in [asMap]. */
+    var filesUnmatched: Int = 0
+
     /**
      * BUG-35: messages whose date or time cannot be read, in exports that were otherwise read (a file that
      * reads as nothing at all is a failed file and not counted here). Not in [asMap].

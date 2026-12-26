@@ -459,11 +459,8 @@ fun readChatText(filepath: File): String {
                 )
             }
             // Prefer '_chat.txt'; fall back to the first .txt entry found.
-            val txtNames = entries.map { it.name }.filter { it.lowercase(Locale.ROOT).endsWith(".txt") }
-            if (txtNames.isEmpty()) {
-                throw ChatTextReadException("ZIP archive '${filepath.name}' contains no .txt file.")
-            }
-            val target = txtNames.firstOrNull { "_chat" in it.lowercase(Locale.ROOT) } ?: txtNames.first()
+            val target = chatTextEntryName(entries.map { it.name })
+                ?: throw ChatTextReadException("ZIP archive '${filepath.name}' contains no .txt file.")
             val entry = zf.getEntry(target)
             if (entry.size > MAX_CHAT_TEXT_BYTES) throw chatTextTooLarge(filepath)
             val raw = zf.getInputStream(entry).use { readAtMost(it, MAX_CHAT_TEXT_BYTES) }
@@ -479,12 +476,22 @@ fun readChatText(filepath: File): String {
     return decodeUtf8SigReplace(raw)
 }
 
+/**
+ * BUG-37: which entry of a ZIP is the chat text: the first `.txt` name with "_chat" in it, else
+ * the first `.txt` name; null when there is none. One place for [readChatText] and the count of
+ * files that no message names.
+ */
+internal fun chatTextEntryName(names: List<String>): String? {
+    val txtNames = names.filter { it.lowercase(Locale.ROOT).endsWith(".txt") }
+    return txtNames.firstOrNull { "_chat" in it.lowercase(Locale.ROOT) } ?: txtNames.firstOrNull()
+}
+
 private fun chatTextTooLarge(filepath: File) = ChatTextReadException(
     "Chat text in '${filepath.name}' is larger than the " +
         "${String.format(Locale.ROOT, "%,d", MAX_CHAT_TEXT_BYTES)}-byte limit.",
 )
 
-private fun tryOpenZip(filepath: File): ZipFile? = try {
+internal fun tryOpenZip(filepath: File): ZipFile? = try {
     ZipFile(filepath)
 } catch (_: ZipException) {
     null

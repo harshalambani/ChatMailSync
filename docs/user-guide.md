@@ -63,9 +63,7 @@ This does not expire. To disconnect later, open **Mail account** and tap
 
 Chat Mail Sync is an Android app. If you're exporting from WhatsApp on the same
 Android phone, you can share the export straight into Chat Mail Sync (see
-section 4) — nothing needs to leave the device. Exporting from an iPhone means
-getting the file onto an Android phone with Chat Mail Sync installed first
-(email it to yourself, AirDrop/cable to a computer and back, or any cloud drive).
+section 4) — nothing needs to leave the device.
 
 > **One chat at a time.** WhatsApp has no multi-select export — you cannot tick
 > several chats and export them together. Each chat has to be exported on its
@@ -73,29 +71,30 @@ getting the file onto an Android phone with Chat Mail Sync installed first
 > are on the phone you can add as many as you like at once and sync them in one
 > run.
 
+Set WhatsApp to English before you export. In another language the app cannot link
+photos and files to their messages, and some languages it cannot read at all.
+
 ### On Android
 
 1. Open the chat you want to back up.
 2. Tap the **⋮** menu (three dots) in the top-right.
 3. Tap **More** → **Export chat**.
-4. Choose **Include media** (to keep photos and files) or **Without media** (text
-   only — smaller, faster). Choose **Include media** the first time if you want the
-   chat's photos and files: a later export with media only brings attachments for
-   newer messages.
+4. Choose **Include media** (to keep photos and files) or **Without media**.
+   Choose **Include media** if you want the chat's photos and files, and also if
+   you want the text written under them: with **Without media** WhatsApp leaves
+   those captions out of the export as well. With **Include media**, a photo that
+   is no longer on the phone comes only as WhatsApp's note `<Media omitted>` with
+   its caption.
 5. Choose where to save or how to share the file.
+
+With either choice, today's WhatsApp gives a **`.zip`** file. An older WhatsApp may
+give a **`.txt`** file instead, and the app takes both.
 
 ### On iPhone (iOS)
 
-1. Open the chat you want to back up.
-2. Tap the contact or group **name** at the top of the screen.
-3. Scroll down and tap **Export Chat**.
-4. Choose **Attach Media** or **Without Media**. Choose **Attach Media** the first
-   time if you want the chat's photos and files: a later export with media only
-   brings attachments for newer messages.
-5. Choose where to save (e.g. **Save to Files**) or how to share it.
-
-You'll get either a **`.txt`** file (text only) or a **`.zip`** file (text plus
-media). The app accepts both.
+Exports made on an iPhone are not supported. The app cannot read them: such a file
+reads as zero messages, it is set aside under **Cannot be read** on Home, and
+nothing is sent from it.
 
 ---
 
@@ -284,10 +283,10 @@ FAQ** screen carries the same questions in the same order.
 ### Q. How do I export a chat from WhatsApp?
 
 **A.** On your phone, open the chat → the three-dot menu → **More** → **Export
-chat**, then choose **Include media** (a `.zip`) or **Without media** (a plain
-`.txt`). Choose **Include media** the first time if you want the chat's photos and
-files: a later export with media only brings attachments for newer messages. Section 3 has the longer version, including how to get the file onto
-your phone. One chat at a time — WhatsApp has no multi-select export — but the app
+chat**, then choose **Include media** or **Without media** (today's WhatsApp
+gives a `.zip` with either). Choose **Include media** if you want the chat's photos
+and files, and the text written under them. Set WhatsApp to English first, and know
+that exports made on an iPhone are not supported. Section 3 has the longer version. One chat at a time — WhatsApp has no multi-select export — but the app
 itself will take as many exported files at once as you have.
 
 ---
@@ -424,14 +423,22 @@ re-reads the queue.
 
 ### Q. My photos and files didn't come through.
 
-**A.** You probably exported **Without media**, and that can't be topped up later.
-A message the app has already handled is never sent again, so a new export with
-**Include media** / **Attach Media** only brings attachments for messages newer
-than your last sync. A message sent in the same minute as the last one filed
-still arrives if the app has not filed it yet. To get the older photos and files, use **Reset (forget sync
-history)** on that chat: it tells you to delete that chat's mail from your mailbox
-first. Then export with **Include media** and sync; the whole chat is filed again (every message, photos included).
-If you skip the delete, you get a second copy of every message.
+**A.** There are two usual reasons.
+
+1. The chat was exported **Without media**. Export it again with **Include media**
+   and sync. The app finds the photos and files it never filed, with their
+   captions, and asks "Add missing messages?"; tap "Add them". Only a photo that is
+   still on your phone can come.
+2. WhatsApp was not set to English. The preview and the sync result say how many
+   photos or files are not linked to a message. Set WhatsApp to English, export
+   again with **Include media** and sync. In "Add missing messages?" tick the box
+   "Also add N that may already be filed with different wording" and tap "Add
+   them". Their text may then be in the mailbox twice.
+
+A message that is already filed is never sent again. If its photo was missing in
+that export, only **Reset (forget sync history)** on that chat brings it: it tells
+you to delete that chat's mail from your mailbox first. If you skip the delete, you
+get a second copy of every message.
 
 ---
 
@@ -785,7 +792,7 @@ first. The button is off while a sync is running.
 
 ### Q. The sync said an export could not be read and was kept.
 
-**A.** The result begins with a line such as "1 export could not be read and was kept - see Sync log", or, for a file moved aside, "1 export could not be read and was moved out of the queue to Cannot be read on Home - Remove clears it". The notification alerts you. Nothing was sent from a file that could not be read at all. If only some messages in an export have a date or time the app cannot read, the result begins with a line such as "370 of 600 messages could not be read. The export was kept: see "Cannot be read" on Home."; the other messages were sent, and the export is kept instead of deleted (or, while "Add missing messages?" is open for that chat, it stays in the queue first). An export whose chat text could not be read, or that reads as zero messages, is moved out of the queue to a "Cannot be read" list on Home and on the Sync queue screen, and the result says so. For a zero-message export the log says "no messages found - moved to Cannot be read". Remove there clears it, and sharing a good copy with the same name queues it fresh. Any other file that could not be handled stays in the queue, and the result says "was kept - see Sync log". Check that you exported the chat itself as a .txt or .zip, open Settings -> Troubleshooting -> Sync log for the reason, then remove the file (with its X in the queue, or Remove in the list) and import a fresh export.
+**A.** The result begins with a line such as "1 export could not be read and was kept - see Sync log", or, for a file moved aside, "1 export could not be read and was moved out of the queue to Cannot be read on Home - Remove clears it". The notification alerts you. Nothing was sent from a file that could not be read at all. If only some messages in an export have a date or time the app cannot read, the result begins with a line such as "370 of 600 messages could not be read. The export was kept: see "Cannot be read" on Home."; the other messages were sent, and the export is kept instead of deleted (or, while "Add missing messages?" is open for that chat, it stays in the queue first). An export whose chat text could not be read, or that reads as zero messages, is moved out of the queue to a "Cannot be read" list on Home and on the Sync queue screen, and the result says so. For a zero-message export the log says "no messages found - moved to Cannot be read". Remove there clears it, and sharing a good copy with the same name queues it fresh. Any other file that could not be handled stays in the queue, and the result says "was kept - see Sync log". An export made on an iPhone, or with WhatsApp in some other languages, reads as zero messages. Check that you exported the chat itself as a .txt or .zip, open Settings -> Troubleshooting -> Sync log for the reason, then remove the file (with its X in the queue, or Remove in the list) and import a fresh export.
 
 ---
 
@@ -835,7 +842,9 @@ your synced chats.
 **A.** It cannot read your existing mail, cannot send email on your behalf, and
 cannot sync continuously in the background — each sync is a one-time pass over
 whatever is waiting in the inbox. It also cannot remove anything from your
-mailbox, which is why several answers above ask you to clear a folder by hand.
+mailbox, which is why several answers above ask you to clear a folder by hand. It
+cannot read exports made on an iPhone, and it links photos and files to their
+messages only when WhatsApp was set to English.
 
 ---
 
