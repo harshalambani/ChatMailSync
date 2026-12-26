@@ -78,6 +78,8 @@ internal class PlaceholderResult(
     private val rowHashes: Array<String?>,
     /** For an attached photo with a caption: the row of its left-out form (a caption filed as "<Media omitted>" plus caption). */
     private val captionRows: Array<String?>,
+    /** The newest real time among the photos whose row was found at the exchanged day and month (d, misread chat). */
+    val newestExchangedTs: String? = null,
 ) {
     val count: Int = flags.count { it }
 
@@ -105,10 +107,21 @@ internal class PlaceholderResult(
 }
 
 /**
+ * BUG-35 and BUG-36: the mark one export is judged by. A mark that is the time of a misread row is replaced by the
+ * newest right time of what is filed, the photos found at their exchanged time included.
+ */
+internal fun correctedMarkOf(mark: String?, misread: MisreadResult, placeholders: PlaceholderResult): String? {
+    val corrected = misread.correctedMark(mark)
+    val photo = placeholders.newestExchangedTs ?: return corrected
+    if (mark == null || mark !in misread.wrongTimes) return corrected
+    return if (corrected == null || photo > corrected) photo else corrected
+}
+
+/**
  * BUG-36, d and e. [misread] is BUG-35's answer for the same export; a row it explains is never taken again.
  *
  * One row serves one message, and exact fingerprints go first: (1) a message's own fingerprint, (2) BUG-35's
- * exchanged-date twin, (3) e below, (4) d below, which goes by time alone.
+ * exchanged-date twin, (3) e below, (4) d below at the real time, (5) d at the exchanged time. d goes by time alone.
  *
  *  e. A photo attached with a caption (first line "<name> (file attached)") whose caption was filed earlier as
  *     "<Media omitted>" plus the same text: the row of that left-out form (same time, sender, text below; the copy
@@ -118,6 +131,10 @@ internal class PlaceholderResult(
  *  d. A left-out photo with a caption ("<Media omitted>" plus text), not filed under its own fingerprint, counts
  *     as filed when the chat has a row at exactly its time that no message of this export accounts for. Each row
  *     serves one message, in file order.
+ *     In a chat with an accepted misread run, a photo (day 12 or lower) with no such row is then filed when such
+ *     a row is at its time with day and month exchanged, in an accepted run ([MisreadResult.couldHaveFiled]): its
+ *     photo was filed with the file, under the exchanged date. Price: a new caption is taken as filed when an
+ *     unexplained row of an accepted run sits at exactly that minute.
  */
 internal fun findPlaceholderMessages(
     chatId: String,
@@ -182,8 +199,11 @@ internal fun findPlaceholderMessages(
     }
     val flags = BooleanArray(n)
     val rowHashes = arrayOfNulls<String>(n)
+    var newestExchanged: String? = null
     if (candidates.isNotEmpty()) {
-        val times = HashSet<String>()
+        val exchanged = HashMap<Int, String>()
+        if (misread.count > 0) for (i in candidates) exchangedTimeText(messages[i])?.let { exchanged[i] = it }
+        val times = HashSet<String>(exchanged.values)
         for (i in candidates) times.add(messages[i].timestampIso)
         val rowsAt = HashMap<String, MutableList<StateRepository.ArchivedRow>>()
         for (r in rows) if (r.ts in times) rowsAt.getOrPut(r.ts) { ArrayList() }.add(r)
@@ -200,8 +220,20 @@ internal fun findPlaceholderMessages(
                 flags[i] = true
                 rowHashes[i] = free.hash
             }
+            // After every match at a real time: the exchanged one, for what is left.
+            for (i in candidates) {
+                val at = exchanged[i] ?: continue
+                if (flags[i]) continue
+                val m = messages[i]
+                val free = rowsAt[at]?.firstOrNull { it.hash !in taken && misread.couldHaveFiled(it, m.timestamp) } ?: continue
+                taken.add(free.hash)
+                flags[i] = true
+                rowHashes[i] = free.hash
+                val newest = newestExchanged
+                if (newest == null || m.timestampIso > newest) newestExchanged = m.timestampIso
+            }
         }
     }
-    val result = PlaceholderResult(flags, rowHashes, captionRows)
+    val result = PlaceholderResult(flags, rowHashes, captionRows, newestExchanged)
     return if (result.count == 0 && !result.hasCaptionRows) PlaceholderResult.EMPTY else result
 }

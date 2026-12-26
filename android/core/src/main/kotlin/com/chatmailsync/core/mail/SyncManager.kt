@@ -371,7 +371,7 @@ class SyncManager(
         all,
         chatId,
         // BUG-35: a mark that is the time of a misread row is a wrong date; the export's newest right time stands in.
-        misread.correctedMark(lastSyncedTs),
+        correctedMarkOf(lastSyncedTs, misread, placeholders),
         cutoffDate,
         exactMarkIsSkipped = repo.hasAliases(chatId),
         atMarkIsFiled = filedUnderOldFingerprint(chatId, all),
@@ -386,6 +386,12 @@ class SyncManager(
         val b = if (placeholders.count > 0) placeholders.asPredicate(all) else null
         if (a == null || b == null) return a ?: b
         return { m -> a(m) || b(m) }
+    }
+
+    /** The mark [rawMark] as this export is judged by it, worked out on the archive as it is now. */
+    private fun presentMark(chatId: String, all: List<ParsedMessage>, rawMark: String?): String? {
+        val misread = misreadFor(chatId, all)
+        return correctedMarkOf(rawMark, misread, placeholdersFor(chatId, all, misread))
     }
 
     /** BUG-36: which photos of [all] are filed under another reading. Nothing is read when no message could be one. */
@@ -418,7 +424,7 @@ class SyncManager(
         val report = if (detectGaps && !lastSyncedTs.isNullOrEmpty()) gapReportFor(repo, chatId, all, cutoffDate, rows, misread, placeholders) else GapReport.EMPTY
         val approved = if (report.open.isEmpty()) report.approved.map { it.hash }.toSet() else emptySet()
         val f = filterFor(chatId, all, lastSyncedTs, approved, misread, placeholders = placeholders)
-        return Planned(chatId, all, f.newMessages, f.skipped, f.cutoff, report.open.size, read.unreadable, misread.correctedMark(lastSyncedTs))
+        return Planned(chatId, all, f.newMessages, f.skipped, f.cutoff, report.open.size, read.unreadable, correctedMarkOf(lastSyncedTs, misread, placeholders))
     }
 
     /**
@@ -541,7 +547,7 @@ class SyncManager(
         }
         // BUG-35: the mark this export is judged by; the same one goes into the run this sync writes.
         // BUG-40: a plan made with the mark from before the run still files by the chat's present mark.
-        val lastTs = if (planTs == rawMark) planned.mark else misreadFor(chatId, planned.all).correctedMark(rawMark)
+        val lastTs = if (planTs == rawMark) planned.mark else presentMark(chatId, planned.all, rawMark)
         val all = planned.all
         val new = planned.new
         val nSkipped = planned.skipped

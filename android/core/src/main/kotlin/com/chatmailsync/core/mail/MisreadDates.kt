@@ -52,6 +52,8 @@ internal class MisreadResult(
     val wrongTimes: Set<String>,
     /** The newest time among this export's messages that are filed, under their own fingerprint or as misread (with their right time). Never null when messages are misread. */
     val newestRightTs: String?,
+    /** The runs accepted as having filed with day and month exchanged. */
+    private val acceptedRuns: Set<Long> = emptySet(),
 ) {
     val count: Int = flags.count { it }
 
@@ -70,6 +72,13 @@ internal class MisreadResult(
 
     /** The mark to use for this export: a mark that is the time of a misread row is a wrong date and is replaced. */
     fun correctedMark(mark: String?): String? = if (count > 0 && mark != null && mark in wrongTimes) newestRightTs else mark
+
+    /** True when the run that filed [row] is an accepted one and can have filed a message sent at [sent] (rule 3). */
+    fun couldHaveFiled(row: StateRepository.ArchivedRow, sent: LocalDateTime): Boolean {
+        if (row.runId !in acceptedRuns) return false
+        val end = StoredTime.parse(row.runEnd) ?: return true
+        return !end.isBefore(sent.minusDays(MISREAD_RUN_SLACK_DAYS))
+    }
 
     companion object {
         val EMPTY = MisreadResult(BooleanArray(0), arrayOfNulls(0), emptySet(), null)
@@ -224,7 +233,7 @@ internal fun findMisreadMessages(
         val ts = messages[i].timestampIso
         if (newestRight == null || ts > newestRight) newestRight = ts
     }
-    return MisreadResult(flags, rowHashes, wrong, newestRight)
+    return MisreadResult(flags, rowHashes, wrong, newestRight, accepted)
 }
 
 /**

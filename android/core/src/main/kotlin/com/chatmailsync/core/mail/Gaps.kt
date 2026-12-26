@@ -43,7 +43,8 @@ internal fun gapReportFor(
     if (rows.isEmpty()) return GapReport.EMPTY
     // BUG-35: messages filed under the exchanged date count as filed; a mark that is such a row's time is a wrong date.
     val misread = knownMisread ?: findMisreadMessages(chatId, messages, rows)
-    val baseline = misread.correctedMark(rawBaseline) ?: return GapReport.EMPTY
+    val placeholders = knownPlaceholders ?: findPlaceholderMessages(chatId, messages, rows, misread)
+    val baseline = correctedMarkOf(rawBaseline, misread, placeholders) ?: return GapReport.EMPTY
     return findGaps(
         chatId = chatId,
         messages = messages,
@@ -53,7 +54,7 @@ internal fun gapReportFor(
         cutoff = effectiveCutoff(repo, chatId, appCutoff),
         answers = effectiveGapAnswers(repo, chatId, messages, misread),
         misread = misread,
-        placeholders = knownPlaceholders ?: findPlaceholderMessages(chatId, messages, rows, misread),
+        placeholders = placeholders,
     )
 }
 

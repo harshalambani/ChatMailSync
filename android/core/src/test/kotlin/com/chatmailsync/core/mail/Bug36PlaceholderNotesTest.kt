@@ -315,6 +315,163 @@ class Bug36PlaceholderNotesTest {
         assertEquals(4, p.matched)
     }
 
+    // ---- a misread chat that also holds left-out media: the photo filed under the exchanged date ----------------------
+
+    private fun whoOn(day: Int) = if (day % 2 == 0) meera else rohan
+
+    private fun usLine(day: Int, body: String, time: String = "09:00", month: Int = 3) =
+        "$month/$day/26, $time - ${whoOn(day)}: $body"
+
+    /**
+     * An old version filed 1 to 12 March of an export written month first with day and month exchanged. The message of
+     * [photoDay] was a captioned photo, filed with its file. 5 March was a captioned left-out note, which it dropped.
+     * [orphanTimes] are rows of that run that no message explains. Returns the lines of an export made now.
+     */
+    private fun misreadFiled(e: Env, photoDay: Int, vararg orphanTimes: String): List<String> {
+        e.repo.setAppState(StateRepository.OCCURRENCE_SINCE_KEY, "2026-01-01T00:00:00")
+        e.repo.upsertChat(chatId, meera, fileName)
+        val filed = (1..12).filter { it != 5 }
+        val before = parse(*filed.map { "$it/3/26, 09:00 - ${whoOn(it)}: " + if (it == photoDay) "$photoLine\nthe view" else "m$it" }.toTypedArray())
+        val run = e.repo.startSyncRun(chatId)
+        val rows = before.map { m ->
+            val oldTs = "2026-%02d-03T09:00:00".format(m.timestamp.dayOfMonth)
+            StateRepository.HashEntry(computeMessageHash(chatId, oldTs, m.sender, m.body), chatId, oldTs, run)
+        }
+        val orphans = orphanTimes.map { StateRepository.HashEntry(computeMessageHash(chatId, it, meera, "gone $it"), chatId, it, run) }
+        e.repo.insertMessageHashes(rows + orphans)
+        e.repo.completeSyncRun(run, "2026-12-03T09:00:00", null, rows.size, rows.size, 0, 0)
+        return (1..16).map { d ->
+            usLine(
+                d,
+                when (d) {
+                    photoDay -> "<Media omitted>\nthe view"
+                    5 -> "<Media omitted>\nanother view"
+                    else -> "m$d"
+                },
+            )
+        }
+    }
+
+    private fun List<String>.with(after: Int, extra: String) = toMutableList().also { it.add(after, extra) }
+
+    /** How many of the emails sent hold [text], in any of their parts. */
+    private fun Env.emailsWith(text: String) = fake.inserted.count { mail ->
+        val raw = String(mail.bytes, Charsets.ISO_8859_1)
+        val decoded = Regex("(?:[A-Za-z0-9+/]{4}\\r?\\n?){8,}={0,2}").findAll(raw).joinToString("\n") {
+            String(java.util.Base64.getMimeDecoder().decode(it.value), Charsets.UTF_8)
+        }
+        text in raw || text in decoded
+    }
+
+    /** Syncs, adds everything that is asked about (the doubtful ones too), and syncs until nothing is left. */
+    private fun syncAndAddAll(e: Env, detect: Boolean): Int {
+        val first = e.sync(detect)
+        if (first.gapsOpen > 0) answerGaps(e.repo, e.inbox, null, chatId, add = true, includeMaybe = true)
+        val second = e.sync(detect)
+        assertEquals("a further sync sends nothing", 0, e.sync(detect).messagesSynced)
+        return first.messagesSynced + second.messagesSynced
+    }
+
+    private fun assertMisreadPhotoNotMailedTwice(photoDay: Int, detect: Boolean) {
+        val e = Env("2026-06-01T10:00:00")
+        e.put(*misreadFiled(e, photoDay).toTypedArray())
+        val sent = syncAndAddAll(e, detect)
+        assertEquals("the photo's caption is filed already", 0, e.emailsWith("the view"))
+        // With detection on the dropped caption of 5 March is asked about and sent when added. With detection off nothing
+        // older than the mark is sent or asked about, so it is not.
+        assertEquals(if (detect) 1 else 0, e.emailsWith("another view"))
+        assertEquals("13 to 16 March, and the caption of 5 March when asked about", if (detect) 5 else 4, sent)
+    }
+
+    @Test
+    fun aMisreadPhotoLeftOutNowIsNotMailedTwice() = assertMisreadPhotoNotMailedTwice(photoDay = 4, detect = true)
+
+    @Test
+    fun aMisreadPhotoLeftOutNowIsNotMailedTwiceWithDetectionOff() = assertMisreadPhotoNotMailedTwice(photoDay = 4, detect = false)
+
+    @Test
+    fun theNewestMisreadPhotoLeftOutNowIsNotMailedTwice() = assertMisreadPhotoNotMailedTwice(photoDay = 12, detect = true)
+
+    @Test
+    fun theNewestMisreadPhotoLeftOutNowIsNotMailedTwiceWithDetectionOff() = assertMisreadPhotoNotMailedTwice(photoDay = 12, detect = false)
+
+    @Test
+    fun theCorrectedMarkCountsThePhotoFoundAtItsExchangedTime() {
+        val e = Env("2026-06-01T10:00:00")
+        val lines = misreadFiled(e, 12).with(11, usLine(11, "<Media omitted>\nlate view", "12:00"))
+        e.put(*lines.toTypedArray())
+        assertEquals("only 13 to 16 March are after the mark", 4, e.sync().messagesSynced)
+        assertEquals("older than the photo of 12 March: asked about, not sent unasked", 0, e.emailsWith("late view"))
+    }
+
+    @Test
+    fun aNewCaptionedPhotoInAMisreadChatWithNoRowAtItsExchangedMinuteIsSentOnce() {
+        val e = Env("2026-06-01T10:00:00")
+        e.put(*misreadFiled(e, 4).with(12, usLine(12, "<Media omitted>\nfresh view", "09:30")).toTypedArray())
+        syncAndAddAll(e, detect = true)
+        assertEquals(1, e.emailsWith("fresh view"))
+    }
+
+    @Test
+    fun aRowOfAnotherRunAtTheExchangedMinuteDoesNotMakeTheCaptionFiled() {
+        val e = Env("2026-06-01T10:00:00")
+        val lines = misreadFiled(e, 4).with(12, usLine(12, "<Media omitted>\nfresh view", "09:30"))
+        val other = e.repo.startSyncRun(chatId)
+        val ts = "2026-12-03T09:30:00"
+        e.repo.insertMessageHashes(listOf(StateRepository.HashEntry(computeMessageHash(chatId, ts, meera, "gone"), chatId, ts, other)))
+        e.repo.completeSyncRun(other, "2026-12-03T09:00:00", null, 1, 1, 0, 0)
+        e.put(*lines.toTypedArray())
+        syncAndAddAll(e, detect = true)
+        assertEquals(1, e.emailsWith("fresh view"))
+    }
+
+    @Test
+    fun aRunThatEndedBeforeThePhotoWasSentDoesNotMakeItsCaptionFiled() {
+        val e = Env("2026-06-01T10:00:00")
+        val lines = misreadFiled(e, 4, "2026-04-07T09:30:00") + usLine(4, "<Media omitted>\nfresh view", "09:30", month = 7)
+        e.put(*lines.toTypedArray())
+        syncAndAddAll(e, detect = true)
+        assertEquals(1, e.emailsWith("fresh view"))
+    }
+
+    @Test
+    fun aRowAtTheRealTimeGoesBeforeOneAtTheExchangedTime() {
+        val e = Env("2026-06-01T10:00:00")
+        // One unexplained row on 3 April 09:30: the real time of the second photo, the exchanged time of the first.
+        val lines = misreadFiled(e, 12, "2026-04-03T09:30:00").with(4, usLine(4, "<Media omitted>\nalpha view", "09:30")) +
+            usLine(3, "<Media omitted>\nbravo view", "09:30", month = 4)
+        e.put(*lines.toTypedArray())
+        syncAndAddAll(e, detect = true)
+        assertEquals("the row is the second photo's", 0, e.emailsWith("bravo view"))
+        assertEquals(1, e.emailsWith("alpha view"))
+    }
+
+    /** The known price of the rule: a new caption is taken as filed when an unexplained row sits at its exchanged minute. */
+    @Test
+    fun aNewCaptionWithAnUnexplainedRowAtItsExchangedMinuteIsTakenAsFiled() {
+        val e = Env("2026-06-01T10:00:00")
+        val lines = misreadFiled(e, 4, "2026-12-03T09:30:00").with(12, usLine(12, "<Media omitted>\nfresh view", "09:30"))
+        e.put(*lines.toTypedArray())
+        syncAndAddAll(e, detect = true)
+        assertEquals(0, e.emailsWith("fresh view"))
+    }
+
+    /** NEGATIVE: in a chat that was not filed misread, a row at the exchanged minute means nothing. */
+    @Test
+    fun inAnHonestChatARowAtTheExchangedMinuteDoesNotMakeTheCaptionFiled() {
+        val e = Env("2026-06-01T10:00:00")
+        val filed = (1..12).map { usLine(it, "m$it") } + usLine(13, "m13")
+        e.put(*filed.toTypedArray())
+        assertEquals(13, e.sync().messagesSynced)
+        val run = e.repo.startSyncRun(chatId)
+        val ts = "2026-04-03T09:30:00"
+        e.repo.insertMessageHashes(listOf(StateRepository.HashEntry(computeMessageHash(chatId, ts, meera, "gone"), chatId, ts, run)))
+        e.repo.completeSyncRun(run, "2026-03-13T09:00:00", null, 1, 1, 0, 0)
+        e.put(*filed.with(4, usLine(4, "<Media omitted>\nfresh view", "09:30")).toTypedArray())
+        syncAndAddAll(e, detect = true)
+        assertEquals(1, e.emailsWith("fresh view"))
+    }
+
     // ---- sync: 7 ---------------------------------------------------------------------------------------------------
 
     private val mention = "Sorry, I had a missed video call from my sister"
