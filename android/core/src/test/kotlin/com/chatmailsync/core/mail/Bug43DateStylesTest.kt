@@ -238,6 +238,18 @@ class Bug43DateStylesTest {
         assertEquals(parseFile(other, "rohan_mehta").toList(), read(other).messages)
     }
 
+    @Test
+    fun aPastedLineOfAnotherNewStyleDoesNotDecideEither() {
+        for ((own, other) in listOf(canada to german, canada to brazil, brazil to german)) {
+            val line = other.line(day1, "Rohan Mehta: hi")
+            val chat = own.line(day1, "Meera Iyer: look at this") + "\nit said\n$line\n" + own.line(day1.plusDays(1), "Rohan Mehta: yes") + "\n"
+            val got = read(txt(own.fileName, chat)).messages
+            assertEquals("${own.date} with ${other.date}", listOf(day1, day1.plusDays(1)), got.map { it.timestamp })
+            assertEquals("look at this\nit said\n$line", got[0].body)
+            assertEquals("yes", got[1].body)
+        }
+    }
+
     // ---- 5 -------------------------------------------------------------------------------------------------
 
     @Test

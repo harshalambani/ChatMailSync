@@ -29,13 +29,15 @@ private fun fits(line: String, pattern: TimestampPattern): Boolean {
 /**
  * The style of an export, from its first non-empty lines: the answer of [detectFormat], except that a style of this
  * file is taken when none of those fits, and when the FIRST line fits none of those but fits one of these (so a
- * pasted line in an older style near the top does not decide for the whole chat).
+ * pasted line in an older style near the top does not decide for the whole chat). When none of the older ones fits,
+ * the EARLIEST line that fits a style of this file decides, not the order of the list: a chat with a pasted line in
+ * another of these styles is still read in its own.
  */
 internal fun detectAnyFormat(lines: List<String>): DetectedFormat? {
     val old = detectFormat(lines)
     val first = lines.firstOrNull() ?: return old
     val chosen = if (old == null) {
-        EXTRA_TIMESTAMP_PATTERNS.firstOrNull { p -> lines.any { fits(it, p) } }
+        lines.firstNotNullOfOrNull { l -> EXTRA_TIMESTAMP_PATTERNS.firstOrNull { fits(l, it) } }
     } else if (TIMESTAMP_PATTERNS.any { fits(first, it) }) {
         null
     } else {
