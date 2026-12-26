@@ -162,7 +162,7 @@ class RestoreDamagedFieldsTest {
 
     private class Case(val name: String, val statements: List<String>, val leftOut: Int)
 
-    private val oddValues = listOf("NULL", "X'0102'", "'abc'", "-5", "9999999999")
+    private val oddValues = listOf("NULL", "X'0102'", "'abc'", "-5", "3000000 * 3333")
 
     private val oddTimes = listOf("NULL", "X'0102'", "'zzzz'", "'2099-01-01T00:00:00'", "7")
 
@@ -272,7 +272,7 @@ class RestoreDamagedFieldsTest {
         val loose = looseBackup(
             good,
             listOf(
-                "UPDATE sync_runs SET messages_parsed = 'abc', messages_synced = X'0102', messages_skipped = 9999999999, " +
+                "UPDATE sync_runs SET messages_parsed = 'abc', messages_synced = X'0102', messages_skipped = 3000000 * 3333, " +
                     "trigger = NULL, last_synced_hash = 5, error_message = X'0102', started_at = 'zzzz', completed_at = '2099-01-01T00:00:00'",
             ),
         )
