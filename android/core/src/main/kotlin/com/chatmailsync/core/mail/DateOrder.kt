@@ -80,11 +80,10 @@ fun dateOrderOf(locale: Locale): String? {
     return null
 }
 
-/** The pieces of a date as the line pattern of [formatKey] captured it. */
+/** The pieces of a date as the line pattern of [formatKey] captured it; year first is turned round to day, month, year. */
 internal fun dateParts(date: String, formatKey: String): List<String> = when (formatKey) {
     "dash_24h" -> date.split("-")
     DOTTED_24H -> date.split(".")
-    // Year first is turned round, so that every style gives day, month, year.
     ISO_24H -> date.split("-").reversed()
     else -> date.split("/")
 }
