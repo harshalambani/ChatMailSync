@@ -26,6 +26,34 @@ class GapQuestionsTest {
 
     private fun rotate(s: Set<String>): Set<String> = LinkSnoozeSaver.restore(with(LinkSnoozeSaver) { scope.save(s) }!!)!!
 
+    // -- UX-22: when "Add them" can be tapped --------------------------------------------------
+
+    @Test
+    fun addThemIsActiveOnlyWhenItWouldAddSomething() {
+        // before, between, maybe, ticked -> active
+        val cases = listOf(
+            listOf(0, 0, 0) to (false to false),
+            listOf(0, 0, 3) to (false to true),
+            listOf(2, 0, 0) to (true to true),
+            listOf(0, 2, 3) to (true to true),
+        )
+        for ((n, active) in cases) {
+            assertEquals("unticked $n", active.first, canAdd(n[0], n[1], n[2], ticked = false))
+            assertEquals("ticked $n", active.second, canAdd(n[0], n[1], n[2], ticked = true))
+        }
+    }
+
+    @Test
+    fun onlyAddThemIsEverGreyedOut() {
+        val main = generateSequence(java.io.File("").absoluteFile) { it.parentFile }
+            .map { java.io.File(it, "app/src/main/java/com/chatmailsync/app/MainActivity.kt") }
+            .first { it.isFile }
+            .readText()
+        val buttons = main.substringAfter("title = { Text(GAP_DIALOG_TITLE) }").substringBefore("Text(GAP_BUTTON_SKIP) }")
+        assertTrue(buttons.substringBefore("Text(GAP_BUTTON_ADD)").contains("enabled = canAdd(gBefore, gBetween, gMaybe, maybeTicked)"))
+        assertFalse(buttons.substringAfter("dismissButton").contains("enabled"))
+    }
+
     // -- What each button stores ----------------------------------------------------------------
 
     @Test

@@ -36,6 +36,7 @@ internal fun gapReportFor(
     knownRows: List<StateRepository.ArchivedRow>? = null,
     knownMisread: MisreadResult? = null,
     knownPlaceholders: PlaceholderResult? = null,
+    noteTimes: List<String> = emptyList(),
 ): GapReport {
     if (chatId == LEGACY_CHAT_ID) return GapReport.EMPTY
     val rawBaseline = baselineTsFor(repo, chatId) ?: return GapReport.EMPTY
@@ -55,6 +56,7 @@ internal fun gapReportFor(
         answers = effectiveGapAnswers(repo, chatId, messages, misread),
         misread = misread,
         placeholders = placeholders,
+        noteTimes = noteTimes,
     )
 }
 
@@ -139,7 +141,8 @@ private fun openGapsByChat(repo: StateRepository, inboxDir: File, appCutoff: Str
             val info = chatInfoFor(repo, file)
             val chatId = repo.resolveChatId(info.chatId)
             if (repo.getChat(chatId) == null) continue
-            val report = gapReportFor(repo, chatId, readChat(file, chatId).messages, appCutoff)
+            val read = readChat(file, chatId)
+            val report = gapReportFor(repo, chatId, read.messages, appCutoff, noteTimes = read.noteTimes)
             val open = report.open
             if (open.isEmpty()) continue
             val acc = out.getOrPut(chatId) { ChatGaps(chatId, report.archiveFirstTs ?: "", report.exportFirstTs ?: "") }

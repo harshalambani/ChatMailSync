@@ -55,6 +55,12 @@ internal fun reopenGapFor(snoozed: Set<String>, questions: List<Map<String, Any?
 /** What the three buttons do. "Ask me later" (and Back) is not a choice: it stores nothing. */
 internal enum class GapChoice { SKIP, ADD }
 
+/**
+ * UX-22: whether "Add them" would add anything: something certain is open, or the box for the messages that may
+ * already be filed is ticked and there are some.
+ */
+internal fun canAdd(before: Int, between: Int, maybe: Int, ticked: Boolean): Boolean = before + between > 0 || (ticked && maybe > 0)
+
 /** The arguments of `CoreApi.answerGaps` for a choice: (add, includeMaybe). "Add them" approves MAYBE only with the box ticked. */
 internal fun gapAnswerArgs(choice: GapChoice, maybeTicked: Boolean): Pair<Boolean, Boolean> = when (choice) {
     GapChoice.SKIP -> false to false

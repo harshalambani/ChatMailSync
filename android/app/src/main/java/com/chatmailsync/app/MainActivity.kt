@@ -1326,7 +1326,10 @@ fun ChatMailApp(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { answer(GapChoice.ADD) }) { Text(GAP_BUTTON_ADD) }
+                TextButton(
+                    onClick = { answer(GapChoice.ADD) },
+                    enabled = canAdd(gBefore, gBetween, gMaybe, maybeTicked),
+                ) { Text(GAP_BUTTON_ADD) }
             },
             dismissButton = {
                 Row {

@@ -34,6 +34,9 @@ internal fun noteForm(line: String): String = pythonStrip(cleanText(line)).lower
 /** BUG-36: [line] is a note for a photo, video, audio, sticker, document or gif that WhatsApp left out. */
 internal fun isLeftOutMediaNote(line: String): Boolean = LEFT_OUT_MEDIA_NOTE.matches(noteForm(line))
 
+/** UX-22: [line] is the note for a missed call. */
+internal fun isMissedCallNote(line: String): Boolean = MISSED_CALL_NOTE.matches(noteForm(line))
+
 /**
  * BUG-36: [line], the FIRST line of a message body, is one of WhatsApp's own notes: left-out media, a deleted
  * message, or a missed call. The whole line must be the note. This differs from the Python twin (which drops a
