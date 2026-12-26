@@ -261,7 +261,46 @@ class AccountedForTest {
         assertAccounted(s, 0, 0, 1)
     }
 
-    // ---- 9: the existing counts and text do not change -------------------------------------------------------------
+    // ---- 9: WhatsApp's notes (BUG-36) --------------------------------------------------------------------------------
+
+    /** A captioned left-out photo of 21 March: older versions dropped it, so an archive of theirs does not hold it. */
+    private fun captionOlderThanTheMark(detect: Boolean): SyncStats {
+        val e = Env()
+        e.write(20, 22, 23)
+        e.sync(detect)
+        val lines = text(20) + "21/03/25, 09:00 - Meera Iyer: <Media omitted>\nthe view\n" + text(22, 23)
+        File(e.inbox, fileName).writeText(lines)
+        val s = e.sync(detect)
+        assertEquals(4, s.messagesParsed)
+        assertEquals("not sent without a question", 0, s.messagesSynced)
+        return s
+    }
+
+    @Test
+    fun aCaptionAnOlderVersionLeftOutIsAnOpenQuestionSoNotAccountedFor() {
+        val s = captionOlderThanTheMark(detect = true)
+        assertEquals(1, s.gapsOpen)
+        assertAccounted(s, 0, 0, 1)
+    }
+
+    @Test
+    fun aCaptionAnOlderVersionLeftOutIsNotAccountedForWithDetectionOff() {
+        val s = captionOlderThanTheMark(detect = false)
+        assertEquals(0, s.gapsOpen)
+        assertAccounted(s, 0, 0, 1)
+    }
+
+    @Test
+    fun whatsAppsOwnNotesDoNotStandAgainstTheCount() {
+        val e = Env()
+        val notes = "24/03/25, 09:00 - Meera Iyer: This message was deleted\n25/03/25, 09:00 - Meera Iyer: Missed voice call\n"
+        File(e.inbox, fileName).writeText(text(20, 21, 22) + notes)
+        val s = e.sync(true)
+        assertEquals("the notes are not messages", 3, s.messagesParsed)
+        assertAccounted(s, 3, 1, 1)
+    }
+
+    // ---- 10: the existing counts and text do not change ------------------------------------------------------------
 
     @Test
     fun theMapAndTheTextOfTheResultAreUnchanged() {
