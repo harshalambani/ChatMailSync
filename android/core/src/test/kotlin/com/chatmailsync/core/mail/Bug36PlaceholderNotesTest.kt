@@ -319,8 +319,7 @@ class Bug36PlaceholderNotesTest {
 
     private fun whoOn(day: Int) = if (day % 2 == 0) meera else rohan
 
-    private fun usLine(day: Int, body: String, time: String = "09:00", month: Int = 3) =
-        "$month/$day/26, $time - ${whoOn(day)}: $body"
+    private fun usLine(day: Int, body: String, time: String = "09:00", month: Int = 3) = "$month/$day/26, $time - ${whoOn(day)}: $body"
 
     /**
      * An old version filed 1 to 12 March of an export written month first with day and month exchanged. The message of
