@@ -324,7 +324,8 @@ private fun NoFolderBlock(onChooseFolder: () -> Unit) {
     ) {
         Text("Choose your exports folder", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Point the app at the folder WhatsApp saves exports into — usually Downloads. " +
+            "Android does not let apps use the Downloads folder itself. Make a folder inside it, " +
+                "for example \"WhatsApp chats\", save your exports there and choose that folder here. " +
                 "You do this once, and after that your chats are listed here by name.",
             style = MaterialTheme.typography.bodyMedium,
         )

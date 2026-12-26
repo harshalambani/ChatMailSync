@@ -117,8 +117,8 @@ Added files appear in the queue on **Home**, with a count like
 
 ### Letting the app fetch them for you — the watched folder
 
-If your exports always land in the same place (your Downloads folder, or a folder
-your phone syncs to), the app can collect them itself, on a schedule if you want
+If your exports always land in the same place (a folder inside Downloads, for
+example, or a folder your phone syncs to), the app can collect them itself, on a schedule if you want
 one. That is section 6.
 
 ---
@@ -166,7 +166,9 @@ it to do.
 ### Setting it up
 
 1. **Settings -> Advanced -> Watched folder -> Choose folder** and pick the folder (Android's
-   own file picker, so it can be a cloud folder your provider exposes there).
+   own file picker, so it can be a cloud folder your provider exposes there). Android
+   refuses the Downloads folder itself and the top of the storage; a folder inside
+   Downloads works.
 2. **Check and sync** in the same section looks immediately, and sends whatever
    it finds, whether or not auto-import is on.
 3. Turn on **Auto-import** and choose an interval.
@@ -536,7 +538,9 @@ deleted messages missing cannot disturb anything it has already archived.
 
 **A.** It saves you adding files by hand. Point it at a folder — wherever your
 WhatsApp exports land — and any `.txt` or `.zip` that appears there is picked up
-and queued for the next sync. Only that one folder is looked at, subfolders are
+and queued for the next sync. Android does not let any app use the Downloads
+folder itself, so make a folder inside it, for example "WhatsApp chats", and
+save your exports there. Only that one folder is looked at, subfolders are
 left alone, and each file is picked up only once, so leaving it switched on
 costs you nothing. Your original is never touched at import time: the
 **After import** setting takes effect only once a file has
