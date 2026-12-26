@@ -91,7 +91,11 @@ internal fun NavGraphBuilder.otherRoutes(
         LaunchedEffect(Unit) { a.refreshInbox() }
         QueueScreen(
             files = inbox.inboxFiles,
-            readPreview = previewReadFor(context),
+            // BUG-39: runs on the preview reader's background thread, never on the click.
+            readPreview = { name ->
+                val path = ChatMailApplication.inboxDir(context).resolve(name).absolutePath
+                ChatMailApplication.core(context).previewText(path, AppPrefs.getCutoffDate(context))
+            },
             onRemove = { name -> a.removeInboxFile(name) },
             unreadableFiles = inbox.unreadableFiles,
             onRemoveUnreadable = { name -> a.removeUnreadableFile(name) },

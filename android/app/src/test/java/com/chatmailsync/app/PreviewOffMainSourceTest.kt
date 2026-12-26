@@ -8,8 +8,8 @@ import java.io.File
 
 /**
  * BUG-39: source guard. A screen must not read a preview on the thread that draws it: neither the home nor the queue screen
- * takes a function from a name to a String for it, and the core's previewText( is asked only by the reading function
- * (PreviewReader.kt) and by the importer, which already runs off the main thread.
+ * takes a function from a name to a String for the click, and the core's previewText( is asked only inside the reading
+ * functions the two routes hand to the preview reader, and by the importer, which already runs off the main thread.
  */
 class PreviewOffMainSourceTest {
 
@@ -26,21 +26,22 @@ class PreviewOffMainSourceTest {
     }
 
     @Test
-    fun theCoresPreviewTextIsCalledOnlyFromTheReadingFunctionAndTheImporter() {
+    fun theCoresPreviewTextIsCalledOnlyFromTheReadingFunctionsAndTheImporter() {
+        val call = Regex("""\.previewText\(""")
         val callers = dir.walkTopDown()
-            .filter { it.isFile && it.extension == "kt" && Regex("""\.previewText\(""").containsMatchIn(it.readText()) }
+            .filter { it.isFile && it.extension == "kt" && call.containsMatchIn(it.readText()) }
             .map { it.name }.sorted().toList()
-        assertEquals(listOf("ImportManager.kt", "PreviewReader.kt"), callers)
+        assertEquals(listOf("ImportManager.kt", "NavHomeTab.kt", "NavOtherRoutes.kt"), callers)
+        for (f in listOf("NavHomeTab.kt", "NavOtherRoutes.kt")) {
+            assertEquals("$f calls previewText once", 1, call.findAll(src(f)).count())
+            assertTrue("$f calls previewText outside the reading function", Regex("""readPreview\s*=\s*\{[^}]*\.previewText\(""").containsMatchIn(src(f)))
+        }
     }
 
     @Test
-    fun bothScreensUseThePreviewReaderAndTheNavFilesOnlyHandOverTheReadingFunction() {
+    fun bothScreensUseThePreviewReader() {
         for (f in listOf("HomeScreen.kt", "QueueScreen.kt")) {
             assertTrue("$f has no PreviewReader", src(f).contains("PreviewReader("))
-        }
-        for (f in listOf("NavHomeTab.kt", "NavOtherRoutes.kt")) {
-            assertTrue(src(f).contains("readPreview = previewReadFor(context)"))
-            assertFalse(src(f).contains("previewText("))
         }
     }
 }

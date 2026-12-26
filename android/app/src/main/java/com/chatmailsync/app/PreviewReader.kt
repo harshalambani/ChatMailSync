@@ -1,6 +1,5 @@
 package com.chatmailsync.app
 
-import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -12,7 +11,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-/** BUG-39: reads the preview text of one queued export, by its file name. Blocking; the reader runs it off the main thread. */
+/**
+ * BUG-39: reads the preview text of one queued export, by its file name. Blocking; the reader calls it on its background
+ * thread. What the two routes use there is safe off the main thread: CoreHolder.get is synchronized, CoreApi.ready() is under
+ * its own lock, and AppPrefs reads SharedPreferences, which is thread-safe.
+ */
 typealias PreviewRead = (String) -> String
 
 /** BUG-39: the one reading lane of the whole app. One value, not one per reader: a reading cannot be broken off. */
@@ -88,13 +91,4 @@ class PreviewReader(
         const val UNREADABLE = "This file could not be read."
         const val READING = "Reading the export\u2026"
     }
-}
-
-/**
- * BUG-39: the one place the app asks the core for a preview text of a queued file. Called on the reader's background thread:
- * CoreHolder.get is synchronized, CoreApi.ready() is under its own lock, and AppPrefs reads SharedPreferences, which is thread-safe.
- */
-fun previewReadFor(context: Context): PreviewRead = { name ->
-    val path = ChatMailApplication.inboxDir(context).resolve(name).absolutePath
-    ChatMailApplication.core(context).previewText(path, AppPrefs.getCutoffDate(context))
 }
