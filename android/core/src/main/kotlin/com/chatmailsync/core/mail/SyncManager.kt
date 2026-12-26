@@ -80,6 +80,8 @@ class SyncManager(
          * looked, where each of them is explained by an archived row or is an open question (counted in [openGaps]).
          */
         val unexplained: Int = 0,
+        /** BUG-43: the export is refused because its dates make no sense; [all] is then empty. */
+        val badDates: Boolean = false,
     )
 
     private val prescanCache = HashMap<String, Planned>()
@@ -433,7 +435,7 @@ class SyncManager(
         // UX-21: GapReport.EMPTY (the same object) is what the finder returns when it did not look, or was not asked.
         val unexplained = if (report === GapReport.EMPTY) f.passedByTime else 0
         val mark = correctedMarkOf(lastSyncedTs, misread, placeholders)
-        return Planned(chatId, all, f.newMessages, f.skipped, f.cutoff, report.open.size, read.unreadable, mark, unexplained)
+        return Planned(chatId, all, f.newMessages, f.skipped, f.cutoff, report.open.size, read.unreadable, mark, unexplained, read.badDates)
     }
 
     /** UX-21: counts the export as accounted for when every one of its messages is explained and none is unreadable. */
@@ -579,10 +581,16 @@ class SyncManager(
         // in use and the move worked, otherwise kept in inbox/.
         if (all.isEmpty()) {
             stats.filesFailed += 1
-            if (runId != null) repo.failSyncRun(runId, "no messages found in this export")
+            // BUG-43: a refused export reads as no messages too, with its own reason.
+            val reason = if (planned.badDates) "the dates in this export do not make sense" else "no messages found in this export"
+            if (runId != null) repo.failSyncRun(runId, reason)
             val moved = moveOutOfQueue(file, stats)
             val where = if (moved) "moved to Cannot be read" else "kept in the inbox"
-            stats.errors.add(clean("${file.name}: no messages found - $where"))
+            if (planned.badDates) {
+                stats.errors.add(clean("${file.name}: the dates in this export do not make sense - $where"))
+            } else {
+                stats.errors.add(clean("${file.name}: no messages found - $where"))
+            }
             return
         }
         if (!dryRun && deferChat) recordChat(file, chatId, displayName)

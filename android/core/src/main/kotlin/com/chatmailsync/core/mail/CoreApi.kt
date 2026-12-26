@@ -234,6 +234,7 @@ class CoreApi(
         var displayName = ""
         var messages: List<ParsedMessage> = emptyList()
         var unreadable = 0
+        var badDates = false
         try {
             val state = try {
                 ready()
@@ -246,6 +247,7 @@ class CoreApi(
             val read = readChat(file, chatId)
             messages = read.messages
             unreadable = read.unreadable
+            badDates = read.badDates
         } catch (e: Exception) {
             return@guarded empty().also { it["error"] = clean(e.message.orEmpty()) }
         }
@@ -254,7 +256,11 @@ class CoreApi(
             return@guarded empty().also {
                 it["ok"] = true
                 it["display_name"] = displayName
-                it["error"] = "No messages could be parsed from this file."
+                it["error"] = if (badDates) {
+                    "The dates in this export do not make sense, so nothing would be sent."
+                } else {
+                    "No messages could be parsed from this file."
+                }
             }
         }
 

@@ -138,26 +138,36 @@ fun parseFile(
     log: ParserLog = NoOpParserLog,
 ): Sequence<ParsedMessage> = parseFileRaw(filepath, chatId, dateOrder, log, null).withOccurrences()
 
-/** BUG-35: what one export gave: the readable messages, and how many messages had a date or time that cannot be read. */
-class ChatRead(val messages: List<ParsedMessage>, val unreadable: Int)
+/**
+ * BUG-35: what one export gave: the readable messages, and how many messages had a date or time that cannot be read.
+ * BUG-43: [badDates] is true when the export is refused because its dates make no sense; it then has no messages and
+ * every message of it counts as unreadable.
+ */
+class ChatRead(val messages: List<ParsedMessage>, val unreadable: Int, val badDates: Boolean = false)
 
-/** Counts messages dropped because their date or time cannot be read. */
+/** Counts messages dropped because their date or time cannot be read, and notes that the dates make no sense (BUG-43). */
 internal class UnreadableCounter {
     var count = 0
+    var badDates = false
 }
 
 /**
  * BUG-35: like [parseFile], but also counts the lines that would have started a message ("Sender: text",
  * not a system line) whose date or time cannot be read. The lines below such a line belong to it.
+ *
+ * BUG-43: an export whose dates make no sense ([datesMakeNoSense]) is refused here, and only here: [parseFile] stays
+ * the twin of the Python function.
  */
 fun readChat(
     filepath: File,
     chatId: String,
     dateOrder: String? = null,
     log: ParserLog = NoOpParserLog,
+    nowMillis: Long = System.currentTimeMillis(),
 ): ChatRead {
     val counter = UnreadableCounter()
-    val msgs = parseFileRaw(filepath, chatId, dateOrder, log, counter).withOccurrences().toList()
+    val msgs = parseFileRaw(filepath, chatId, dateOrder, log, counter, nowMillis).withOccurrences().toList()
+    if (counter.badDates) return ChatRead(emptyList(), counter.count + msgs.size, badDates = true)
     return ChatRead(msgs, counter.count)
 }
 
@@ -181,6 +191,7 @@ private fun parseFileRaw(
     dateOrder: String?,
     log: ParserLog,
     counter: UnreadableCounter?,
+    nowMillis: Long = System.currentTimeMillis(),
 ): Sequence<ParsedMessage> = sequence {
     val text = readChatText(filepath)
     val lines = pythonSplitlines(text)
@@ -203,9 +214,10 @@ private fun parseFileRaw(
         hits,
         formatKey,
         filepath.lastModified(),
-        System.currentTimeMillis(),
+        nowMillis,
         DateOrderRegion.current(),
     )
+    if (counter != null) counter.badDates = datesMakeNoSense(hits, formatKey, effectiveOrder, nowMillis)
 
     // --- Line-by-line parsing ---
     var current: CurrentMessage? = null
@@ -663,8 +675,7 @@ internal fun parseTimeOfDay(raw: String): Triple<Int, Int, Int> {
  * fix").
  */
 internal fun parseTimestamp(dateStr: String, timeStr: String, formatKey: String, dateOrder: String): LocalDateTime {
-    val sep = if (formatKey == "dash_24h") "-" else "/"
-    val parts = dateStr.split(sep)
+    val parts = dateParts(dateStr, formatKey)
     if (parts.size < 3) {
         throw TimestampParseException("Unexpected date string: '$dateStr'")
     }
