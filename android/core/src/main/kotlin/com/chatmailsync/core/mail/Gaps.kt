@@ -139,7 +139,7 @@ private fun openGapsByChat(repo: StateRepository, inboxDir: File, appCutoff: Str
             val info = chatInfoFor(repo, file)
             val chatId = repo.resolveChatId(info.chatId)
             if (repo.getChat(chatId) == null) continue
-            val report = gapReportFor(repo, chatId, parseFile(file, chatId).toList(), appCutoff)
+            val report = gapReportFor(repo, chatId, readChat(file, chatId).messages, appCutoff)
             val open = report.open
             if (open.isEmpty()) continue
             val acc = out.getOrPut(chatId) { ChatGaps(chatId, report.archiveFirstTs ?: "", report.exportFirstTs ?: "") }

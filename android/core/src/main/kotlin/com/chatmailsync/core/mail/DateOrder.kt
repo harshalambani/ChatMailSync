@@ -77,6 +77,41 @@ fun dateOrderOf(locale: Locale): String? {
     return null
 }
 
+/** The pieces of a date as the line pattern of [formatKey] captured it. */
+internal fun dateParts(date: String, formatKey: String): List<String> = date.split(if (formatKey == "dash_24h") "-" else "/")
+
+/** BUG-43: WhatsApp did not exist before this day. */
+private val OLDEST_DATE: LocalDate = LocalDate.of(2009, 1, 1)
+
+/** BUG-43: more than the 2 days of [StoredTime], because a phone whose clock is behind must not refuse a good chat. */
+private const val FUTURE_DATE_DAYS = 366L
+
+private const val MIN_ODD_LINES = 3
+private const val ODD_LINES_SHARE = 10
+
+/**
+ * BUG-43: true when the dates of an export, read in [order], make no sense: every real date is odd (before 2009, or
+ * more than a year after [nowMillis]), or at least [MIN_ODD_LINES] are odd and they are a tenth of the real dates or
+ * more. Such a file writes its dates in a way the app does not know (year first, or another calendar). A date that is
+ * impossible in [order] is not counted here (BUG-35 counts it).
+ */
+internal fun datesMakeNoSense(hits: Array<DateLineHit?>, formatKey: String, order: String, nowMillis: Long): Boolean {
+    val latest = Instant.ofEpochMilli(nowMillis).atZone(ZoneId.systemDefault()).toLocalDate().plusDays(FUTURE_DATE_DAYS)
+    var real = 0
+    var odd = 0
+    for (hit in hits) {
+        if (hit == null) continue
+        val parts = dateParts(hit.date, formatKey)
+        val a = parts.getOrNull(0)?.toIntOrNull() ?: continue
+        val b = parts.getOrNull(1)?.toIntOrNull() ?: continue
+        val y = parts.getOrNull(2)?.toIntOrNull() ?: continue
+        val date = (if (order == "DMY") realDate(yearOf(y), b, a) else realDate(yearOf(y), a, b)) ?: continue
+        real++
+        if (date.isBefore(OLDEST_DATE) || date.isAfter(latest)) odd++
+    }
+    return odd > 0 && (odd == real || (odd >= MIN_ODD_LINES && odd * ODD_LINES_SHARE >= real))
+}
+
 private fun yearOf(raw: Int): Int = when {
     raw >= 100 -> raw
     raw < 50 -> 2000 + raw
@@ -112,7 +147,6 @@ internal fun resolveDateOrderFrom(
     nowMillis: Long,
     region: String?,
 ): String {
-    val sep = if (formatKey == "dash_24h") "-" else "/"
     val fileMillis = if (fileTimeMillis <= 0L || fileTimeMillis > nowMillis) nowMillis else fileTimeMillis
     val latest = Instant.ofEpochMilli(fileMillis).atZone(ZoneId.systemDefault()).toLocalDate()
         .plusDays(StoredTime.FUTURE_LIMIT_DAYS)
@@ -127,7 +161,7 @@ internal fun resolveDateOrderFrom(
 
     for (hit in hits) {
         if (hit == null) continue
-        val parts = hit.date.split(sep)
+        val parts = dateParts(hit.date, formatKey)
         val a = parts.getOrNull(0)?.toIntOrNull()
         val b = parts.getOrNull(1)?.toIntOrNull()
         val y = parts.getOrNull(2)?.toIntOrNull()

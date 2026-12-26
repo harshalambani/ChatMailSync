@@ -121,7 +121,7 @@ private enum class Verdict { NO_ARCHIVE, UNREADABLE, SAME, DIFFERENT }
 private fun compareWithArchive(repo: StateRepository, file: File, chatId: String): Verdict {
     val rows = repo.archivedRows(chatId)
     if (rows.isEmpty()) return Verdict.NO_ARCHIVE
-    val messages = parseFile(file, chatId).toList()
+    val messages = readChat(file, chatId).messages
     if (messages.isEmpty()) return Verdict.UNREADABLE
     val found = archiveMatch(repo, chatId, messages, rows)
     if (found.matched >= MIN_LINK_MATCHES && found.matchedText * 2 >= found.window) return Verdict.SAME
@@ -176,7 +176,7 @@ internal fun archiveMatch(
  * the last quarter leaves room for edited and deleted messages.
  */
 internal fun mostlyArchived(repo: StateRepository, file: File, newChatId: String, oldChatIds: List<String>): Boolean {
-    val messages = parseFile(file, newChatId).toList()
+    val messages = readChat(file, newChatId).messages
     return oldChatIds.any { chatId ->
         val rows = repo.archivedRows(chatId)
         rows.isNotEmpty() && archiveMatch(repo, chatId, messages, rows).isMostly()

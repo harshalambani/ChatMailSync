@@ -405,7 +405,7 @@ internal val FAQ = listOf(
         "queue first). An export whose chat text could not be read, or " +
         "that reads as zero messages, is moved out of the queue to a \"Cannot be read\" list on " +
         "Home and on the Sync queue screen, and the result says so. For a zero-message export " +
-        "the log says \"no messages found - moved to Cannot be read\". Remove there clears it, and sharing a good copy with the same name queues " +
+        "the log says \"no messages found - moved to Cannot be read\". Some languages write dates the app would misread; such an export is refused and kept, and nothing is sent from it. The log then says \"the dates in this export do not make sense - moved to Cannot be read\". Remove there clears it, and sharing a good copy with the same name queues " +
         "it fresh. Any other file that could not be handled stays in the queue, and the result " +
         "says \"was kept - see Sync log\". An export made on an iPhone, or with WhatsApp in some " +
         "other languages, reads as zero messages. Check that you exported the chat itself as a .txt or " +

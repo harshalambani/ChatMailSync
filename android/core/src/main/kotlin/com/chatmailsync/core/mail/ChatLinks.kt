@@ -54,7 +54,7 @@ fun findLinkProposals(repo: StateRepository, file: File, info: ChatInfo): List<L
     }
     if (candidates.isEmpty()) return emptyList()
 
-    val messages = parseFile(file, info.chatId).toList()
+    val messages = readChat(file, info.chatId).messages
     if (messages.isEmpty()) return emptyList()
 
     val out = ArrayList<LinkProposal>()
@@ -153,7 +153,7 @@ fun applyLink(repo: StateRepository, proposal: LinkProposal, file: File): Int {
             val stored = repo.hashesForChat(proposal.oldChatId)
             val entries = ArrayList<StateRepository.AdoptEntry>()
             val seen = HashSet<String>()
-            val parsed = parseFile(file, proposal.newChatId).toList()
+            val parsed = readChat(file, proposal.newChatId).messages
             val matches = matchedOldHashes(repo, proposal.oldChatId, parsed, stored)
             for (m in parsed) {
                 val old = matches.entries.firstOrNull { it.value === m }?.key ?: continue

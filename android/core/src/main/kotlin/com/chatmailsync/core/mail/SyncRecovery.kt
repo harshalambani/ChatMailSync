@@ -56,6 +56,14 @@ private fun SyncManager.recoverRun(run: SyncRun, stats: SyncStats): Boolean {
         return false
     }
 
+    // BUG-43: an export that reads as nothing is never "nothing left to send": with no date line the app knows, a run
+    // closed as complete would delete the file unread. The run is closed as failed and the file stays; the normal sync
+    // of the same pass follows, judges it and counts it. A test run writes nothing.
+    if (allMessages.isEmpty()) {
+        if (!dryRun) repo.failSyncRun(runId, "closed: this export reads as no messages, so it is not finished")
+        return false
+    }
+
     // BUG-35: an older version filed this chat with day and month exchanged. Continuing this run would send
     // messages the new reading cannot match to what was filed, so it is closed here and the file is left
     // as it is; the normal sync of the same pass follows and judges the whole export anew. A test run writes nothing.
