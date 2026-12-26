@@ -179,8 +179,23 @@ class Ux22NoteTimesTest {
     fun aNoteNeverFilesAMissingMessageOfItsTime() {
         val missing = Msg(later[3].time, "written in the minute of the photo")
         val (e, f) = filedThenQueued(firstExport, with(chat + missing, cleared(3)))
-        assertTrue(e.report(f).gaps.any { it.message.body == missing.body })
-        assertEquals(3, e.question().let { it.before + it.between + it.maybe })
+        // The minute holds an open message, so the note takes nothing: that message and the one near it stay in doubt.
+        assertEquals(
+            mapOf(missing.body to GapKind.MAYBE, m1.body to GapKind.MAYBE, m2.body to GapKind.BETWEEN),
+            e.report(f).gaps.associate { it.message.body to it.kind },
+        )
+        assertCounts(e, 0, 1, 2)
+    }
+
+    @Test
+    fun aNoteBesideATextEditedSinceDoesNotMakeItCertain() {
+        val minute = LocalDateTime.of(2025, 3, 10, 18, 0)
+        val note = Msg(minute, deleted)
+        val e = Env()
+        e.put(text(chat + Msg(minute, "see you at five") + note))
+        assertEquals(chat.size + 1, e.sync().messagesSynced)
+        e.put(text(chat + Msg(minute, "see you at six") + note))
+        assertCounts(e, 0, 0, 1)
     }
 
     @Test

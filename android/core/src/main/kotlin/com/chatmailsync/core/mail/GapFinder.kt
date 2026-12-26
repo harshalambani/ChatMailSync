@@ -217,6 +217,7 @@ private class Hit(val shiftMinutes: Int, val rowHash: String)
  *  d. Whatever b and c matched is filed, not a gap.
  *     Before e, each of [noteTimes] (a left-out or deleted line, UX-22) accounts for at most one still-unaccounted row
  *     at exactly its time. It files no message and offers none; the row just stops putting others in doubt.
+ *     A row whose minute holds a message that is still open is not taken: that message may be its text, edited since.
  *  e. A remaining candidate is [GapKind.MAYBE] when a still-unaccounted row sits in its minute, or an
  *     already-filed message with the same sender, minute and text exists (identical copies cannot be told
  *     apart by time). When any unaccounted row remains inside the export's span, every candidate within
@@ -445,7 +446,10 @@ internal fun findGaps(
     // UX-22: a note stands where a filed message was (its file was left out, or it was deleted since). Each note
     // accounts for at most one row still unexplained at exactly its time. No message becomes filed by this and none
     // becomes a gap: it only takes away doubt. It comes after c, so it takes no row that a shifted copy explains.
-    accountForNotes(leftover, noteTimes)
+    // A row in the minute of a still-open message stays: that message may be the row's text, edited since.
+    val openMinutes = HashSet<String>()
+    for (i in 0 until n) if (isCandidate(i)) openMinutes.add(messages[i].timestampIso.take(16))
+    accountForNotes(leftover, noteTimes, openMinutes)
 
     // d is the bookkeeping above: matched messages are filed. e and f classify what is left.
     var exportFirst = messages[0].timestampIso
@@ -556,14 +560,19 @@ internal fun findGaps(
     )
 }
 
-/** UX-22: removes from [leftover] at most one row per note, at exactly the note's time. */
-private fun accountForNotes(leftover: MutableMap<String, StateRepository.ArchivedRow>, noteTimes: List<String>) {
+/** UX-22: removes from [leftover] at most one row per note, at exactly the note's time and outside [openMinutes]. */
+private fun accountForNotes(
+    leftover: MutableMap<String, StateRepository.ArchivedRow>,
+    noteTimes: List<String>,
+    openMinutes: Set<String>,
+) {
     if (noteTimes.isEmpty()) return
     val waiting = HashMap<String, Int>()
     for (t in noteTimes) waiting.merge(t, 1, Int::plus)
     val rows = leftover.values.iterator()
     while (rows.hasNext()) {
         val ts = rows.next().ts
+        if (ts.take(16) in openMinutes) continue
         val count = waiting[ts] ?: continue
         if (count == 0) continue
         waiting[ts] = count - 1
