@@ -4,6 +4,33 @@ This file was started with the 2.2.0 release. Earlier releases are described
 by their own commits and tags (`git log`, `git tag -l`) and by the per-release
 notes in `fastlane/metadata/android/en-US/changelogs/`.
 
+## 3.0.10
+
+Released 2026-12-27 (versionCode 56). This release fixes messages that were lost, dated wrongly or sent twice: exports with US-style dates are read correctly, ordinary messages that mention one of WhatsApp's own notes are kept, and two exports of one chat in the queue no longer send anything twice.
+
+- BUG-35: the app now works out from the whole export whether it writes the day or the month first, not from the first 50 messages. Exports with US-style dates no longer lose messages or file them under a wrong date. If some dates cannot be read, the app says how many, sends the rest and keeps the export under "Cannot be read". A chat that an older version filed with day and month exchanged is recognised, so it is not sent again; emails already in the mailbox keep their date (#280).
+- BUG-36: a message is left out only when it is exactly one of WhatsApp's own notes. Ordinary messages that mention a deleted message or a missed call are filed, and so is a caption under a photo that is no longer in the export. Messages that older versions left out come up once under "Add missing messages?" (#282).
+- BUG-40: two exports of the same chat in the queue no longer send the messages they share twice (#276).
+- BUG-41: the watched folder no longer skips or deletes a newer export of a chat while an older one with the same file name still waits in the queue (#275).
+- BUG-42: a new contact who sent the same greeting as another chat is no longer taken for a renamed chat (#279).
+- BUG-38: chats whose names differ only in emoji, in non-Latin letters or in a year are kept apart (#271).
+- BUG-34: "Delete from list" waits for a running sync, like Reset (#272).
+- BUG-33: Home and Settings show the saved mail account, not one that was only typed (#273).
+- BUG-32: the Sync log says where an export without messages went (#265).
+- SEC-29: when you change the mail provider, server or address, the app asks for the app password again and never sends the old one to the new server (#266).
+- SEC-30: a damaged or edited backup can no longer upset the marks of a chat, deleting a chat removes everything the app kept about it, and Cancel stops at once during a reconnect (#268, #269).
+- BUG-37: Help and the user guide say honestly which exports the app can read (Android, and in which languages), and the app says so when photos or files in an export cannot be linked to a message (#283).
+- BUG-43: exports made with WhatsApp in German, Portuguese (Brazil) or English (Canada) are read, with their photos and files (#286). An export whose dates cannot be true (before 2009, or more than a year ahead) is refused and kept instead of being filed under wrong dates (#285).
+- UX-21: the result says when every message of an export is accounted for (#284).
+- UX-22: "Add missing messages?" is surer: a photo you deleted from the phone, or a deleted message, no longer makes the app unsure about other messages, and "Add them" is grey while it would add nothing (#287).
+- SEC-33: a damaged backup can no longer stop the chat list or a sync, or make the app send messages again; a restore says how many damaged entries it left out. A cut-off date with a one-digit month or day, or typed in non-Latin digits, now holds back exactly the messages before that day (#288).
+- BUG-39: Preview reads the export in the background, so a large one no longer freezes the screen (#289).
+- UX-23: the folder hints say that Android refuses the Downloads folder itself and suggest a folder inside it (#278).
+- UX-24: your name and the connection dot in the header are readable in the dark theme (#277).
+- UX-20: menu paths in the app are written with ->, as in Help (#261).
+- PRIV-08: the privacy policy, the README and the user guide list everything the app keeps (#264).
+- SEC-25, SEC-31, QA-13, QA-14 and the Gradle wrapper 9.9.4: toolchain, locked test packages and CI checks. Nothing changes for users (#262, #263, #267, #270, #274).
+
 ## 3.0.9
 
 Released 2026-12-23 (versionCode 55). The app now asks before adding older messages it never filed, says when the watched folder can no longer be read, shows when the next automatic check is due and when it last ran, and can reset all chats in one step. A resumed run no longer sends messages twice, and the email size limit is the same on every run. The rest is checks, documentation and toolchain updates.
