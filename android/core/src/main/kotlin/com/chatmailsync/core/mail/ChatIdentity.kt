@@ -51,13 +51,19 @@ internal fun ownChatId(plainId: String, displayName: String): String {
  */
 fun chatInfoFor(repo: StateRepository?, file: File): ChatInfo {
     val whole = extractChatInfo(file.name)
-    // BUG-43: a German or Portuguese export name is read without WhatsApp's words before the chat's name.
-    val rest = afterOtherPrefix(file.nameWithoutExtension)
+    // BUG-43: an export name in another language is read without WhatsApp's words around the chat's name.
+    val rest = withoutOtherWords(file.nameWithoutExtension)
     val plain = if (rest == null) whole else extractChatInfo("WhatsApp Chat with $rest.txt")
     if (repo == null) return plain
     return try {
         // A chat already filed under the whole file name (a version before this one read it so) keeps id and name.
-        val filed = if (rest == null) null else decide(repo, file, whole).takeIf { repo.getChat(repo.resolveChatId(it.chatId)) != null }
+        // BUG-46: not when both names give one id (an Arabic name keeps only the chat's ASCII letters): that record is the
+        // chat under its plain name, and it must not take the whole file name.
+        val filed = if (rest == null || whole.chatId == plain.chatId) {
+            null
+        } else {
+            decide(repo, file, whole).takeIf { repo.getChat(repo.resolveChatId(it.chatId)) != null }
+        }
         filed ?: decide(repo, file, plain)
     } catch (_: Exception) {
         plain
