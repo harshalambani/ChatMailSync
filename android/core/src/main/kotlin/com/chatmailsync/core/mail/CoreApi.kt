@@ -205,7 +205,7 @@ class CoreApi(
         }
         if (!own.isNullOrEmpty()) return own.take(10)
         return try {
-            (normaliseCutoff(appCutoff) ?: "").take(10).ifEmpty { null }
+            (comparableCutoff(appCutoff) ?: "").take(10).ifEmpty { null }
         } catch (_: IllegalArgumentException) {
             null
         }
@@ -834,7 +834,7 @@ class CoreApi(
      * of one chat are merged by fingerprint. Read-only. [cutoffDate] is the app-wide floor, as for [sync].
      */
     fun gapQuestions(cutoffDate: String? = null): List<Map<String, Any?>> = guarded {
-        listGapQuestions(ready(), paths.inboxDir, normaliseCutoff(cutoffDate)).map {
+        listGapQuestions(ready(), paths.inboxDir, comparableCutoff(cutoffDate)).map {
             linkedMapOf<String, Any?>(
                 "chat_id" to it.chatId,
                 "display_name" to it.displayName,
@@ -858,7 +858,7 @@ class CoreApi(
             val r = ready()
             val chat = r.resolveChat(chatIdOrName)
                 ?: return@guarded linkedMapOf("ok" to false, "added" to 0, "skipped" to 0, "error" to noChat(chatIdOrName))
-            val counts = com.chatmailsync.core.mail.answerGaps(r, paths.inboxDir, normaliseCutoff(cutoffDate), chat.chatId, add, includeMaybe)
+            val counts = com.chatmailsync.core.mail.answerGaps(r, paths.inboxDir, comparableCutoff(cutoffDate), chat.chatId, add, includeMaybe)
             linkedMapOf("ok" to true, "added" to counts.added, "skipped" to counts.skipped, "error" to null)
         } finally {
             syncLock.unlock()
@@ -925,7 +925,7 @@ class CoreApi(
                 "error" to clean("${pyRepr(clean(cutoffDate ?: ""))} is not a date. Use YYYY-MM-DD."),
             )
         }
-        linkedMapOf("ok" to true, "chat_id" to chatId, "cutoff_date" to text.take(10), "error" to null)
+        linkedMapOf("ok" to true, "chat_id" to chatId, "cutoff_date" to (comparableCutoff(text) ?: text).take(10), "error" to null)
     }
 
     /** `list_cutoffs` (android_api.py:589): every per-chat override as `[{"chat_id", "cutoff_date"}]`. */
@@ -1056,7 +1056,7 @@ class CoreApi(
         if (!result.ok) {
             return@guarded linkedMapOf("ok" to false, "error" to clean(result.error.orEmpty()))
         }
-        linkedMapOf(
+        val reply = linkedMapOf<String, Any?>(
             "ok" to true,
             "already_imported" to result.alreadyImported,
             "settings" to result.settings,
@@ -1070,6 +1070,9 @@ class CoreApi(
             "settings_json" to CoreApiJson.render(result.settings),
             "created_at_epoch_ms" to createdAtEpoch(result.createdAt) * 1000,
         )
+        // SEC-33: only when something was left out, so the reply for a good backup stays as it was.
+        if (result.leftOut > 0) reply["left_out"] = result.leftOut
+        reply
     }
 }
 

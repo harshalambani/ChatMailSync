@@ -315,7 +315,7 @@ class StateRepository(
     fun getAppState(key: String): String? =
         withDb { db ->
             db.query("SELECT value FROM app_state WHERE key = ?", listOf(key))
-                .firstOrNull()?.get("value") as String?
+                .firstOrNull()?.get("value") as? String
         }
 
     fun setAppState(key: String, value: String?) {
@@ -490,7 +490,7 @@ class StateRepository(
             // A chain is flattened when written, so one hop is the norm; the bound only guards a cycle.
             repeat(8) {
                 val next = db.query("SELECT target_id FROM chat_links WHERE alias_id = ?", listOf(current))
-                    .firstOrNull()?.get("target_id") as String? ?: return@withDb current
+                    .firstOrNull()?.get("target_id") as? String ?: return@withDb current
                 current = next
             }
             current
@@ -515,7 +515,7 @@ class StateRepository(
             var root = targetId
             repeat(8) {
                 root = db.query("SELECT target_id FROM chat_links WHERE alias_id = ?", listOf(root))
-                    .firstOrNull()?.get("target_id") as String? ?: root
+                    .firstOrNull()?.get("target_id") as? String ?: root
             }
             if (root == aliasId) return@withDb
             db.exec("UPDATE chat_links SET target_id = ? WHERE target_id = ?", listOf(root, aliasId))
@@ -546,7 +546,7 @@ class StateRepository(
     fun hashesForChat(chatId: String): Set<String> =
         withDb { db ->
             db.query("SELECT hash FROM message_hashes WHERE chat_id = ?", listOf(chatId))
-                .map { it["hash"] as String }
+                .mapNotNull { StoredValue.id(it["hash"]) }
                 .toSet()
         }
 
@@ -581,7 +581,7 @@ class StateRepository(
     }
 
     fun listChats(): List<Chat> =
-        withDb { db -> db.query("SELECT * FROM chats ORDER BY display_name, chat_id").map(::rowToChat) }
+        withDb { db -> db.query("SELECT * FROM chats ORDER BY display_name, chat_id").mapNotNull(::rowToChat) }
 
     /** Twin of `state.py:resolve_chat`. */
     fun resolveChat(target: String): Chat? {
@@ -713,13 +713,14 @@ class StateRepository(
                 SELECT MAX(last_synced_ts) AS last_synced_ts FROM sync_runs
                 WHERE chat_id = ? AND status = 'complete'
                   AND last_synced_ts IS NOT NULL AND last_synced_ts != ''
+                  AND typeof(last_synced_ts) = 'text'
                 """.trimIndent(),
                 listOf(chatId),
-            ).firstOrNull()?.get("last_synced_ts") as String?
+            ).firstOrNull()?.get("last_synced_ts") as? String
         }
 
     fun getPendingRuns(): List<SyncRun> =
-        withDb { db -> db.query("SELECT * FROM sync_runs WHERE status = 'pending' ORDER BY run_id").map(::rowToSyncRun) }
+        withDb { db -> db.query("SELECT * FROM sync_runs WHERE status = 'pending' ORDER BY run_id").mapNotNull(::rowToSyncRun) }
 
     fun getRun(runId: Long): SyncRun? =
         withDb { db -> db.query("SELECT * FROM sync_runs WHERE run_id = ?", listOf(runId)).firstOrNull()?.let(::rowToSyncRun) }
@@ -750,14 +751,15 @@ class StateRepository(
      */
     fun isLegacyRow(hash: String): Boolean = withDb { db ->
         val since = db.query("SELECT value FROM app_state WHERE key = ?", listOf(OCCURRENCE_SINCE_KEY))
-            .firstOrNull()?.get("value") as String?
+            .firstOrNull()?.get("value") as? String
         val rows = db.query(
             "SELECT r.started_at AS started_at FROM message_hashes h " +
                 "LEFT JOIN sync_runs r ON r.run_id = h.run_id WHERE h.hash = ?",
             listOf(hash),
         )
         if (rows.isEmpty()) return@withDb false
-        val started = rows.first()["started_at"] as String?
+        // SEC-33: a start time that is not usable counts as unknown (older than the switch), as no run does.
+        val started = rows.first()["started_at"]?.let { StoredValue.startedAt(it, readNow()) }
         since == null || started == null || started < since
     }
 
@@ -767,11 +769,11 @@ class StateRepository(
      */
     override fun isLegacyPending(chatId: String, messageId: String): Boolean = withDb { db ->
         val since = db.query("SELECT value FROM app_state WHERE key = ?", listOf(OCCURRENCE_SINCE_KEY))
-            .firstOrNull()?.get("value") as String?
+            .firstOrNull()?.get("value") as? String
         val at = db.query(
             "SELECT MIN(recorded_at) AS at FROM pending_messages WHERE chat_id = ? AND message_id = ?",
             listOf(chatId, messageId),
-        ).firstOrNull()?.get("at") as String?
+        ).firstOrNull()?.get("at") as? String
         since == null || at == null || at < since
     }
 
@@ -821,7 +823,12 @@ class StateRepository(
     /** The stored answers of [chatId]: fingerprint to "add" or "skip". */
     fun gapAnswers(chatId: String): Map<String, String> = withDb { db ->
         db.query("SELECT hash, answer FROM gap_answers WHERE chat_id = ?", listOf(chatId))
-            .associate { (it["hash"] as String) to (it["answer"] as String) }
+            .mapNotNull { row ->
+                val hash = StoredValue.id(row["hash"]) ?: return@mapNotNull null
+                val answer = StoredValue.id(row["answer"]) ?: return@mapNotNull null
+                hash to answer
+            }
+            .toMap()
     }
 
     /** Stores [answers] (fingerprint to "add" or "skip") for [chatId] in one transaction; a repeat overwrites. */
@@ -943,7 +950,7 @@ class StateRepository(
     fun getHashesForRun(runId: Long): Set<String> =
         withDb { db ->
             db.query("SELECT hash FROM message_hashes WHERE run_id = ?", listOf(runId))
-                .map { it["hash"] as String }
+                .mapNotNull { StoredValue.id(it["hash"]) }
                 .toSet()
         }
 
@@ -974,18 +981,21 @@ class StateRepository(
                 )
                 ORDER BY c.display_name, c.chat_id
                 """.trimIndent(),
-            ).map { row ->
+            ).mapNotNull { row ->
+                val chatId = StoredValue.id(row["chat_id"]) ?: return@mapNotNull null
+                // SEC-33: a last run whose start is not usable shows no time at all, never 1970.
+                val lastStart = if (row["last_run_status"] == null) null else StoredValue.startedAt(row["last_run_at"], readNow())
                 SyncSummaryRow(
-                    chatId = row["chat_id"] as String,
-                    displayName = row["display_name"] as String,
-                    sourceFilename = row["source_filename"] as String,
-                    gmailThreadId = row["gmail_thread_id"] as String?,
+                    chatId = chatId,
+                    displayName = StoredValue.nonBlank(row["display_name"]) ?: chatId,
+                    sourceFilename = StoredValue.fileName(row["source_filename"]) ?: chatId,
+                    gmailThreadId = row["gmail_thread_id"] as? String,
                     hasThread = asBoolean(row["has_thread"]),
-                    lastRunStatus = row["last_run_status"] as String?,
-                    lastSyncedTs = row["last_synced_ts"] as String?,
-                    messagesSynced = (row["messages_synced"] as Number?)?.toInt(),
-                    lastRunAt = row["last_run_at"] as String?,
-                    totalFiled = (row["total_filed"] as Number).toInt(),
+                    lastRunStatus = row["last_run_status"] as? String,
+                    lastSyncedTs = row["last_synced_ts"] as? String,
+                    messagesSynced = row["messages_synced"]?.let { StoredValue.count(it).toInt() },
+                    lastRunAt = lastStart?.takeIf { it != StoredValue.UNKNOWN_START },
+                    totalFiled = StoredValue.count(row["total_filed"]).toInt(),
                 )
             }
         }
@@ -993,16 +1003,17 @@ class StateRepository(
     fun getRecentRuns(days: Int = 90): List<SyncRun> {
         val cutoff = LocalDateTime.now().minusDays(days.toLong()).format(TIMESTAMP_ISO_FORMAT)
         return withDb { db ->
+            // SEC-33: the 90 days and the order are decided AFTER a start time that is not usable became
+            // UNKNOWN_START, so 'zzzz' or a date in 2099 is never the newest run.
             db.query(
                 """
                 SELECT sync_runs.*, COALESCE(chats.display_name, sync_runs.chat_id) AS display_name
                 FROM sync_runs
                 LEFT JOIN chats ON chats.chat_id = sync_runs.chat_id
-                WHERE sync_runs.started_at >= ?
-                ORDER BY sync_runs.started_at DESC, sync_runs.run_id DESC
                 """.trimIndent(),
-                listOf(cutoff),
-            ).map { row -> rowToSyncRun(row).copy(displayName = row["display_name"] as String?) }
+            ).mapNotNull { row -> rowToSyncRun(row)?.copy(displayName = row["display_name"] as? String) }
+                .filter { it.startedAt >= cutoff }
+                .sortedWith(compareByDescending<SyncRun> { it.startedAt }.thenByDescending { it.runId })
         }
     }
 
@@ -1120,10 +1131,10 @@ class StateRepository(
     // -----------------------------------------------------------------
 
     fun getChatCutoff(chatId: String): String? =
-        withDb { db -> db.query("SELECT cutoff_ts FROM chat_cutoffs WHERE chat_id = ?", listOf(chatId)).firstOrNull()?.get("cutoff_ts") as String? }
+        withDb { db -> storedCutoff(db.query("SELECT cutoff_ts FROM chat_cutoffs WHERE chat_id = ?", listOf(chatId)).firstOrNull()?.get("cutoff_ts")) }
 
     fun setChatCutoff(chatId: String, cutoff: String?) {
-        val normalised = normaliseCutoff(cutoff)
+        val normalised = comparableCutoff(cutoff)
         if (normalised == null) {
             clearChatCutoff(chatId)
             return
@@ -1143,8 +1154,12 @@ class StateRepository(
 
     fun listChatCutoffs(): Map<String, String> =
         withDb { db ->
-            db.query("SELECT chat_id, cutoff_ts FROM chat_cutoffs")
-                .associate { (it["chat_id"] as String) to (it["cutoff_ts"] as String) }
+            val out = LinkedHashMap<String, String>()
+            for (row in db.query("SELECT chat_id, cutoff_ts FROM chat_cutoffs")) {
+                val id = StoredValue.id(row["chat_id"]) ?: continue
+                out[id] = storedCutoff(row["cutoff_ts"]) ?: continue
+            }
+            out
         }
 
     // -----------------------------------------------------------------
@@ -1190,13 +1205,13 @@ class StateRepository(
                     listOf(chatId),
                 )
             }
-            rows.map { row ->
+            rows.mapNotNull { row ->
                 ChatSender(
-                    chatId = row["chat_id"] as String,
-                    sender = row["sender"] as String,
-                    firstSeen = row["first_seen"] as String?,
-                    lastSeen = row["last_seen"] as String?,
-                    msgCount = (row["msg_count"] as Number).toInt(),
+                    chatId = StoredValue.id(row["chat_id"]) ?: return@mapNotNull null,
+                    sender = StoredValue.id(row["sender"]) ?: return@mapNotNull null,
+                    firstSeen = row["first_seen"] as? String,
+                    lastSeen = row["last_seen"] as? String,
+                    msgCount = StoredValue.count(row["msg_count"]).toInt(),
                 )
             }
         }
@@ -1223,7 +1238,7 @@ class StateRepository(
         return withDb { db ->
             val legacy = db.query("SELECT * FROM chats WHERE chat_id = ?", listOf(legacyId)).firstOrNull()
             val ownFolder = fullLabelName(displayName)
-            val carriedLabel = (legacy?.get("gmail_label_id") as String?)?.takeIf { it == ownFolder }
+            val carriedLabel = (legacy?.get("gmail_label_id") as? String)?.takeIf { it == ownFolder }
             db.exec(
                 "INSERT OR IGNORE INTO chats (chat_id, display_name, gmail_thread_id, gmail_label_id, " +
                     "anchor_message_id, source_filename, created_at, updated_at) VALUES (?, ?, NULL, ?, NULL, ?, ?, ?)",
@@ -1234,7 +1249,7 @@ class StateRepository(
             // a run stamped with the OLD run's start, never "now", or the move would make an old pair look
             // newly filed and its second copy would be sent again.
             val since = db.query("SELECT value FROM app_state WHERE key = ?", listOf(OCCURRENCE_SINCE_KEY))
-                .firstOrNull()?.get("value") as String?
+                .firstOrNull()?.get("value") as? String
             val oldStart = HashMap<String, String?>()
             for (e in entries) {
                 val r = db.query(
@@ -1242,7 +1257,7 @@ class StateRepository(
                         "WHERE h.hash = ? AND h.chat_id = ?",
                     listOf(e.oldHash, legacyId),
                 ).firstOrNull() ?: continue
-                oldStart[e.oldHash] = r["started_at"] as String?
+                oldStart[e.oldHash] = r["started_at"]?.let { StoredValue.startedAt(it, readNow()) }
             }
             fun isOldRow(e: AdoptEntry): Boolean =
                 e.oldHash in oldStart && (since == null || oldStart[e.oldHash] == null || oldStart[e.oldHash]!! < since)
@@ -1258,7 +1273,7 @@ class StateRepository(
             }
             val freshRun = if (oldRows.size < entries.size) newRun(entries.size - oldRows.size, now) else -1L
             val oldRun = if (oldRows.isNotEmpty()) {
-                newRun(oldRows.size, oldRows.mapNotNull { oldStart[it.oldHash] }.minOrNull() ?: "1970-01-01T00:00:00")
+                newRun(oldRows.size, oldRows.mapNotNull { oldStart[it.oldHash] }.minOrNull() ?: StoredValue.UNKNOWN_START)
             } else {
                 -1L
             }
@@ -1308,34 +1323,47 @@ class StateRepository(
     // Row mapping
     // -----------------------------------------------------------------
 
-    private fun rowToChat(row: Map<String, Any?>) = Chat(
-        chatId = row["chat_id"] as String,
-        displayName = row["display_name"] as String,
-        gmailThreadId = row["gmail_thread_id"] as String?,
-        gmailLabelId = row["gmail_label_id"] as String?,
-        anchorMessageId = row["anchor_message_id"] as String?,
-        sourceFilename = row["source_filename"] as String,
-        createdAt = row["created_at"] as String,
-        updatedAt = row["updated_at"] as String,
-    )
+    /** SEC-33: null for a row without a usable chat id; every other wrong value becomes a stand-in. */
+    private fun rowToChat(row: Map<String, Any?>): Chat? {
+        val chatId = StoredValue.id(row["chat_id"]) ?: return null
+        return Chat(
+            chatId = chatId,
+            displayName = StoredValue.nonBlank(row["display_name"]) ?: chatId,
+            gmailThreadId = row["gmail_thread_id"] as? String,
+            gmailLabelId = row["gmail_label_id"] as? String,
+            anchorMessageId = row["anchor_message_id"] as? String,
+            sourceFilename = StoredValue.fileName(row["source_filename"]) ?: chatId,
+            createdAt = row["created_at"] as? String ?: "",
+            updatedAt = row["updated_at"] as? String ?: "",
+        )
+    }
 
-    private fun rowToSyncRun(row: Map<String, Any?>) = SyncRun(
-        runId = (row["run_id"] as Number).toLong(),
-        chatId = row["chat_id"] as String,
-        status = row["status"] as String,
-        trigger = row["trigger"] as String,
-        lastSyncedTs = row["last_synced_ts"] as String?,
-        lastSyncedHash = row["last_synced_hash"] as String?,
-        messagesParsed = (row["messages_parsed"] as Number).toInt(),
-        messagesSynced = (row["messages_synced"] as Number).toInt(),
-        messagesSkipped = (row["messages_skipped"] as Number).toInt(),
-        messagesCutoff = (row["messages_cutoff"] as Number).toInt(),
-        stopped = asBoolean(row["stopped"]),
-        errorMessage = row["error_message"] as String?,
-        startedAt = row["started_at"] as String,
-        completedAt = row["completed_at"] as String?,
-        displayName = null,
-    )
+    /** SEC-33: null for a row without a usable run id or chat id; every other wrong value becomes a stand-in. */
+    private fun rowToSyncRun(row: Map<String, Any?>): SyncRun? {
+        val runId = row["run_id"] as? Number ?: return null
+        val chatId = StoredValue.id(row["chat_id"]) ?: return null
+        val now = readNow()
+        return SyncRun(
+            runId = runId.toLong(),
+            chatId = chatId,
+            status = row["status"] as? String ?: "failed",
+            trigger = row["trigger"] as? String ?: "manual",
+            lastSyncedTs = row["last_synced_ts"] as? String,
+            lastSyncedHash = row["last_synced_hash"] as? String,
+            messagesParsed = StoredValue.count(row["messages_parsed"]).toInt(),
+            messagesSynced = StoredValue.count(row["messages_synced"]).toInt(),
+            messagesSkipped = StoredValue.count(row["messages_skipped"]).toInt(),
+            messagesCutoff = StoredValue.count(row["messages_cutoff"]).toInt(),
+            stopped = asBoolean(row["stopped"]),
+            errorMessage = row["error_message"] as? String,
+            startedAt = StoredValue.startedAt(row["started_at"], now),
+            completedAt = StoredValue.completedAt(row["completed_at"], now),
+            displayName = null,
+        )
+    }
+
+    /** SEC-33: the repository's own clock as a date (the start times it wrote itself are measured against it). */
+    private fun readNow(): LocalDateTime = StoredTime.parse(clock().take(19)) ?: LocalDateTime.now()
 
     private fun asBoolean(value: Any?): Boolean = when (value) {
         is Boolean -> value
@@ -1384,6 +1412,39 @@ fun normaliseCutoff(value: String?): String? {
         throw IllegalArgumentException("day is out of range for month", e)
     }
     return "${day}T00:00:00"
+}
+
+/**
+ * SEC-33: a cut-off date written so that it sorts right against message times as text. Every digit (also those of
+ * other scripts, which a Hindi or Arabic keyboard types) is turned into 0 to 9 first, then [normaliseCutoff] checks
+ * it, so exactly the same inputs are refused with the same message; month and day are then written with two digits
+ * ("2024-1-5" becomes "2024-01-05T00:00:00"). [normaliseCutoff] itself stays as it is (golden file).
+ * No String.format here: it follows the phone's language.
+ */
+fun comparableCutoff(value: String?): String? {
+    if (value == null) return null
+    val ascii = StringBuilder(value.length)
+    for (c in value) {
+        val digit = Character.digit(c, 10)
+        if (digit >= 0 && c !in '0'..'9') ascii.append('0' + digit) else ascii.append(c)
+    }
+    val normal = normaliseCutoff(ascii.toString()) ?: return null
+    val parts = normal.substringBefore('T').split('-')
+    return parts[0] + "-" + parts[1].padStart(2, '0') + "-" + parts[2].padStart(2, '0') + "T00:00:00"
+}
+
+/**
+ * SEC-33: a cut-off date as it comes out of a database or a backup, or null when it cannot be read (then it counts
+ * as "not set"). Not text gives null. Only the part before the first "T" is read, so that a stored "2024-1-5T00:00:00"
+ * is the day 5 January 2024. A real date in the future stays: it is what the user chose.
+ */
+internal fun storedCutoff(value: Any?): String? {
+    val text = value as? String ?: return null
+    return try {
+        comparableCutoff(text.substringBefore('T'))
+    } catch (_: IllegalArgumentException) {
+        null
+    }
 }
 
 // ---------------------------------------------------------------------------

@@ -134,6 +134,12 @@ class SqliteJdbcStateDb(path: String) : StateDb {
 
     private fun bind(stmt: java.sql.PreparedStatement, params: List<Any?>) {
         params.forEachIndexed { index, value ->
+            // SEC-33: the same refusal as AndroidStateDb.bindable, so a test cannot pass what the phone would reject
+            // (bytes above all: a BLOB in a copied column made a whole restore fail on the phone, unseen here).
+            when (value) {
+                null, is Long, is Double, is String, is Int, is Short, is Byte, is Float -> Unit
+                else -> throw StateDbException("unsupported parameter type ${value.javaClass.simpleName}")
+            }
             stmt.setObject(index + 1, value)
         }
     }

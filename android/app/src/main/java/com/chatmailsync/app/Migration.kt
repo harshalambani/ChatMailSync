@@ -294,6 +294,9 @@ object Migration {
             val carried =
                 if (cutoffs == 0) ""
                 else " ${plural(cutoffs, "per-chat cutoff date")} came with it."
+            // SEC-33: named only when the backup held damaged entries that were left out.
+            val leftOut = result.long("left_out")?.toInt() ?: 0
+            val damaged = damagedEntriesSentence(leftOut)
             // "Enter your mail password once to finish" is a next step, not a
             // fact -- and it is only a next step when there is no password yet.
             // Restoring onto a phone that is already connected was telling the
@@ -304,7 +307,7 @@ object Migration {
                 else AppPrefs.getConnectedAccountEmail(context) != null
             val finish = if (connected) "" else " Enter your mail password once to finish."
             val message = "Restored ${plural(chats, "chat")} and ${plural(hashes, "message")} of " +
-                "history — those will not be sent again.$carried$finish"
+                "history — those will not be sent again.$carried$damaged$finish"
 
             val summary = restoreSummary(
                 chats = chats,
@@ -315,6 +318,7 @@ object Migration {
                 passwordSaved = connected,
                 providerLabels = currentProviderLabels(context),
                 deleteAfterImportHeld = deleteHeld,
+                leftOut = leftOut,
             )
             return RestoreOutcome(
                 message = message,
@@ -604,6 +608,13 @@ data class RestoreOutcome(
     val confirmDeleteAfterImport: Boolean = false,
 )
 
+/** SEC-33: the sentence for damaged backup entries that were left out, with a leading space; empty when there are none. */
+internal fun damagedEntriesSentence(leftOut: Int): String = when {
+    leftOut <= 0 -> ""
+    leftOut == 1 -> " 1 damaged entry in the backup was left out."
+    else -> " $leftOut damaged entries in the backup were left out."
+}
+
 /** The two lists [restoreSummary] builds: what a successful restore actually
  *  carried, and what it could not carry regardless. */
 internal data class RestoreSummaryLines(val restored: List<String>, val notRestored: List<String>)
@@ -646,6 +657,7 @@ internal fun restoreSummary(
     passwordSaved: Boolean,
     providerLabels: Map<String, String>,
     deleteAfterImportHeld: Boolean = false,
+    leftOut: Int = 0,
 ): RestoreSummaryLines {
     val restored = mutableListOf<String>()
     restored += "Chats: $chats"
@@ -690,6 +702,7 @@ internal fun restoreSummary(
     // cannot travel in a backup file regardless of what the bundle carries.
     notRestored += "Watched folder (choose it again in Settings -> Advanced)"
     if (deleteAfterImportHeld) notRestored += "Delete after import (waits for your confirmation)"
+    if (leftOut > 0) notRestored += "${plural(leftOut, "damaged entry", "damaged entries")} (left out)"
 
     return RestoreSummaryLines(restored, notRestored)
 }
