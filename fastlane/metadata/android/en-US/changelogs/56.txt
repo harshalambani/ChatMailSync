@@ -1,0 +1,3 @@
+Fixed: exports with US-style dates lost messages or got wrong dates; messages that mention a deleted message or a missed call were left out; some backups did not restore on a new phone. Two exports of one chat no longer send messages twice.
+New: WhatsApp exports in German and Portuguese (Brazil) are read; the app asks before adding older messages it never filed; Reset all chats; Settings shows the next automatic check.
+If you change the mail server, the app asks for the app password again.

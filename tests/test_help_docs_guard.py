@@ -287,3 +287,20 @@ def test_the_folder_hint_says_android_refuses_downloads_and_names_a_folder_insid
         flat = _flat(p)
         assert "Android does not let any app use the Downloads folder itself, so make a folder inside it" in flat, p.name
     assert "a folder inside Downloads works" in _flat(GUIDE)
+
+
+# REL-3.0.10: the store listing is read before installing, so it says which exports work.
+DESCRIPTION = REPO / "fastlane" / "metadata" / "android" / "en-US" / "full_description.txt"
+
+
+def test_store_description_names_the_export_languages_in_the_guides_words() -> None:
+    description = " ".join(_read(DESCRIPTION).split())
+    guide = " ".join(_read(GUIDE).split())
+    first = "Exports are read with their photos and files"
+    last = "English is the safe choice."
+    assert first in description and last in description, "the store description does not say which languages work"
+    languages = description[description.index(first) : description.index(last) + len(last)]
+    assert languages in guide, f"the user guide does not say: {languages}"
+    iphone = "Exports made on an iPhone are not supported."
+    assert iphone in description, "the store description does not say that iPhone exports are not supported"
+    assert iphone in guide
