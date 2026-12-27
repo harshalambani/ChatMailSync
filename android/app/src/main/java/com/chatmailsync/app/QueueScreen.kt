@@ -30,9 +30,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,7 +64,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun QueueScreen(
     files: List<Pair<String, Long>>,
-    onPreview: (String) -> String,
+    readPreview: PreviewRead,
     onRemove: (String) -> Unit,
     unreadableFiles: List<Pair<String, Long>> = emptyList(),
     onRemoveUnreadable: (String) -> Unit = {},
@@ -70,7 +72,11 @@ fun QueueScreen(
     onBack: () -> Unit,
 ) {
     var selected by remember { mutableStateOf(setOf<String>()) }
-    var previewText by remember { mutableStateOf<String?>(null) }
+    // BUG-39: the reading happens in the background, on the screen's own scope.
+    val previewScope = rememberCoroutineScope()
+    val previewReader = remember(previewScope) { PreviewReader(previewScope, readPreview) }
+    val fileNames = files.map { it.first }
+    LaunchedEffect(fileNames) { previewReader.filesChanged(fileNames) }
 
     // Names, not indices: a removal renumbers everything after it, and a
     // selection held by position would silently shift onto its neighbour.
@@ -118,7 +124,7 @@ fun QueueScreen(
             // opened from makes you dismiss it to find out which row you were
             // looking at. Capped, because a chat preview can run long and the
             // list is still the point of this screen.
-            previewText?.let { text ->
+            previewReader.card?.let { card ->
                 Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                     Column(Modifier.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -127,13 +133,13 @@ fun QueueScreen(
                                 modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.titleSmall,
                             )
-                            IconButton(onClick = { previewText = null }) {
+                            IconButton(onClick = { previewReader.close() }) {
                                 Icon(Icons.Filled.Close, contentDescription = "Close the preview")
                             }
                         }
                         val previewScroll = rememberScrollState()
                         Text(
-                            text,
+                            card.text ?: PreviewReader.READING,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(max = 180.dp)
@@ -188,7 +194,7 @@ fun QueueScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        TextButton(onClick = { previewText = onPreview(name) }) {
+                        TextButton(onClick = { previewReader.open(name) }) {
                             Text("Preview")
                         }
                     }
@@ -216,7 +222,7 @@ fun QueueScreen(
                             // would drop every other file.
                             val doomed = liveSelection.toList()
                             selected = emptySet()
-                            previewText = null
+                            previewReader.close()
                             doomed.forEach(onRemove)
                         },
                         modifier = Modifier.fillMaxWidth(),

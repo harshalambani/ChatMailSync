@@ -37,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -224,7 +225,7 @@ fun HomeScreen(
     waitingNames: Set<String> = emptySet(),
     onReopenQuestion: (String) -> Unit = {},
     onImportPick: () -> Unit,
-    onPreview: (String) -> String,
+    readPreview: PreviewRead,
     onRemoveFile: (String) -> Unit,
     unreadableFiles: List<Pair<String, Long>> = emptyList(),
     onRemoveUnreadable: (String) -> Unit = {},
@@ -282,7 +283,11 @@ fun HomeScreen(
             summary?.let { failedRunsLine(it.windowDays, it.failedRuns, null, 0) }
         }
     }
-    var previewText by remember { mutableStateOf<String?>(null) }
+    // BUG-39: the reading happens in the background, on the screen's own scope.
+    val previewScope = rememberCoroutineScope()
+    val previewReader = remember(previewScope) { PreviewReader(previewScope, readPreview) }
+    val inboxNames = inboxFiles.map { it.first }
+    LaunchedEffect(inboxNames) { previewReader.filesChanged(inboxNames) }
 
     Scaffold(
         // Zero, deliberately: MainActivity's Scaffold has already padded
@@ -454,7 +459,7 @@ fun HomeScreen(
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             )
                             TextButton(
-                                onClick = { previewText = onPreview(name) },
+                                onClick = { previewReader.open(name) },
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
                             ) {
                                 Text("Preview")
@@ -602,9 +607,9 @@ fun HomeScreen(
                 }
             }
 
-            previewText?.let {
+            previewReader.card?.let {
                 Card(modifier = Modifier.fillMaxWidth()) {
-                    Text(it, modifier = Modifier.padding(14.dp), style = MaterialTheme.typography.bodySmall)
+                    Text(it.text ?: PreviewReader.READING, modifier = Modifier.padding(14.dp), style = MaterialTheme.typography.bodySmall)
                 }
             }
 

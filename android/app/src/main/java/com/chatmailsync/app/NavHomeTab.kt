@@ -70,10 +70,10 @@ internal fun NavGraphBuilder.homeTabRoutes(
             // secondary button down, for files outside the granted
             // folder.
             onImportPick = { navController.navigate("importPicker") },
-            onPreview = { name ->
+            // BUG-39: runs on the preview reader's background thread, never on the click.
+            readPreview = { name ->
                 val path = ChatMailApplication.inboxDir(context).resolve(name).absolutePath
                 ChatMailApplication.core(context).previewText(path, AppPrefs.getCutoffDate(context))
-                    .toString()
             },
             onRemoveFile = { name -> a.removeInboxFile(name) },
             unreadableFiles = inbox.unreadableFiles,
