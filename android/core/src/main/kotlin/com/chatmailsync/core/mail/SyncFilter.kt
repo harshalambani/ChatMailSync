@@ -83,12 +83,14 @@ fun filterMessages(
 ): FilterResult {
     val hasher = if (skipAnswers.isEmpty()) null else FastHasher()
     val cutoff = effectiveCutoff(repo, chatId, appCutoff)
+    // BUG-44: the ledger is asked once for the whole list, and read afresh on every call.
+    val filed = repo.filedAmong(messages)
     val new = mutableListOf<ParsedMessage>()
     var skipped = 0
     var nCutoff = 0
     var passedByTime = 0
     for (msg in messages) {
-        if (repo.isMessageFiled(msg) || filedAsMisread?.invoke(msg) == true) {
+        if (msg in filed || filedAsMisread?.invoke(msg) == true) {
             skipped++
             continue
         }

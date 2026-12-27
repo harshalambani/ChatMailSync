@@ -347,11 +347,14 @@ class SyncManager(
     internal fun filedUnderOldFingerprint(chatId: String, all: List<ParsedMessage>): ((ParsedMessage) -> Boolean)? {
         if (!repo.hasAliases(chatId)) return null
         val filed = java.util.IdentityHashMap<ParsedMessage, Boolean>()
-        for ((oldHash, m) in matchedOldHashes(repo, chatId, all, repo.hashesForChat(chatId))) {
+        val matched = matchedOldHashes(repo, chatId, all, repo.hashesForChat(chatId))
+        // BUG-44: asked for all matched first copies at once.
+        val legacy = repo.legacyRowsAmong(matched.filterValues { it.occurrence == 1 }.keys)
+        for ((oldHash, m) in matched) {
             filed[m] = true
             // BUG-24: an old pair filed before copies were numbered is ONE row under the first copy's
             // old fingerprint; the later copies of that text are filed with it.
-            if (m.occurrence == 1 && repo.isLegacyRow(oldHash)) {
+            if (m.occurrence == 1 && oldHash in legacy) {
                 for (c in all) {
                     if (c.occurrence >= 2 && c.timestampIso == m.timestampIso && c.sender == m.sender && c.body == m.body) filed[c] = true
                 }
