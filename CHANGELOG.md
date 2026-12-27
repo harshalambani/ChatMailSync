@@ -20,10 +20,11 @@ Released 2026-12-27 (versionCode 56). This release fixes messages that were lost
 - SEC-29: when you change the mail provider, server or address, the app asks for the app password again and never sends the old one to the new server (#266).
 - SEC-30: a damaged or edited backup can no longer upset the marks of a chat, deleting a chat removes everything the app kept about it, and Cancel stops at once during a reconnect (#268, #269).
 - BUG-37: Help and the user guide say honestly which exports the app can read (Android, and in which languages), and the app says so when photos or files in an export cannot be linked to a message (#283).
-- BUG-43: exports made with WhatsApp in German, Portuguese (Brazil) or English (Canada) are read, with their photos and files (#286). An export whose dates cannot be true (before 2009, or more than a year ahead) is refused and kept instead of being filed under wrong dates (#285).
+- BUG-43: exports made with WhatsApp in German, Portuguese (Brazil) or English (Canada) are read, with their photos and files (#286). An export in which many dates cannot be true (before 2009, or more than a year ahead) is refused and kept instead of being filed under wrong dates (#285).
 - UX-21: the result says when every message of an export is accounted for (#284).
 - UX-22: "Add missing messages?" is surer: a photo you deleted from the phone, or a deleted message, no longer makes the app unsure about other messages, and "Add them" is grey while it would add nothing (#287).
 - SEC-33: a damaged backup can no longer stop the chat list or a sync, or make the app send messages again; a restore says how many damaged entries it left out. A cut-off date with a one-digit month or day, or typed in non-Latin digits, now holds back exactly the messages before that day (#288).
+- BUG-47: a backup that remembers an export the app could not read can be restored on a new phone. In earlier versions that restore was refused (#288, #291).
 - BUG-39: Preview reads the export in the background, so a large one no longer freezes the screen (#289).
 - UX-23: the folder hints say that Android refuses the Downloads folder itself and suggest a folder inside it (#278).
 - UX-24: your name and the connection dot in the header are readable in the dark theme (#277).
