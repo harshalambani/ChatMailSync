@@ -330,8 +330,7 @@ class RestoreDamagedFieldsTest {
     /** BUG-47: a failed attempt at an unreadable export names a chat that has no row; only the damaged run counts. */
     @Test
     fun aFailedAttemptNextToADamagedRunIsNotCounted() {
-        fun run(runId: Int, id: String) =
-            "INSERT INTO sync_runs VALUES ($runId, $id, 'failed', 'manual', NULL, NULL, 0, 0, 0, 0, 0, NULL, '2025-03-14T09:40:00', NULL)"
+        fun run(runId: Int, id: String) = "INSERT INTO sync_runs VALUES ($runId, $id, 'failed', 'manual', NULL, NULL, 0, 0, 0, 0, 0, NULL, '2025-03-14T09:40:00', NULL)"
         val loose = looseBackup(copyOf(origin()), listOf(run(2, "'rohan_mehta'"), run(3, "NULL")))
         val target = Env()
         assertEquals(1, mergeDb(target.dbFile, loose, openDb).leftOut)

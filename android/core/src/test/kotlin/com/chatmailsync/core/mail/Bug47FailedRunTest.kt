@@ -37,8 +37,12 @@ class Bug47FailedRunTest {
         }
 
         fun sync() = SyncManager(
-            repo, fake, inbox, File(root, "processed"),
-            sleeper = { }, unreadableDir = File(root, "unreadable"),
+            repo,
+            fake,
+            inbox,
+            File(root, "processed"),
+            sleeper = { },
+            unreadableDir = File(root, "unreadable"),
         ).run()
 
         fun column(sql: String) = SyncRunSupport.rows(db, sql, listOf("v")).map { it[0] }.toSet()
