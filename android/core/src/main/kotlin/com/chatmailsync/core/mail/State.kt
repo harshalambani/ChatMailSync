@@ -2,6 +2,8 @@ package com.chatmailsync.core.mail
 
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.util.Collections
+import java.util.IdentityHashMap
 
 /**
  * Kotlin port of `src/state.py` (Phase 2 "state" of the Kotlin core port --
@@ -757,10 +759,60 @@ class StateRepository(
                 "LEFT JOIN sync_runs r ON r.run_id = h.run_id WHERE h.hash = ?",
             listOf(hash),
         )
-        if (rows.isEmpty()) return@withDb false
+        rows.isNotEmpty() && isLegacyStart(since, rows.first()["started_at"])
+    }
+
+    /** The one rule behind [isLegacyRow] and [legacyRowsAmong]: [since] is the switch, [startedAt] what the row's run has stored. */
+    private fun isLegacyStart(since: String?, startedAt: Any?): Boolean {
         // SEC-33: a start time that is not usable counts as unknown (older than the switch), as no run does.
-        val started = rows.first()["started_at"]?.let { StoredValue.startedAt(it, readNow()) }
-        since == null || started == null || started < since
+        val started = startedAt?.let { StoredValue.startedAt(it, readNow()) }
+        return since == null || started == null || started < since
+    }
+
+    /**
+     * BUG-44: [isMessageFiled] for a whole export in ONE opening of the database (one per message made a
+     * large chat slow). Holds the message OBJECTS that are filed, by identity. True for this moment only:
+     * never keep it.
+     */
+    fun filedAmong(messages: List<ParsedMessage>): Set<ParsedMessage> {
+        val filed: MutableSet<ParsedMessage> = Collections.newSetFromMap(IdentityHashMap<ParsedMessage, Boolean>())
+        if (messages.isEmpty()) return filed
+        val hasher = FastHasher()
+        val own = messages.map { hasher.hash(it.chatId, it.timestampIso, it.sender, it.body, it.occurrence) }
+        withDb { db ->
+            val there = queryByHash(db, "SELECT hash FROM message_hashes WHERE hash IN", own).mapTo(HashSet()) { it["hash"] }
+            // A 2nd or later copy that has no row of its own is filed if the first copy's row covers it.
+            val firstOf = IdentityHashMap<ParsedMessage, String>()
+            messages.forEachIndexed { i, m ->
+                if (own[i] in there) {
+                    filed.add(m)
+                } else if (m.occurrence >= 2) {
+                    firstOf[m] = hasher.hash(m.chatId, m.timestampIso, m.sender, m.body, 1)
+                }
+            }
+            val legacy = legacyAmong(db, firstOf.values)
+            for ((m, first) in firstOf) if (first in legacy) filed.add(m)
+        }
+        return filed
+    }
+
+    /** BUG-44: the [hashes] for which [isLegacyRow] is true, in ONE opening of the database. */
+    fun legacyRowsAmong(hashes: Collection<String>): Set<String> = if (hashes.isEmpty()) emptySet() else withDb { db -> legacyAmong(db, hashes) }
+
+    private fun legacyAmong(db: StateDb, hashes: Collection<String>): Set<String> {
+        if (hashes.isEmpty()) return emptySet()
+        val since = db.query("SELECT value FROM app_state WHERE key = ?", listOf(OCCURRENCE_SINCE_KEY))
+            .firstOrNull()?.get("value") as? String
+        val sql = "SELECT h.hash AS hash, r.started_at AS started_at FROM message_hashes h " +
+            "LEFT JOIN sync_runs r ON r.run_id = h.run_id WHERE h.hash IN"
+        return queryByHash(db, sql, hashes)
+            .filter { isLegacyStart(since, it["started_at"]) }
+            .mapTo(HashSet()) { it["hash"] as String }
+    }
+
+    /** Runs [sqlUpToIn] followed by the list of marks, as often as [MAX_BOUND_VALUES] makes necessary. */
+    private fun queryByHash(db: StateDb, sqlUpToIn: String, hashes: Collection<String>) = hashes.distinct().chunked(MAX_BOUND_VALUES).flatMap { batch ->
+        db.query("$sqlUpToIn (${batch.joinToString(",") { "?" }})", batch)
     }
 
     /**
