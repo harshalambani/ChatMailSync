@@ -183,7 +183,8 @@ class RestoreDamagedFieldsTest {
 
         // sync_runs
         for (id in listOf("NULL", "'nobody'", "X'0102'", "5")) {
-            add("run chat_id $id", 1, "INSERT INTO sync_runs VALUES (2, $id, 'complete', 'manual', NULL, NULL, 1, 1, 0, 0, 0, NULL, '2025-03-14T09:40:00', NULL)")
+            // BUG-47: a usable chat id with no chat row is what a failed attempt leaves; it is not counted.
+            add("run chat_id $id", if (id == "'nobody'") 0 else 1, "INSERT INTO sync_runs VALUES (2, $id, 'complete', 'manual', NULL, NULL, 1, 1, 0, 0, 0, NULL, '2025-03-14T09:40:00', NULL)")
         }
         for (c in listOf("messages_parsed", "messages_synced", "messages_skipped")) for (v in oddValues) add("$c $v", 0, "UPDATE sync_runs SET $c = $v")
         for (v in listOf("NULL", "X'0102'", "5")) add("trigger $v", 0, "UPDATE sync_runs SET trigger = $v")
@@ -324,6 +325,17 @@ class RestoreDamagedFieldsTest {
     @Test
     fun aDamagedChatIdOfTheFingerprintsDoesNotLoseThem() {
         for (v in listOf("NULL", "X'0102'", "''", "'nobody'")) expectFingerprintsKept(0, "UPDATE message_hashes SET chat_id = $v")
+    }
+
+    /** BUG-47: a failed attempt at an unreadable export names a chat that has no row; only the damaged run counts. */
+    @Test
+    fun aFailedAttemptNextToADamagedRunIsNotCounted() {
+        fun run(runId: Int, id: String) = "INSERT INTO sync_runs VALUES ($runId, $id, 'failed', 'manual', NULL, NULL, 0, 0, 0, 0, 0, NULL, '2025-03-14T09:40:00', NULL)"
+        val loose = looseBackup(copyOf(origin()), listOf(run(2, "'rohan_mehta'"), run(3, "NULL")))
+        val target = Env()
+        assertEquals(1, mergeDb(target.dbFile, loose, openDb).leftOut)
+        assertEquals(1, target.count("sync_runs"))
+        assertEquals(1, target.count("chats"))
     }
 
     @Test
