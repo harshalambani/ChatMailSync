@@ -192,6 +192,7 @@ private class NameWords(val before: String, val after: String)
 
 private val NAME_WORDS = listOf(
     NameWords("whatsapp-chat mit ", ""), // German
+    NameWords("whatsapp chat mit ", ""), // German, with a space instead of the hyphen
     NameWords("conversa do whatsapp com ", ""), // Portuguese (Brazil)
     NameWords("Chat de WhatsApp con ", ""), // Spanish (Mexico)
     NameWords("Chat WhatsApp dengan ", ""), // Indonesian
