@@ -775,7 +775,9 @@ private fun mergeRows(src: StateDb, dst: StateDb, now: LocalDateTime): MergeCoun
             ?: src.query("SELECT chat_id FROM message_hashes WHERE run_id = ? GROUP BY chat_id ORDER BY MIN(rowid)", listOf(row["run_id"]))
                 .firstNotNullOfOrNull { known(it["chat_id"]) }
         if (runChat == null) {
-            leftOut++
+            // BUG-47: an export that could not be read leaves a good run whose chat never got a row. Such a run is
+            // left out without being counted; only a chat id that is not usable is a damaged entry.
+            if (StoredValue.id(row["chat_id"]) == null) leftOut++
             droppedRuns.add(oldId)
             continue
         }
