@@ -23,7 +23,7 @@ It does not read your WhatsApp messages, and it cannot: it only sees the export 
 WORTH KNOWING BEFORE YOU INSTALL
 
 - The export step is manual and always will be. WhatsApp does not let an app read your chats directly, which is exactly as it should be.
-- Exports are read with their photos and files when WhatsApp is set to English, German or Portuguese (Brazil). In other languages the app may read the text but cannot link photos and files, and some it cannot read at all. English is the safe choice. Exports made on an iPhone are not supported.
+- Exports are read with their photos and files when WhatsApp is set to English, German, Portuguese (Brazil), Spanish (Mexico), Indonesian, Turkish, Arabic (Egypt), Gujarati, Telugu, Bengali, Chinese (simplified) or Japanese. With a language other than English, also set the phone to the 24-hour clock. In other languages the app may read the text but cannot link photos and files, and some it cannot read at all. English is the safe choice. Exports made on an iPhone are not supported.
 - Your app password is stored encrypted in the Android Keystore, on this device only.
 - Attachments make exports large. A long chat with photos can be tens of megabytes, and your mail provider has its own per-message size limit.
 - This build runs on 64-bit ARM devices, which is essentially every phone and tablet sold in the last several years.

@@ -54,9 +54,11 @@ internal val FAQ = listOf(
         "text written under them: with \"Without media\" WhatsApp leaves those captions out of the " +
         "export as well. With \"Include media\", a photo that is no longer on the phone comes only as " +
         "WhatsApp's note \"<Media omitted>\" with its caption. " +
-        "Exports are read with their photos and files when WhatsApp is set to English, German or " +
-        "Portuguese (Brazil). In other languages the app may read the text but cannot link photos and " +
-        "files, and some it cannot read at all. English is the safe choice. " +
+        "Exports are read with their photos and files when WhatsApp is set to English, German, " +
+        "Portuguese (Brazil), Spanish (Mexico), Indonesian, Turkish, Arabic (Egypt), Gujarati, " +
+        "Telugu, Bengali, Chinese (simplified) or Japanese. With a language other than English, also " +
+        "set the phone to the 24-hour clock. In other languages the app may read the text but cannot " +
+        "link photos and files, and some it cannot read at all. English is the safe choice. " +
         "Exports made on an iPhone are not supported. " +
         "Then share it to this app (or use \"Choose exports to import\" on Home). " +
         "One chat at a time: WhatsApp has no multi-select export, so you cannot tick several chats " +
@@ -143,8 +145,9 @@ internal val FAQ = listOf(
         "There are two usual reasons. (1) The chat was exported \"Without media\": export it again " +
         "with \"Include media\" and sync. The app finds the photos and files it never filed, with " +
         "their captions, and asks \"Add missing messages?\"; tap \"Add them\". Only a photo that is " +
-        "still on your phone can come. (2) WhatsApp was set to a language other than English, German " +
-        "or Portuguese (Brazil): the preview and the sync result say how many photos or files are not " +
+        "still on your phone can come. (2) WhatsApp was set to a language the app does not fully read " +
+        "(the list is under \"How do I export a chat from WhatsApp?\"): the preview and the sync " +
+        "result say how many photos or files are not " +
         "linked to a message. Set WhatsApp to English, " +
         "export again with \"Include media\" and sync. In \"Add missing messages?\" tick the box " +
         "\"Also add N that may already be filed with different wording\" and tap \"Add them\"; their " +
@@ -459,8 +462,8 @@ internal val FAQ = listOf(
         "background continuously — each sync is a one-time pass over whatever's waiting in the " +
         "inbox. It also can't remove anything from your mailbox, which is why some answers above " +
         "ask you to clear a folder by hand. It can't read exports made on an iPhone, and it links " +
-        "photos and files to their messages only when WhatsApp was set to English, German or " +
-        "Portuguese (Brazil).",
+        "photos and files to their messages only when WhatsApp was set to one of the languages listed " +
+        "under \"How do I export a chat from WhatsApp?\".",
     "Can I run the setup walkthrough again?" to
         "Yes — Settings -> Troubleshooting -> \"Run setup again\" reopens it. Nothing is cleared unless " +
         "you choose to change it: an existing mailbox, watched folder or interval is left exactly " +

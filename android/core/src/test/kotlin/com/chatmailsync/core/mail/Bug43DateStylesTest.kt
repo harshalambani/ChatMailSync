@@ -317,7 +317,7 @@ class Bug43DateStylesTest {
     @Test
     fun theWordsBeforeTheChatsNameAreDropped() {
         val cyrillic = "\u041c\u0438\u0440\u0430"
-        for (prefix in listOf("WhatsApp Chat with ", "WhatsApp-Chat mit ", "Conversa do WhatsApp com ", "CONVERSA DO WHATSAPP COM ")) {
+        for (prefix in listOf("WhatsApp Chat with ", "WhatsApp-Chat mit ", "WhatsApp Chat mit ", "Conversa do WhatsApp com ", "CONVERSA DO WHATSAPP COM ")) {
             fun nameOf(rest: String) = chatInfoFor(null, File("$prefix$rest.zip"))
             assertEquals(prefix, ChatInfo("rohan_mehta", "Rohan Mehta"), nameOf("Rohan Mehta"))
             assertEquals(prefix, ChatInfo("rohan_mehta", "Rohan Mehta"), nameOf("Rohan Mehta (1)"))
@@ -346,6 +346,48 @@ class Bug43DateStylesTest {
         assertEquals(0, sync(e, t).messagesSynced)
         assertEquals(0, t.insertCalls)
         assertEquals(listOf(id), e.repo.listChats().map { it.chatId })
+    }
+
+    @Test
+    fun theGermanNameWithASpaceIsTheSameChat() {
+        val meera = ChatInfo("meera_iyer", "Meera Iyer")
+        for (prefix in listOf("WhatsApp Chat mit ", "WhatsApp-Chat mit ", "WhatsApp Chat with ")) {
+            assertEquals(prefix, meera, chatInfoFor(null, File("${prefix}Meera Iyer.zip")))
+            assertEquals(prefix, meera, chatInfoFor(null, File("${prefix}Meera Iyer (1).zip")))
+            assertEquals(prefix, "Meera Iyer", nameWithoutExportPrefix("${prefix}Meera Iyer"))
+        }
+    }
+
+    @Test
+    fun aChatFiledUnderTheWholeGermanNameWithASpaceKeepsItsId() {
+        val whole = "WhatsApp Chat mit Meera Iyer"
+        val chat = "03/03/2025, 09:05 - Meera Iyer: one\n03/03/2025, 09:06 - Rohan Mehta: two\n"
+        val e = env()
+        // The name an earlier version gave this chat: the whole file name.
+        txt("WhatsApp Chat with $whole", chat, e.inbox)
+        assertEquals(2, sync(e).messagesSynced)
+        val id = e.repo.listChats().single().chatId
+        assertEquals("whatsapp_chat_mit_meera_iyer", id)
+
+        repeat(2) {
+            val f = txt(whole, chat, e.inbox)
+            assertEquals(ChatInfo(id, whole), chatInfoFor(e.repo, f))
+            val t = CountingTransport()
+            assertEquals(0, sync(e, t).messagesSynced)
+            assertEquals(0, t.insertCalls)
+            assertEquals(listOf(id), e.repo.listChats().map { it.chatId })
+        }
+    }
+
+    @Test
+    fun theGermanWordsWithASpaceAreNotCutFromOtherNames() {
+        for (alone in listOf("WhatsApp Chat mit", "WhatsApp Chat mit ")) {
+            assertEquals(alone, alone, nameWithoutExportPrefix(alone))
+            assertEquals(alone, extractChatInfo("$alone.zip"), chatInfoFor(null, File("$alone.zip")))
+        }
+        val named = "WhatsApp Chat with mit Meera Iyer"
+        assertEquals("mit Meera Iyer", chatInfoFor(null, File("$named.zip")).displayName)
+        assertEquals("mit Meera Iyer", nameWithoutExportPrefix(named))
     }
 
     // ---- 10 ------------------------------------------------------------------------------------------------

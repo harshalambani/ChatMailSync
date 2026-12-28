@@ -718,7 +718,8 @@ internal fun parseTimestamp(dateStr: String, timeStr: String, formatKey: String,
 
     val (day, month) = if (dateOrder == "DMY") a to b else b to a
 
-    val (hour, minute, second) = parseTimeOfDay(timeStr)
+    // BUG-46: one style writes the time with a dot; [parseTimeOfDay] stays the twin of Python.
+    val (hour, minute, second) = parseTimeOfDay(if (formatKey == SLASH_DOT_24H) timeStr.replace('.', ':') else timeStr)
 
     return try {
         LocalDateTime.of(year, month, day, hour, minute, second)
