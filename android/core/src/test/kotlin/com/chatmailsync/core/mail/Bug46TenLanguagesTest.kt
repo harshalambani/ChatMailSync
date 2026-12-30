@@ -223,8 +223,7 @@ class Bug46TenLanguagesTest {
     private fun sentBodies(t: FakeMailTransport) = sentParts(t, "text/html")
 
     /** The emails sent as they are, headers included, their texts and their index parts. */
-    private fun sentText(t: FakeMailTransport) =
-        t.inserted.joinToString("\n") { String(it.bytes, Charsets.ISO_8859_1) } + "\n" + sentBodies(t) + "\n" + sentParts(t, "application/json")
+    private fun sentText(t: FakeMailTransport) = t.inserted.joinToString("\n") { String(it.bytes, Charsets.ISO_8859_1) } + "\n" + sentBodies(t) + "\n" + sentParts(t, "application/json")
 
     private fun times(text: String, part: String) = text.split(part).size - 1
 
