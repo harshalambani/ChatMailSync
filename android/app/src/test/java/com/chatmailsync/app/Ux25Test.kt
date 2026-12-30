@@ -9,7 +9,8 @@ import java.io.File
 class Ux25Test {
     @Test
     fun onlyTheThemeAndMainActivityAskForThePhonesDarkSetting() {
-        val asking = appMainSourceFiles().filter { "isSystemInDarkTheme" in it.readText() }.map { it.name }.sorted()
+        val sources = appMainSourceDir().walkTopDown().filter { it.extension == "kt" }
+        val asking = sources.filter { "isSystemInDarkTheme" in it.readText() }.map { it.name }.sorted().toList()
         assertEquals(listOf("ChatMailTheme.kt", "MainActivity.kt"), asking)
     }
 
