@@ -690,6 +690,24 @@ class Bug46TenLanguagesTest {
         assertEquals("whatsapp", listGapQuestions(e.repo, e.inbox).single().chatId)
     }
 
+    @Test
+    fun aRenamedRussianChatUnderTheSharedIdDoesNotTakeInAnotherOne() {
+        val first = chat310(russian, "\u041c\u0438\u0440\u0430")
+        // The user confirmed a rename to a name in Latin letters: the record keeps its id and carries the new name.
+        val renamed = chat310(russian, "Mira").displayName
+        val e = env()
+        archive(e, first.chatId, renamed, rowsOf310(russian, chat()))
+        val others = listOf(
+            M(day1.plusDays(5), "Anita Rao", Kind.TEXT, "different chat"),
+            M(day1.plusDays(5).plusMinutes(1), meera, Kind.TEXT, "yes, another one"),
+        )
+        export(russian, e.inbox, others, name = "\u0410\u043d\u043d\u0430")
+        assertEquals(2, sync(e).messagesSynced)
+        assertEquals(2, e.repo.listChats().size)
+        assertEquals(renamed, e.repo.getChat("whatsapp")!!.displayName)
+        assertEquals(chat().size, e.repo.countArchivedMessages("whatsapp"))
+    }
+
     // ---- 7 -------------------------------------------------------------------------------------------------
 
     private fun everyWord() = ten.flatMap {
