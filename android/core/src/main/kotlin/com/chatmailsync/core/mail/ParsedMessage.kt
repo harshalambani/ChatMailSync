@@ -36,14 +36,23 @@ data class ParsedMessage(
 }
 
 /**
- * BUG-46: the wording version 3.0.10 filed a message under. [body] and [occurrence] are what it fingerprinted;
- * [leftOut] and [leftOutOccurrence] are, for an attached photo or file, the line it filed when the same message
- * was exported without media. [NONE] (one shared object) when there is no old wording.
+ * BUG-46: the wording version 3.0.10 filed a message under. [body] and [occurrence] are what it fingerprinted.
+ * [leftOut] and [leftOutOccurrence] are, for an attached photo or file with a caption, the left-out line plus that
+ * caption: what it filed when the export had media and the file was missing. [bare] and [bareOccurrence] are, for
+ * a photo or file that is attached or has a caption, the left-out line alone: what it filed when the export was made
+ * without media, which holds no captions. [NONE] (one shared object) when there is no old wording.
  *
  * It says nothing about what the message IS: every instance equals every other, so two readings of one message
  * stay equal, and it prints as nothing.
  */
-class OldForm(val body: String?, val occurrence: Int, val leftOut: String?, val leftOutOccurrence: Int) {
+class OldForm(
+    val body: String?,
+    val occurrence: Int,
+    val leftOut: String?,
+    val leftOutOccurrence: Int,
+    val bare: String?,
+    val bareOccurrence: Int,
+) {
     override fun equals(other: Any?): Boolean = other is OldForm
 
     override fun hashCode(): Int = 0
@@ -51,6 +60,6 @@ class OldForm(val body: String?, val occurrence: Int, val leftOut: String?, val 
     override fun toString(): String = ""
 
     companion object {
-        val NONE = OldForm(null, 1, null, 1)
+        val NONE = OldForm(null, 1, null, 1, null, 1)
     }
 }

@@ -554,10 +554,12 @@ internal fun findGaps(
             }
             filedKeys = set
         }
-        val withoutPhoto = oldWording.isHeld(i)
+        val held = oldWording.isHeld(i)
+        // A held message without a file is a caption: what is missing is its text, not a photo.
+        val withoutPhoto = held && m.attachmentFilename != null
         val kind = when {
-            // BUG-46: never "may already be filed": the mailbox has the message, and it has not got the photo.
-            withoutPhoto -> if (ts < archiveFirst) GapKind.BEFORE else GapKind.BETWEEN
+            // BUG-46: never "may already be filed": the old row says what the mailbox has, and it lacks this.
+            held -> if (ts < archiveFirst) GapKind.BEFORE else GapKind.BETWEEN
             i in swapMaybe -> GapKind.MAYBE
             unknownTimeLeft -> GapKind.MAYBE
             ts.take(16) in leftoverMinutes -> GapKind.MAYBE

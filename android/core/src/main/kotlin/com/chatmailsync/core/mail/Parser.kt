@@ -156,7 +156,8 @@ class ChatRead(
 
 /**
  * BUG-46: a note for left-out media or a deleted message that is dropped now, but that version 3.0.10 did not know
- * and so filed as a message: its time, sender, the wording and copy number it filed it under.
+ * and so filed as a message: its time, sender, the wording it filed it under and the highest copy number it can
+ * have filed it as (an export without media has more copies of one left-out line than an export with it).
  */
 class DroppedNote(val timestampIso: String, val sender: String, val body: String, val occurrence: Int)
 
@@ -305,7 +306,7 @@ private fun parseFileRaw(
                 oldRows = oldRows,
                 oldNote = oldRows != null && (isWhatsAppNote(oldFirst!!) || isDeletedNoteInAnotherLanguage(oldFirst, oldRows)),
                 // The left-out line of the language whose attached-file words this line ends in.
-                leftOut = if (oldFirst == body) null else words.firstOrNull { written.trimEnd().endsWith(it.fileAttached, ignoreCase = true) }?.leftOut,
+                leftOut = if (oldFirst == null || oldFirst == body) null else words.firstOrNull { written.trimEnd().endsWith(it.fileAttached, ignoreCase = true) }?.leftOut,
             )
         } else {
             // Continuation line -- append to the previous message body,
@@ -390,8 +391,11 @@ private class OldCounts {
     /** Copies of one old wording, as [withOccurrences] counts them. */
     private val copies = HashMap<String, Int>()
 
-    /** Copies of one left-out line, over the notes that are one and the attached files that would have been one. */
+    /** Copies of one left-out line with a caption, over the messages that are one and the attached files that would be. */
     private val leftOutCopies = HashMap<String, Int>()
+
+    /** Copies of one left-out line alone, over every message that is that line in an export without media. */
+    private val bareCopies = HashMap<String, Int>()
 
     fun note(current: CurrentMessage, msg: ParsedMessage?, formatKey: String, dateOrder: String, dropped: MutableList<DroppedNote>): ParsedMessage? {
         val rows = current.oldRows ?: return msg
@@ -405,20 +409,34 @@ private class OldCounts {
         }
         val joined = (listOf(current.oldFirst!!) + below).joinToString("\n")
         val body = englishEditedMark(joined, rows)
+        // Read today as 3.0.10 read it: nothing to look up and nothing to count. No message that did change had the
+        // same old wording, so nobody's copy number depends on this one.
+        if (msg != null && body == msg.body) return msg
         val at = "$iso\u0000${current.sender}\u0000"
-        val occurrence = copies.merge(at + body, 1, Int::plus)!!
         if (msg == null) {
-            leftOutCopies.merge(at + body, 1, Int::plus)
-            if (current.isNoteOnly()) dropped.add(DroppedNote(iso, current.sender, body, occurrence))
+            val count = bareCopies.merge(at + body, 1, Int::plus)!!
+            if (current.isNoteOnly()) dropped.add(DroppedNote(iso, current.sender, body, count))
             return null
         }
-        val leftOut = if (msg.attachmentFilename == null || current.leftOut == null) {
-            null
-        } else {
-            current.leftOut + body.substring(body.indexOf('\n').let { if (it < 0) body.length else it })
+        val occurrence = copies.merge(at + body, 1, Int::plus)!!
+        val rest = body.indexOf('\n').let { if (it < 0) "" else body.substring(it) }
+        val captioned = pythonStrip(cleanText(rest)).isNotEmpty()
+        var leftOut: String? = null
+        var leftOutOccurrence = 1
+        var bare: String? = null
+        if (msg.attachmentFilename != null) {
+            bare = current.leftOut
+            if (bare != null && captioned) {
+                leftOut = bare + rest
+                leftOutOccurrence = leftOutCopies.merge(at + leftOut, 1, Int::plus)!!
+            }
+        } else if (captioned && isLeftOutMediaNote(current.bodyLines[0]) && current.oldFirst != current.bodyLines[0]) {
+            // Its own old wording is the with-caption form.
+            leftOutCopies.merge(at + body, 1, Int::plus)
+            bare = current.oldFirst
         }
-        val leftOutOccurrence = leftOutCopies.merge(at + (leftOut ?: body), 1, Int::plus)!!
-        return if (body == msg.body) msg else msg.copy(old = OldForm(body, occurrence, leftOut, leftOutOccurrence))
+        val bareOccurrence = if (bare == null) 1 else bareCopies.merge(at + bare, 1, Int::plus)!!
+        return msg.copy(old = OldForm(body, occurrence, leftOut, leftOutOccurrence, bare, bareOccurrence))
     }
 }
 

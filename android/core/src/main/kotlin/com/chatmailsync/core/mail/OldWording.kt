@@ -7,17 +7,26 @@ package com.chatmailsync.core.mail
  * WhatsApp wrote, and a deleted message as a message. Reading the words changes those texts, and so their
  * fingerprints. Here the old fingerprints are looked up: a message that has its old row counts as filed, so nothing
  * goes out a second time without a yes. An attached photo or file with such a row is HELD: it is in the mailbox
- * without its file, and only an "add" answer files it again, this time with the file. When gaps are not looked
- * for (SyncManager.detectGaps off), there is no question and a held photo simply counts as filed.
+ * without its file, and only an "add" answer files it again, this time with the file. A left-out photo with a
+ * caption whose only row is the bare left-out line is held too: that row is its record, and its caption was never
+ * filed (the export it came from was made without media). When gaps are not looked for (SyncManager.detectGaps
+ * off), there is no question and a held message is simply not sent.
  *
  * Nothing is rewritten in the database: this is worked out from the rows at every sync.
  */
 
-/** The wordings 3.0.10 may have filed [m] under, each with the copy number it counted; empty when there is none. */
-internal fun oldWordingsOf(m: ParsedMessage): List<Pair<String, Int>> {
-    val body = m.old.body ?: return emptyList()
-    val leftOut = m.old.leftOut ?: return listOf(body to m.old.occurrence)
-    return listOf(body to m.old.occurrence, leftOut to m.old.leftOutOccurrence)
+/**
+ * The wordings 3.0.10 may have filed [m] under, each with the copy number it counted; empty when there is none.
+ * The bare left-out line comes last, and only with [withBare].
+ */
+internal fun oldWordingsOf(m: ParsedMessage, withBare: Boolean = true): List<Pair<String, Int>> {
+    val old = m.old
+    val body = old.body ?: return emptyList()
+    val out = ArrayList<Pair<String, Int>>(3)
+    out.add(body to old.occurrence)
+    old.leftOut?.let { out.add(it to old.leftOutOccurrence) }
+    if (withBare) old.bare?.let { out.add(it to old.bareOccurrence) }
+    return out
 }
 
 internal class OldWordingResult(
@@ -48,8 +57,8 @@ internal class OldWordingResult(
     }
 
     /**
-     * True for a message that must not go out: one filed under its old wording, and a held photo or file unless the
-     * user answered "add" for its own fingerprint. Null when there is none.
+     * True for a message that must not go out: one filed under its old wording, and a held one unless the user
+     * answered "add" for its own fingerprint. Null when there is none.
      */
     fun asPredicate(messages: List<ParsedMessage>, approved: Set<String>): ((ParsedMessage) -> Boolean)? {
         val out = java.util.IdentityHashMap<ParsedMessage, Boolean>()
@@ -129,46 +138,75 @@ internal fun findOldWordingMessages(
         return m.occurrence >= 2 && byHash[hasher.hash(chatId, m.timestampIso, m.sender, m.body, 1)]?.legacy == true
     }
 
-    fun look(i: Int, sender: String): Boolean {
+    /** Whether the message's own wording (not the bare line) has a row, and whether its bare line has one. */
+    val exact = BooleanArray(n)
+    val bareFound = BooleanArray(n)
+
+    // Every wording is claimed, so that no row of this message is left over.
+    fun lookExact(i: Int, sender: String): Boolean {
         val m = messages[i]
-        var any = false
-        // Every wording is claimed, so that no row of this message is left over.
-        for ((body, occurrence) in oldWordingsOf(m)) if (claim(m.timestampIso, sender, body, occurrence)) any = true
-        if (any && !ownFiled(m)) {
-            if (m.attachmentFilename != null) held[i] = true else filed[i] = true
-        }
-        return any
+        for ((body, occurrence) in oldWordingsOf(m, withBare = false)) if (claim(m.timestampIso, sender, body, occurrence)) exact[i] = true
+        return exact[i]
     }
 
-    val unfound = ArrayList<Int>()
-    for (i in 0 until n) {
-        if (messages[i].old.body == null || misread.isMisread(i)) continue
-        if (!look(i, messages[i].sender)) unfound.add(i)
+    fun lookBare(i: Int, sender: String, ts: String = messages[i].timestampIso): Boolean {
+        val old = messages[i].old
+        val bare = old.bare ?: return false
+        if (claim(ts, sender, bare, old.bareOccurrence)) bareFound[i] = true
+        return bareFound[i]
     }
+
+    // [look] under the message's own sender, then, for what is left, under the chat's other names.
+    fun search(which: List<Int>, look: (Int, String) -> Boolean) {
+        val unfound = which.filterNot { look(it, messages[it].sender) }
+        for (i in unfound) {
+            val m = messages[i]
+            if (m.timestampIso !in rowTimes) continue
+            for (label in labels) if (label != m.sender && look(i, label)) break
+        }
+    }
+
+    val old = (0 until n).filter { messages[it].old.body != null && !misread.isMisread(it) }
+    val own = old.filter { ownFiled(messages[it]) }.toHashSet()
+    // 1. The wording with everything in it, which says the most.
+    search(old) { i, sender -> lookExact(i, sender) }
+    // 2. The bare line, for a message nothing else accounts for.
+    val bareOnly = old.filter { it !in own && !exact[it] }
+    search(bareOnly) { i, sender -> lookBare(i, sender) }
+
+    // 3. Dropped notes. Copies of one left-out line are alike, so a note takes any of them that is still free.
+    fun claimNote(note: DroppedNote, ts: String, sender: String): Boolean = (1..note.occurrence).any { claim(ts, sender, note.body, it) }
+
     val noteTimesFound = HashMap<String, Int>()
-    val unfoundNotes = ArrayList<DroppedNote>()
-    for (note in notes) {
-        if (claim(note.timestampIso, note.sender, note.body, note.occurrence)) {
-            noteTimesFound.merge(note.timestampIso, 1, Int::plus)
-        } else {
-            unfoundNotes.add(note)
-        }
-    }
-
-    for (i in unfound) {
-        val m = messages[i]
-        if (m.timestampIso !in rowTimes) continue
-        for (label in labels) if (label != m.sender && look(i, label)) break
-    }
+    val unfoundNotes = notes.filterNot { claimNote(it, it.timestampIso, it.sender) }
+    for (note in notes) if (note !in unfoundNotes) noteTimesFound.merge(note.timestampIso, 1, Int::plus)
     for (note in unfoundNotes) {
         var hit = note.timestampIso in rowTimes &&
-            labels.any { it != note.sender && claim(note.timestampIso, it, note.body, note.occurrence) }
+            labels.any { it != note.sender && claimNote(note, note.timestampIso, it) }
         // BUG-35: in a chat filed with day and month exchanged, the note's row is under the exchanged time.
         if (!hit && misread.count > 0) {
             val swapped = exchangedDayAndMonth(java.time.LocalDateTime.parse(note.timestampIso))
-            hit = swapped != null && claim(storedTimeText(swapped), note.sender, note.body, note.occurrence)
+            hit = swapped != null && claimNote(note, storedTimeText(swapped), note.sender)
         }
         if (hit) noteTimesFound.merge(note.timestampIso, 1, Int::plus)
+    }
+
+    // 4. The bare line of a message that is accounted for already: a row of an earlier export without media.
+    search(old.filter { !bareFound[it] && (it in own || exact[it]) }) { i, sender -> lookBare(i, sender) }
+
+    // BUG-35: a caption whose bare line was filed with day and month exchanged. An attached file is BUG-35's own.
+    if (misread.count > 0) {
+        for (i in bareOnly) {
+            if (bareFound[i] || messages[i].attachmentFilename != null) continue
+            val swapped = exchangedDayAndMonth(messages[i].timestamp) ?: continue
+            lookBare(i, messages[i].sender, storedTimeText(swapped))
+        }
+    }
+
+    for (i in old) {
+        if (i in own || !(exact[i] || bareFound[i])) continue
+        // Held: a photo or file without its file, and a caption of which only the left-out line was filed.
+        if (messages[i].attachmentFilename != null || !exact[i]) held[i] = true else filed[i] = true
     }
 
     return if (found.isEmpty()) OldWordingResult.EMPTY else OldWordingResult(filed, held, found, noteTimesFound)

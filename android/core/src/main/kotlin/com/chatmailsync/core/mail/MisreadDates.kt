@@ -141,7 +141,7 @@ internal fun findMisreadMessages(
         }
         // BUG-46: then the wordings of an older version, at the exchanged time too.
         if (row == null) {
-            row = oldWordingsOf(m).firstNotNullOfOrNull { (body, occurrence) ->
+            row = oldWordingsOf(m, withBare = m.attachmentFilename != null).firstNotNullOfOrNull { (body, occurrence) ->
                 byHash[hasher.hash(m.chatId, iso, m.sender, body, occurrence)]
                     ?: byHash[hasher.hash(m.chatId, iso, m.sender, body, 1)]?.takeIf { occurrence >= 2 && it.legacy }
             }

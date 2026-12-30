@@ -189,8 +189,11 @@ class Bug46TenLanguagesTest {
         return e to info.chatId
     }
 
-    /** Nothing goes out and one question holds exactly [photos] messages, all certain, all without their photo. */
-    private fun assertAsksForPhotos(at: String, e: Env, id: String, photos: Int) {
+    /**
+     * Nothing goes out and one question holds exactly [photos] messages, all certain. All of them are without their
+     * photo, unless [withoutPhoto] says fewer: the others lack only their caption.
+     */
+    private fun assertAsksForPhotos(at: String, e: Env, id: String, photos: Int, withoutPhoto: Int = photos) {
         val t = CountingTransport()
         val stats = sync(e, t)
         assertEquals("$at: sent", 0, t.insertCalls)
@@ -200,13 +203,26 @@ class Bug46TenLanguagesTest {
         assertEquals(at, id, q[0].chatId)
         assertEquals("$at: certain", photos, q[0].before + q[0].between)
         assertEquals("$at: doubtful", 0, q[0].maybe)
-        assertEquals("$at: without photo", photos, q[0].withoutPhoto)
+        assertEquals("$at: without photo", withoutPhoto, q[0].withoutPhoto)
         assertEquals("$at: one chat", listOf(id), e.repo.listChats().map { it.chatId })
     }
 
     private fun answer(e: Env, id: String, add: Boolean) = answerGaps(e.repo, e.inbox, null, id, add, false)
 
-    private fun sentText(t: FakeMailTransport) = t.inserted.joinToString("\n") { String(it.bytes, Charsets.ISO_8859_1) }
+    /** The text of every email sent, decoded. */
+    private fun sentBodies(t: FakeMailTransport): String {
+        val part = Regex("Content-Type: text/plain[\\s\\S]*?\\r?\\n\\r?\\n([A-Za-z0-9+/=\\r\\n]+)")
+        return t.inserted.joinToString("\n") { mail ->
+            part.findAll(String(mail.bytes, Charsets.ISO_8859_1)).joinToString("\n") {
+                String(java.util.Base64.getMimeDecoder().decode(it.groupValues[1]), Charsets.UTF_8)
+            }
+        }
+    }
+
+    /** The emails sent as they are, headers included, and their texts. */
+    private fun sentText(t: FakeMailTransport) = t.inserted.joinToString("\n") { String(it.bytes, Charsets.ISO_8859_1) } + "\n" + sentBodies(t)
+
+    private fun times(text: String, part: String) = text.split(part).size - 1
 
     // ---- 1 -------------------------------------------------------------------------------------------------
 
@@ -255,7 +271,49 @@ class Bug46TenLanguagesTest {
         for (s in ten) {
             val (e, id) = env310(s, chat(), media = false)
             export(s, e.inbox)
-            assertAsksForPhotos(s.code, e, id, 4)
+            // Four photos, and the caption of the photo that is left out of this export too.
+            assertAsksForPhotos(s.code, e, id, 5, withoutPhoto = 4)
+            answer(e, id, add = true)
+            val t = FakeMailTransport()
+            assertEquals(s.code, 5, sync(e, t).messagesSynced)
+            assertEquals(s.code, 1, times(sentBodies(t), "an old picture"))
+            assertEquals(s.code, 0, times(sentBodies(t), "Reached home"))
+
+            export(s, e.inbox)
+            val again = CountingTransport()
+            assertEquals(s.code, 0, sync(e, again).gapsOpen)
+            assertEquals(s.code, 0, again.insertCalls)
+        }
+    }
+
+    @Test
+    fun anAlbumOfOneMinuteKeepsEveryCaption() {
+        val at = day1.plusMinutes(1)
+        val album = listOf(
+            M(day1, meera, Kind.TEXT, "Reached home"),
+            M(at, rohan, Kind.PHOTO, "IMG-20250313-WA0001.jpg", "the harbour"),
+            M(at, rohan, Kind.PHOTO, "IMG-20250313-WA0002.jpg"),
+            M(at, rohan, Kind.LEFT_OUT, caption = "the old bridge"),
+            M(at, rohan, Kind.LEFT_OUT),
+        )
+        for (s in ten) {
+            for (media in listOf(false, true)) {
+                val (e, id) = env310(s, album, media = media)
+                export(s, e.inbox, album)
+                // Filed without media, no caption was mailed; filed with it, the left-out photo's caption was.
+                val open = if (media) 2 else 3
+                assertAsksForPhotos("${s.code} $media", e, id, open, withoutPhoto = 2)
+                answer(e, id, add = true)
+                val t = FakeMailTransport()
+                assertEquals(s.code, open, sync(e, t).messagesSynced)
+                assertEquals(s.code, 1, times(sentBodies(t), "the harbour"))
+                assertEquals(s.code, if (media) 0 else 1, times(sentBodies(t), "the old bridge"))
+
+                export(s, e.inbox, album)
+                val again = CountingTransport()
+                assertEquals(s.code, 0, sync(e, again).gapsOpen)
+                assertEquals(s.code, 0, again.insertCalls)
+            }
         }
     }
 
