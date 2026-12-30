@@ -357,6 +357,28 @@ class Bug46TenLanguagesTest {
         }
     }
 
+    /** What a second export of the chat does, for the media choice of each of the two. */
+    private fun second(first: Style, firstMedia: Boolean, then: Style, thenMedia: Boolean): List<Int> {
+        val e = env()
+        export(first, e.inbox, media = firstMedia)
+        sync(e)
+        export(then, e.inbox, media = thenMedia)
+        val stats = sync(e)
+        return listOf(stats.messagesSynced, stats.gapsOpen, stats.filesHeld, e.repo.listChats().size)
+    }
+
+    @Test
+    fun withAndWithoutMediaAcrossLanguagesIsWhatEnglishDoes() {
+        for ((a, b) in listOf(true to false, false to true)) {
+            val asEnglish = second(english, a, english, b)
+            for (s in ten) {
+                assertEquals(s.code, asEnglish, second(english, a, s, b))
+                assertEquals(s.code, asEnglish, second(s, a, english, b))
+                assertEquals(s.code, asEnglish, second(s, a, s, b))
+            }
+        }
+    }
+
     // ---- 5 -------------------------------------------------------------------------------------------------
 
     @Test
