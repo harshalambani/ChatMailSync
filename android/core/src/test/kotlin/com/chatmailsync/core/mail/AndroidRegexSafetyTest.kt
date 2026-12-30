@@ -154,6 +154,16 @@ class AndroidRegexSafetyTest {
         assertEquals("a b", pyPattern("\\s+").matcher("a\u202F\u00A0 b").replaceAll(" "))
     }
 
+    // BUG-48: the start-of-a-date pattern takes the digits and spaces Python would, in any script.
+    @Test
+    fun dateLikeStartTakesAnyDigitsAndSpaces() {
+        fun starts(line: String) = DATE_LIKE_START.matcher(line).lookingAt()
+        assertTrue(starts("\u0662\u0661/\u0661\u0660/\u0662\u0660\u0662\u0665, \u0661\u0660:\u0660\u0665"))
+        assertTrue(starts("2026.\u00a012.\u202f25."))
+        assertFalse(starts("10-15 people"))
+        assertFalse(starts("1,500 rupees"))
+    }
+
     private data class Row(val ts: String, val sender: String, val body: String, val attach: String?)
 
     /** Texts fed to the real Python parser; the expected rows are what it returned. */

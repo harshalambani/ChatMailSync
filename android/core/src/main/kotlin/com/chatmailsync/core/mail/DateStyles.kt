@@ -19,7 +19,7 @@ internal const val HYPHEN_SHORT_24H = "hyphen_short_24h"
 internal const val ARABIC_COMMA_24H = "arabic_comma_24h"
 internal const val YEAR_SLASH_24H = "year_slash_24h"
 
-private val EXTRA_TIMESTAMP_PATTERNS: List<TimestampPattern> = listOf(
+internal val EXTRA_TIMESTAMP_PATTERNS: List<TimestampPattern> = listOf(
     TimestampPattern(DOTTED_24H, "(\\d{1,2}\\.\\d{1,2}\\.(?:\\d{4}|\\d{2})),\\s(\\d{1,2}:\\d{2})"),
     TimestampPattern(SLASH_NOCOMMA_24H, "(\\d{1,2}/\\d{1,2}/(?:\\d{4}|\\d{2}))\\s(\\d{1,2}:\\d{2})"),
     TimestampPattern(ISO_24H, "(\\d{4}-\\d{1,2}-\\d{1,2}),\\s(\\d{1,2}:\\d{2})"),
@@ -42,15 +42,20 @@ private fun fits(line: String, lineRe: Pattern): Boolean {
 }
 
 /**
- * The style of an export, from its first non-empty lines: the answer of [detectFormat], except that a style of this
- * file is taken when the FIRST line fits it and fits none of those. WhatsApp always starts an export with a date line,
- * so a pasted line further down never turns an export in an unknown form (a 12-hour clock, say) into one of these.
+ * The start of a line that starts like a date, in a style the app knows or not: "25/11/26", "[14/03/25",
+ * "2026. 12. 25". Three numbers, as every date form has: "10-15 people" or "1,500 rupees" is not one.
+ */
+internal val DATE_LIKE_START: Pattern = pyPattern("^\\[?\\d{1,4}[^\\d\\s]{1,3}\\s?\\d{1,2}[^\\d\\s]{1,3}\\s?\\d{1,4}")
+
+/**
+ * The style of an export, from its first non-empty lines. The FIRST of them that starts like a date decides, and no
+ * other line does (BUG-48): WhatsApp writes every message under its date, so a line pasted into a message further down
+ * never says how the chat's dates are written. That line gives the style of [detectFormat], or else one of this file;
+ * when it fits neither, or no line starts like a date, the answer is null and nothing of the export is read.
  */
 internal fun detectAnyFormat(lines: List<String>): DetectedFormat? {
-    val old = detectFormat(lines)
-    val first = lines.firstOrNull() ?: return old
-    if (old != null && TIMESTAMP_PATTERNS.any { fits(first, buildLineRegex(it.pattern)) }) return old
-    return EXTRA_LINE_REGEXES.firstOrNull { fits(first, it.lineRegex) } ?: old
+    val first = lines.firstOrNull { DATE_LIKE_START.matcher(cleanText(it)).lookingAt() } ?: return null
+    return detectFormat(listOf(first)) ?: EXTRA_LINE_REGEXES.firstOrNull { fits(first, it.lineRegex) }
 }
 
 /** WhatsApp's own words in one language. A new language is one row in [EXPORT_WORDS]. */

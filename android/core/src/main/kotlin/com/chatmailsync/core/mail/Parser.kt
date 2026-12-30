@@ -210,6 +210,7 @@ private fun parseFileRaw(
     // --- Format detection ---
     val detectionLines = lines.filter { pythonStrip(it).isNotEmpty() }.take(FORMAT_DETECTION_LINES)
     // BUG-43: the other date styles are for [readChat] only (it hands in a counter); [parseFile] stays the twin.
+    // BUG-48: for [readChat] the first line that starts like a date decides the style; for [parseFile] any line may.
     val detected = if (counter != null) detectAnyFormat(detectionLines) else detectFormat(detectionLines)
     if (detected == null) {
         // Twin of `log.warning("No timestamp pattern matched in %s -- skipping file", ...)`.
