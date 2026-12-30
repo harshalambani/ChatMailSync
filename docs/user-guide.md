@@ -448,7 +448,7 @@ re-reads the queue.
    "How do I export a chat from WhatsApp?"). The preview and the sync result say
    how many photos or files are not linked to a message. Set WhatsApp to English, export
    again with **Include media** and sync. In "Add missing messages?" tick the box
-   "Also add N that may already be filed with different wording" and tap "Add
+   "Also add N that may already be filed" and tap "Add
    them". Their text may then be in the mailbox twice.
 
 A message that is already filed is never sent again. If its photo was missing in
@@ -802,7 +802,7 @@ first. The button is off while a sync is running.
 
 ### Q. A chat asks "Add missing messages?". What is that?
 
-**A.** New messages in an export always go out as usual. But an export can also hold older messages the app never filed: ones from before the archive starts, or gaps in between (for example when the first export was made without media). The app cannot delete mail, so it never adds those by itself. Photos and files from an export in another language can be among them: earlier versions filed such a message without its photo, and adding it files it a second time, now with the photo. It asks once per chat, "Add missing messages?", and shows two counts, "Before the archive starts" and "Missing in between". If some messages may already be filed under different wording, an unticked box "Also add N that may already be filed with different wording" appears; tick it only if you accept possible duplicates. "Add them" adds the counted messages (and the boxed ones only if ticked). While both counts are 0 and the box is not ticked, "Add them" is greyed out. "No, skip" leaves them out for good and the app does not ask again. "Ask me later", or the Back button, stores nothing and keeps the export waiting; Home marks it "Waiting for your answer" with an "Answer now" button, and a background check posts a notification titled "A chat is waiting for your answer". Tapping outside the box does nothing. Messages before your cutoff date are never counted. Nothing older is sent before you answer. To change your mind after "No, skip", open the chat and tap "Ask again" beside "Skipped older messages: N". The app asks again at once if that export is still in the queue, and otherwise the next time it meets those messages. That button is off while a sync is running.
+**A.** New messages in an export go out as usual, unless one may already be filed (see below). But an export can also hold older messages the app never filed: ones from before the archive starts, or gaps in between (for example when the first export was made without media). The app cannot delete mail, so it never adds those by itself. Photos and files from an export in another language can be among them: earlier versions filed such a message without its photo, and adding it files it a second time, now with the photo. It asks once per chat, "Add missing messages?", and shows two counts, "Before the archive starts" and "Missing in between". If some messages may already be filed, for example with different wording or at another time after a time zone change, an unticked box "Also add N that may already be filed" appears; tick it only if you accept possible duplicates. "Add them" adds the counted messages (and the boxed ones only if ticked). While both counts are 0 and the box is not ticked, "Add them" is greyed out. "No, skip" leaves them out for good and the app does not ask again. "Ask me later", or the Back button, stores nothing and keeps the export waiting; Home marks it "Waiting for your answer" with an "Answer now" button, and a background check posts a notification titled "A chat is waiting for your answer". Tapping outside the box does nothing. Messages before your cutoff date are never counted. Nothing older is sent before you answer. To change your mind after "No, skip", open the chat and tap "Ask again" beside "Skipped messages: N". The app asks again at once if that export is still in the queue, and otherwise the next time it meets those messages. That button is off while a sync is running.
 
 ### Q. What does "Cancel sync" do?
 
@@ -842,11 +842,11 @@ first. The button is off while a sync is running.
 
 ### Q. The times on some messages look off.
 
-**A.** WhatsApp exports don't include a timezone, so the app reads them against
-the exporting phone's local clock. If your phone's timezone changed between
-exports, or you export from a different timezone than the chat was recorded in,
-some timestamps can appear shifted. This is a known limitation of WhatsApp
-exports, not a bug in the app.
+**A.** WhatsApp exports don't include a time zone, and WhatsApp writes every time
+in the phone's present time zone. So after the phone's time zone changes, times
+in a new export can appear shifted, also for old messages. That's a limitation of
+the export format, not a bug in the app. The app recognises messages it already
+filed under the old time, and asks you when it is not sure.
 
 ---
 

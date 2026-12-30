@@ -196,8 +196,6 @@ private fun epoch(ts: String): Long? = try {
 
 private fun isoOf(epochSecond: Long): String = LocalDateTime.ofEpochSecond(epochSecond, 0, ZoneOffset.UTC).format(GAP_TS_FORMAT)
 
-private class Hit(val shiftMinutes: Int, val rowHash: String)
-
 /**
  * The messages of [messages] that the app never filed although rule 2 of [filterMessages] skips them.
  *
@@ -213,9 +211,9 @@ private class Hit(val shiftMinutes: Int, val rowHash: String)
  *  b. A candidate that fits a still-unaccounted row under ANOTHER known sender label is that filed message,
  *     renamed. Unlike [matchedOldHashes] this also covers a label that was renamed earlier and has since been
  *     recorded as the chat's own.
- *  c. Whole-chat clock shifts in [GAP_SHIFT_STEP_MINUTES] steps up to [GAP_SHIFT_MAX_MINUTES] each way: an
- *     export made abroad carries every time in the phone's current zone. A shift counts only on strong
- *     evidence ([GAP_MIN_SHIFT_EVIDENCE], [GAP_MIN_SHIFT_TEXTS], each message fitting one shift only).
+ *  c. BUG-49: messages filed under another clock, as [findClockShift] says (an export made abroad carries every time
+ *     in the phone's present zone). Its doubts are candidates wherever they stand, and always [GapKind.MAYBE]; the
+ *     [baseline] is read on the export's clock.
  *  d. Whatever b and c matched is filed, not a gap.
  *     Before e, each of [noteTimes] (a left-out or deleted line, UX-22) accounts for at most one still-unaccounted row
  *     at exactly its time. It files no message and offers none; the row just stops putting others in doubt.
@@ -249,10 +247,17 @@ internal fun findGaps(
     /** UX-22: the times of the export's left-out and deleted lines ([ChatRead.noteTimes]). */
     noteTimes: List<String> = emptyList(),
     oldWording: OldWordingResult = OldWordingResult.EMPTY,
+    /** BUG-49: messages filed under another clock, the doubtful ones and the mark on this export's clock. */
+    clock: ClockShiftResult? = null,
 ): GapReport {
     if (chatId == LEGACY_CHAT_ID || rows.isEmpty() || messages.isEmpty()) return GapReport.EMPTY
-    // BUG-46: a held photo is asked about wherever it stands, also when there is no mark.
-    if (baseline.isNullOrEmpty() && !oldWording.hasHeld) return GapReport.EMPTY
+    val shifted = clock ?: findClockShift(
+        chatId, messages, rows, labels, baseline, cutoff,
+        misread = misread, placeholders = placeholders, oldWording = oldWording,
+    )
+    val mark = shifted.mark
+    // BUG-46: a held photo is asked about wherever it stands, also when there is no mark. BUG-49: so is a doubt.
+    if (mark.isNullOrEmpty() && !oldWording.hasHeld && !shifted.hasDoubt) return GapReport.EMPTY
 
     val hasher = FastHasher()
     val byHash = HashMap<String, StateRepository.ArchivedRow>(rows.size * 2)
@@ -309,8 +314,8 @@ internal fun findGaps(
     fun isCandidate(i: Int): Boolean {
         if (filed[i]) return false
         val ts = messages[i].timestampIso
-        // BUG-46: a held photo is a candidate at and after the mark too.
-        if (!oldWording.isHeld(i) && (baseline.isNullOrEmpty() || ts >= baseline)) return false
+        // BUG-46: a held photo is a candidate at and after the mark too. BUG-49: so is a message in doubt.
+        if (!oldWording.isHeld(i) && !shifted.isDoubt(i) && (mark.isNullOrEmpty() || ts >= mark)) return false
         if (!cutoff.isNullOrEmpty() && ts < cutoff) return false
         return true
     }
@@ -394,66 +399,11 @@ internal fun findGaps(
         }
     }
 
-    // c. Whole-chat time shifts.
-    val shifts = ArrayList<Int>()
-    var budgetLeft = GAP_HASH_BUDGET
-    var budgetExhausted = false
-    if (leftover.size >= GAP_MIN_SHIFT_EVIDENCE) {
-        val rowSecs = LongSet(leftover.size)
-        for (r in leftover.values) epoch(r.ts)?.let { rowSecs.add(it) }
-        val hits = arrayOfNulls<MutableList<Hit>>(n)
-        val steps = GAP_SHIFT_MAX_MINUTES / GAP_SHIFT_STEP_MINUTES
-        search@ for (i in 0 until n) {
-            if (filed[i] || oldWording.isHeld(i)) continue
-            val m = messages[i]
-            val sec = m.timestamp.toEpochSecond(ZoneOffset.UTC)
-            for (k in -steps..steps) {
-                if (k == 0) continue
-                val t = sec + k.toLong() * GAP_SHIFT_STEP_MINUTES * 60L
-                if (t !in rowSecs) continue
-                if (budgetLeft-- <= 0) {
-                    // This message was only partly searched, so it must not count as "fits one shift only".
-                    hits[i] = null
-                    budgetExhausted = true
-                    break@search
-                }
-                val h = hasher.hash(m.chatId, isoOf(t), m.sender, m.body, m.occurrence)
-                if (leftover.containsKey(h)) {
-                    val list = hits[i] ?: ArrayList<Hit>(2).also { hits[i] = it }
-                    list.add(Hit(k * GAP_SHIFT_STEP_MINUTES, h))
-                }
-            }
-        }
-        run {
-            repeat(GAP_MAX_SHIFTS) {
-                val byShift = HashMap<Int, MutableList<Int>>()
-                for (i in 0 until n) {
-                    val list = hits[i] ?: continue
-                    if (filed[i]) continue
-                    val live = list.filter { leftover.containsKey(it.rowHash) }
-                    if (live.map { it.shiftMinutes }.distinct().size != 1) continue
-                    byShift.getOrPut(live[0].shiftMinutes) { ArrayList() }.add(i)
-                }
-                var best: Int? = null
-                var bestCount = 0
-                for ((s, idx) in byShift) {
-                    if (idx.size < GAP_MIN_SHIFT_EVIDENCE) continue
-                    if (idx.map { messages[it].body }.distinct().size < GAP_MIN_SHIFT_TEXTS) continue
-                    if (idx.size > bestCount || (idx.size == bestCount && best != null && kotlin.math.abs(s) < kotlin.math.abs(best!!))) {
-                        best = s
-                        bestCount = idx.size
-                    }
-                }
-                val chosen = best ?: return@repeat
-                for (i in 0 until n) {
-                    if (filed[i]) continue
-                    val hit = hits[i]?.firstOrNull { it.shiftMinutes == chosen && leftover.containsKey(it.rowHash) } ?: continue
-                    leftover.remove(hit.rowHash)
-                    filed[i] = true
-                }
-                shifts.add(chosen)
-            }
-        }
+    // c. BUG-49: messages filed under another clock ([findClockShift], the one place that knows about shifts).
+    for (i in 0 until n) {
+        if (!shifted.isFiled(i) || filed[i]) continue
+        filed[i] = true
+        shifted.rowOf(i)?.let { leftover.remove(it) }
     }
 
     // UX-22: a note stands where a filed message was (its file was left out, or it was deleted since). Each note
@@ -571,11 +521,12 @@ internal fun findGaps(
             else -> GapKind.BETWEEN
         }
         val h = ownHash[i]!!
-        out.add(Gap(i, m, h, kind, answers[h], withoutPhoto))
+        // BUG-49: a doubt is the same text a few quarter hours away, so it may be in the mailbox already. (Never held.)
+        out.add(Gap(i, m, h, if (shifted.isDoubt(i)) GapKind.MAYBE else kind, answers[h], withoutPhoto))
     }
     return GapReport(
         out, archiveFirstOrNull, archiveLast, exportFirst, exportLast,
-        leftoverInSpan, drifted, shifts, renamed, budgetExhausted, swappedMatches,
+        leftoverInSpan, drifted, shifted.shiftsMinutes, renamed, shifted.budgetExhausted, swappedMatches,
     )
 }
 

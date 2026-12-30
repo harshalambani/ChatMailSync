@@ -84,7 +84,7 @@ class GapQuestionsTest {
         assertFalse(showMaybeBox(b))
         assertFalse(showMaybeBox(q("x", maybe = 0)))
         assertTrue(showMaybeBox(a))
-        assertEquals("Also add 3 that may already be filed with different wording", maybeBoxLabel(3))
+        assertEquals("Also add 3 that may already be filed", maybeBoxLabel(3))
     }
 
     @Test
@@ -253,7 +253,7 @@ class GapQuestionsTest {
         assertEquals("No, skip", GAP_BUTTON_SKIP)
         assertEquals("Ask me later", GAP_BUTTON_LATER)
         assertEquals("Add them", GAP_BUTTON_ADD)
-        assertEquals("Skipped older messages: 4", skippedGapsLabel(4))
+        assertEquals("Skipped messages: 4", skippedGapsLabel(4))
     }
 
     @Test

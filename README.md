@@ -102,9 +102,10 @@ inbox  ->  parser  ->  dedup (SQLite)  ->  mail push (IMAP APPEND)
   `synced/`, or delete) is applied only once delivery is confirmed, never at
   import time. It runs as a WorkManager job with a 15-minute floor.
 
-> **Timezone note:** WhatsApp exports carry no timezone information; timestamps are
-> stored as naive local times. If your phone's timezone changed between exports,
-> some timestamps may appear shifted.
+> **Timezone note:** WhatsApp exports carry no timezone information. WhatsApp writes
+> times in the phone's present time zone, and they are stored as naive local times.
+> After the phone's time zone changes, times can therefore appear shifted. The app
+> recognises messages already filed under the old time and asks when it is not sure.
 
 For the full original design (date parsing, state schema, dedup logic, HTML and
 media email format) see

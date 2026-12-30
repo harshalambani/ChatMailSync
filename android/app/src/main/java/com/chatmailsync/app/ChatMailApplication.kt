@@ -4,8 +4,10 @@ import android.app.Application
 import android.content.Context
 import com.chatmailsync.core.mail.CoreApi
 import com.chatmailsync.core.mail.DateOrderRegion
+import com.chatmailsync.core.mail.PhoneZone
 import com.chatmailsync.core.mail.dateOrderOf
 import java.io.File
+import java.time.ZoneId
 import java.util.Locale
 
 /**
@@ -20,6 +22,8 @@ class ChatMailApplication : Application() {
         appContext = applicationContext
         // BUG-35: the phone's region, asked at every use, for the few exports nothing else settles.
         DateOrderRegion.provider = { dateOrderOf(Locale.getDefault()) }
+        // BUG-49: asked at every sync, so a trip is seen. Only the GMT offset is stored.
+        PhoneZone.provider = { ZoneId.systemDefault() }
         removeDeadChaquopyFolder(applicationContext)
     }
 

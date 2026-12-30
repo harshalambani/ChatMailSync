@@ -2,6 +2,7 @@ package com.chatmailsync.core.mail
 
 import java.io.File
 import java.nio.file.Files
+import java.time.ZoneOffset
 
 /**
  * Builds the Kotlin-written `.cmsbackup` that `tests/test_migration_kotlin_bundle.py` hands to
@@ -29,6 +30,7 @@ object MigrationBundleFixture {
 
     fun build(dest: File) {
         val root = Files.createTempDirectory("cms_kt_fixture_").toFile()
+        val zoneBefore = PhoneZone.provider
         try {
             val open: OpenDb = { f -> SqliteJdbcStateDb(f.absolutePath) }
             val db = File(File(root, "data"), "sync_state.db")
@@ -37,8 +39,11 @@ object MigrationBundleFixture {
             repo.initDb()
             repo.upsertChat("chat-priya", "Priya Nair", "Priya Nair.txt")
             repo.upsertChat("chat-vikram", "Vikram Rao", "Vikram Rao.txt")
+            // BUG-49: one run with a GMT offset (a literal, +5:30) and one without, so both travel.
+            PhoneZone.provider = { ZoneOffset.ofTotalSeconds(330 * 60) }
             val r1 = repo.startSyncRun("chat-priya")
             repo.completeSyncRun(r1, "2026-09-30T09:02:00", "p2", 3, 2, 1)
+            PhoneZone.provider = { null }
             val r2 = repo.startSyncRun("chat-vikram")
             repo.failSyncRun(r2, "placeholder failure")
             repo.insertMessageHashes(
@@ -56,6 +61,7 @@ object MigrationBundleFixture {
                 zipTimeMillis = 1_790_000_000_000L,
             )
         } finally {
+            PhoneZone.provider = zoneBefore
             root.deleteRecursively()
         }
     }

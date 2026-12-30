@@ -768,7 +768,13 @@ private fun mergeRows(src: StateDb, dst: StateDb, now: LocalDateTime): MergeCoun
     val runChats = HashMap<Long, String>()
     val droppedRuns = HashSet<Long>()
     var runsAdded = 0
-    for (row in src.query("SELECT run_id, $runCols, messages_cutoff, stopped FROM sync_runs")) {
+    // BUG-49: a ledger of an earlier version has no offset column; its offsets are "not known".
+    val offsetColumn = if (src.query("SELECT name FROM pragma_table_info('sync_runs') WHERE name = 'utc_offset_min'").isEmpty()) {
+        "NULL AS utc_offset_min"
+    } else {
+        "utc_offset_min"
+    }
+    for (row in src.query("SELECT run_id, $runCols, messages_cutoff, stopped, $offsetColumn FROM sync_runs")) {
         val oldId = historyLong(row["run_id"])
         // A run whose own chat id is damaged takes the chat its fingerprints name.
         val runChat = known(row["chat_id"])
@@ -792,9 +798,11 @@ private fun mergeRows(src: StateDb, dst: StateDb, now: LocalDateTime): MergeCoun
             val cutoff = historyLong(row["messages_cutoff"])
             // BUG-15: the stopped flag travels too (a bundle from 2.2.0 gets 0 from initDb).
             val stopped = historyLong(row["stopped"])
+            // BUG-49: the offset travels too. A value that cannot be one is "not known", not a damaged entry.
+            val offset = storedUtcOffset(row["utc_offset_min"])
             dst.exec(
-                "INSERT INTO sync_runs ($runCols, messages_cutoff, stopped) VALUES (${placeholders(RUN_COLUMNS.size + 2)})",
-                key + cutoff + stopped,
+                "INSERT INTO sync_runs ($runCols, messages_cutoff, stopped, utc_offset_min) VALUES (${placeholders(RUN_COLUMNS.size + 3)})",
+                key + cutoff + stopped + offset,
             )
             local = dst.lastInsertRowId()
             runsAdded++

@@ -1312,7 +1312,7 @@ fun ChatMailApp(
             title = { Text(GAP_DIALOG_TITLE) },
             text = {
                 Column {
-                    Text("\"$gName\" has older messages in its export that were never added to your mailbox.")
+                    Text("\"$gName\" has messages in its export that the app has not added to your mailbox.")
                     Spacer(Modifier.height(12.dp))
                     Text("$GAP_BEFORE_LABEL: $gBefore")
                     Text("$GAP_BETWEEN_LABEL: $gBetween")

@@ -196,7 +196,7 @@ internal val PRIVACY_POLICY: List<Pair<String, List<String>>> = listOf(
             "storage, encrypted with a key tied to that device (the Android Keystore). It is never transmitted anywhere except to the IMAP " +
             "server you named, and never written to a log line or an error message.",
         "\u2022 Limited local footprint. Apart from your settings, the app keeps a small " +
-            "on-device database (chat names, the people in each chat, sync history and " +
+            "on-device database (chat names, the people in each chat, sync history with the phone's GMT offset at each sync, and " +
             "message hashes), used to carry each chat on where it left off without sending " +
             "the same message twice, and it keeps your export file only until its sync is " +
             "finished and nothing about it is still open (see Data retention and deletion " +

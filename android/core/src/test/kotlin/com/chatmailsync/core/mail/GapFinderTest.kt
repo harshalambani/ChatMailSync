@@ -154,8 +154,8 @@ class GapFinderTest {
         val r = find(shifted, rows(filed), baselineOf(filed))
         assertTrue(r.shiftsMinutes.isEmpty())
         assertTrue(certain(r).isEmpty())
-        assertEquals(1, r.gaps.size)
-        assertEquals(GapKind.MAYBE, r.gaps[0].kind)
+        assertEquals(2, r.gaps.size)
+        assertTrue(r.gaps.all { it.kind == GapKind.MAYBE })
     }
 
     @Test
