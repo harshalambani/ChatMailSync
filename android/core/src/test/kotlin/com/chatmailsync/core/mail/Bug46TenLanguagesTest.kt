@@ -100,8 +100,7 @@ class Bug46TenLanguagesTest {
         Kind.DELETED -> s.deleted
     }
 
-    private fun text(s: Style, messages: List<M>, media: Boolean = true) =
-        messages.joinToString("") { s.line(it.at, "${it.who}: ${body(s, it, media)}") + "\n" }
+    private fun text(s: Style, messages: List<M>, media: Boolean = true) = messages.joinToString("") { s.line(it.at, "${it.who}: ${body(s, it, media)}") + "\n" }
 
     private fun zip(dir: File, outer: String, inner: String, chat: String, media: List<String>): File = File(dir, "$outer.zip").also { f ->
         ZipOutputStream(f.outputStream()).use { z ->
@@ -428,8 +427,13 @@ class Bug46TenLanguagesTest {
                 }
             }
             pushChunks(
-                transport = t, displayName = rohan, chunks = listOf(messages), labelId = "Folder",
-                sleeper = { }, pendingUploads = e.repo, pendingChatId = info.chatId,
+                transport = t,
+                displayName = rohan,
+                chunks = listOf(messages),
+                labelId = "Folder",
+                sleeper = { },
+                pendingUploads = e.repo,
+                pendingChatId = info.chatId,
                 onChunk = { _, _, _, _, ms -> delivered += ms },
             )
             assertEquals(s.code, 0, appends)
@@ -545,8 +549,11 @@ class Bug46TenLanguagesTest {
         val word = tamil.attached.trim()
         val bodies = listOf("the form is $word", "IMG-1.jpg $word", "notes $word")
         val f = zip(
-            tmp.newFolder(), tamil.fileName(), tamil.fileName(),
-            bodies.joinToString("") { tamil.line(day1, "$meera: $it") + "\n" }, listOf("IMG-1.jpg", "notes"),
+            tmp.newFolder(),
+            tamil.fileName(),
+            tamil.fileName(),
+            bodies.joinToString("") { tamil.line(day1, "$meera: $it") + "\n" },
+            listOf("IMG-1.jpg", "notes"),
         )
         val got = read(f).messages
         assertEquals(bodies[0], got[0].body)

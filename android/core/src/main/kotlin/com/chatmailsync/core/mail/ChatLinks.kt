@@ -130,10 +130,10 @@ internal fun matchedOldHashes(
     return out
 }
 
-/** Every open question for the exports waiting in [inboxDir]. Read-only: nothing is written. */
 /** A message of an export and the wording it was found under. */
 internal class Matched(val message: ParsedMessage, val body: String, val occurrence: Int)
 
+/** Every open question for the exports waiting in [inboxDir]. Read-only: nothing is written. */
 fun scanLinkProposals(repo: StateRepository, inboxDir: File): List<LinkProposal> {
     val out = ArrayList<LinkProposal>()
     for (file in listInboxFiles(inboxDir)) {
