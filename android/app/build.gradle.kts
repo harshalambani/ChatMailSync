@@ -215,6 +215,10 @@ android.sourceSets.getByName("androidTest").kotlin.srcDir(qa01SharedDir)
 android.sourceSets.getByName("androidTest").resources.srcDir(rootProject.projectDir.resolve("core/src/test/resources"))
 tasks.matching { it.name.startsWith("compileDebugAndroidTest") && it.name.endsWith("Kotlin") }
     .configureEach { dependsOn(syncQa01CoreTests) }
+// QA-15: lint reads the androidTest sources, this folder among them, so in a call that also copies it the order
+// has to be said. mustRunAfter, not dependsOn: lint on its own copies nothing, as before.
+tasks.matching { it.name.startsWith("lint") || it.name.endsWith("LintModel") }
+    .configureEach { mustRunAfter(syncQa01CoreTests) }
 
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
