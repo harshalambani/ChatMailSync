@@ -152,7 +152,7 @@ internal val FAQ = listOf(
         "result say how many photos or files are not " +
         "linked to a message. Set WhatsApp to English, " +
         "export again with \"Include media\" and sync. In \"Add missing messages?\" tick the box " +
-        "\"Also add N that may already be filed with different wording\" and tap \"Add them\"; their " +
+        "\"Also add N that may already be filed\" and tap \"Add them\"; their " +
         "text may then be in the mailbox twice. A message that is already filed is never sent again: " +
         "if its photo was missing in that export, only \"Reset (forget sync history)\" on that chat " +
         "brings it. It tells you to delete that chat's mail from your mailbox first; without that, " +
@@ -393,7 +393,7 @@ internal val FAQ = listOf(
     "Two different chats ended up in one mailbox folder. Why, and what can I do?" to
         "Versions up to 3.0.9 told chats apart only by the Latin letters and digits in their names. Two chats whose names differ only in an emoji, in letters of another script such as Hindi, or in a year in brackets such as (2024), were taken for one chat. Newer versions keep them apart. Only a short number at the end, such as (1) or (12), is still read as a second copy of the same file, so two chats that differ only in that are filed together: give one of them another name in WhatsApp before you export it. If an export could be a renamed chat, the app asks \"Is this the same chat?\". Chats that were already filed together stay together. To separate them, open that chat, use Reset, clear its old mailbox folder as the app asks, and share a fresh export of each chat.",
     "A chat asks \"Add missing messages?\". What is that?" to
-        "New messages in an export always go out as usual. But an export can also hold older messages the app never filed: ones from before the archive starts, or gaps in between (for example when the first export was made without media). The app cannot delete mail, so it never adds those by itself. Photos and files from an export in another language can be among them: earlier versions filed such a message without its photo, and adding it files it a second time, now with the photo. It asks once per chat, \"Add missing messages?\", and shows two counts, \"Before the archive starts\" and \"Missing in between\". If some messages may already be filed under different wording, an unticked box \"Also add N that may already be filed with different wording\" appears; tick it only if you accept possible duplicates. \"Add them\" adds the counted messages (and the boxed ones only if ticked). While both counts are 0 and the box is not ticked, \"Add them\" is greyed out. \"No, skip\" leaves them out for good and the app does not ask again. \"Ask me later\", or the Back button, stores nothing and keeps the export waiting; Home marks it \"Waiting for your answer\" with an \"Answer now\" button, and a background check posts a notification titled \"A chat is waiting for your answer\". Tapping outside the box does nothing. Messages before your cutoff date are never counted. Nothing older is sent before you answer. To change your mind after \"No, skip\", open the chat and tap \"Ask again\" beside \"Skipped older messages: N\". The app asks again at once if that export is still in the queue, and otherwise the next time it meets those messages. That button is off while a sync is running.",
+        "New messages in an export go out as usual, unless one may already be filed (see below). But an export can also hold older messages the app never filed: ones from before the archive starts, or gaps in between (for example when the first export was made without media). The app cannot delete mail, so it never adds those by itself. Photos and files from an export in another language can be among them: earlier versions filed such a message without its photo, and adding it files it a second time, now with the photo. It asks once per chat, \"Add missing messages?\", and shows two counts, \"Before the archive starts\" and \"Missing in between\". If some messages may already be filed, for example with different wording or at another time after a time zone change, an unticked box \"Also add N that may already be filed\" appears; tick it only if you accept possible duplicates. \"Add them\" adds the counted messages (and the boxed ones only if ticked). While both counts are 0 and the box is not ticked, \"Add them\" is greyed out. \"No, skip\" leaves them out for good and the app does not ask again. \"Ask me later\", or the Back button, stores nothing and keeps the export waiting; Home marks it \"Waiting for your answer\" with an \"Answer now\" button, and a background check posts a notification titled \"A chat is waiting for your answer\". Tapping outside the box does nothing. Messages before your cutoff date are never counted. Nothing older is sent before you answer. To change your mind after \"No, skip\", open the chat and tap \"Ask again\" beside \"Skipped messages: N\". The app asks again at once if that export is still in the queue, and otherwise the next time it meets those messages. That button is off while a sync is running.",
     "What does \"Cancel sync\" do?" to
         "On the sync progress screen, \"Cancel sync\" asks the app to stop. It stops between " +
         "emails, so the one being sent finishes first. Whatever has already reached your mailbox " +
@@ -454,10 +454,11 @@ internal val FAQ = listOf(
         "Android 11 or newer, on a 64-bit ARM phone, which covers nearly every current phone. " +
         "Phones on Android 7 to 10 stay on version 2.2.0.",
     "The times on some messages look off." to
-        "WhatsApp exports don't include a timezone — the app assumes the exporting phone's local " +
-        "clock. If you export from a different timezone than the chat was recorded in, or the " +
-        "phone's timezone changed between exports, times may shift. That's a limitation of the " +
-        "export format, not a bug in the app.",
+        "WhatsApp exports don't include a time zone, and WhatsApp writes every time in the phone's " +
+        "present time zone. So after the phone's time zone changes, times in a new export can appear " +
+        "shifted, also for old messages. That's a limitation of the export format, not a bug in the " +
+        "app. The app recognises messages it already filed under the old time, and asks you when it " +
+        "is not sure.",
     "Can I keep a copy of my chat list?" to
         "Yes — export the chat list as a CSV from the chats screen and share or save it wherever " +
         "you like. It lists every chat the app knows about with its last run and status.",

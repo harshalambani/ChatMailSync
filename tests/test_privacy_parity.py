@@ -472,7 +472,7 @@ TABLE_PHRASES = {
     "link_declines": "which chats are the same or are not",
     "pending_uploads": "that email's message-id",
     "pending_messages": "a one-way hash of each message in it",
-    "gap_answers": "a one-way hash of each older message you chose to add or to skip",
+    "gap_answers": "a one-way hash of each message you chose to add or to skip",
     "imported_bundles": "which backup files were restored on this phone",
 }
 SETTING_PHRASES = {

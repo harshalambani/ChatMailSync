@@ -79,6 +79,7 @@ class StateRepository(
                 messages_skipped INTEGER NOT NULL DEFAULT 0,
                 messages_cutoff  INTEGER NOT NULL DEFAULT 0,
                 stopped          INTEGER NOT NULL DEFAULT 0,
+                utc_offset_min   INTEGER,
                 error_message    TEXT,
                 started_at       TEXT    NOT NULL,
                 completed_at     TEXT
@@ -282,6 +283,12 @@ class StateRepository(
                 // column already exists
             }
             if (stoppedColumnAdded) backfillStoppedRuns(db)
+            // BUG-49: the phone's GMT offset when the run started, in minutes; NULL when not known.
+            try {
+                db.exec("ALTER TABLE sync_runs ADD COLUMN utc_offset_min INTEGER")
+            } catch (e: StateDbException) {
+                // column already exists
+            }
 
             val version = db.userVersion()
             if (version < 1) {
@@ -609,9 +616,13 @@ class StateRepository(
 
     fun startSyncRun(chatId: String, trigger: String = "manual"): Long =
         withDb { db ->
+            val startedAt = clock()
+            val zone = PhoneZone.current()
+            // BUG-49: the offset only, never the zone's name.
+            val offset = if (zone == null) null else StoredTime.parse(startedAt.take(19))?.let { offsetMinutes(zone, it) }
             db.exec(
-                "INSERT INTO sync_runs (chat_id, status, trigger, started_at) VALUES (?, 'pending', ?, ?)",
-                listOf(chatId, trigger, clock()),
+                "INSERT INTO sync_runs (chat_id, status, trigger, started_at, utc_offset_min) VALUES (?, 'pending', ?, ?, ?)",
+                listOf(chatId, trigger, startedAt, offset),
             )
             db.lastInsertRowId()
         }
@@ -841,6 +852,10 @@ class StateRepository(
         val runId: Long? = null,
         /** BUG-35: when that run ended (completed_at, else started_at); "" when unusable (see [StoredTime]). */
         val runEnd: String = "",
+        /** BUG-49: the phone's GMT offset in minutes when that run started (null when not known). */
+        val utcOffsetMin: Int? = null,
+        /** BUG-49: when that run started; "" when unusable. */
+        val runStart: String = "",
     )
 
     /**
@@ -853,7 +868,7 @@ class StateRepository(
             .firstOrNull()?.get("value") as? String
         db.query(
             "SELECT h.hash AS hash, h.message_ts AS ts, h.run_id AS run_id, r.started_at AS started_at, " +
-                "r.completed_at AS completed_at FROM message_hashes h " +
+                "r.completed_at AS completed_at, r.utc_offset_min AS utc_offset_min FROM message_hashes h " +
                 "LEFT JOIN sync_runs r ON r.run_id = h.run_id WHERE h.chat_id = ?",
             listOf(chatId),
         ).mapNotNull {
@@ -864,7 +879,8 @@ class StateRepository(
             // SEC-30: an unusable time (empty, short, not text) is kept as "" so the row still accounts for its fingerprint.
             val ts = it["ts"].let { v -> if (StoredTime.isUsable(v)) v as String else "" }
             val ended = (it["completed_at"] as? String)?.takeIf { v -> StoredTime.isUsable(v) } ?: started ?: ""
-            ArchivedRow(hash, ts, since == null || started == null || started < since, (it["run_id"] as? Number)?.toLong(), ended)
+            val offset = storedUtcOffset(it["utc_offset_min"])
+            ArchivedRow(hash, ts, since == null || started == null || started < since, (it["run_id"] as? Number)?.toLong(), ended, offset, started ?: "")
         }
     }
 

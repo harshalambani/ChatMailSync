@@ -379,20 +379,27 @@ class SyncManager(
         answers: Map<String, String> = effectiveGapAnswers(repo, chatId, all, misread),
         oldWording: OldWordingResult = oldWordingOf(repo, chatId, all, emptyList(), misread),
         placeholders: PlaceholderResult = placeholdersFor(chatId, all, misread, oldWording = oldWording),
+        clock: ClockShiftResult = clockFor(chatId, all, lastSyncedTs, misread, placeholders, oldWording),
     ): FilterResult = filterMessages(
         repo,
         all,
         chatId,
         // BUG-35: a mark that is the time of a misread row is a wrong date; the export's newest right time stands in.
-        correctedMarkOf(lastSyncedTs, misread, placeholders),
+        // BUG-49: after a time zone change the mark is read on this export's clock.
+        clock.mark,
         cutoffDate,
         exactMarkIsSkipped = repo.hasAliases(chatId),
         atMarkIsFiled = filedUnderOldFingerprint(chatId, all),
         approvedGaps = approvedGaps,
         filedAsMisread = either(
-            filedUnderAnotherReading(all, misread, placeholders),
-            // BUG-46: filed under the old wording, or a photo that waits for its answer.
-            oldWording.asPredicate(all, approvedGaps),
+            either(
+                filedUnderAnotherReading(all, misread, placeholders),
+                // BUG-46: filed under the old wording, or a photo that waits for its answer.
+                oldWording.asPredicate(all, approvedGaps),
+            ),
+            // BUG-49: filed under another clock, or in doubt and waiting for its answer. Without gap detection (only
+            // tests; the app passes true) nobody can be asked, so a doubtful message is sent.
+            clock.asPredicate(all, approvedGaps, holdDoubts = detectGaps),
         ),
         skipAnswers = answers.filterValues { it == StateRepository.GAP_SKIP }.keys,
     )
@@ -412,8 +419,24 @@ class SyncManager(
     /** The mark [rawMark] as this export is judged by it, worked out on the archive as it is now. */
     private fun presentMark(chatId: String, all: List<ParsedMessage>, rawMark: String?): String? {
         val misread = misreadFor(chatId, all)
-        return correctedMarkOf(rawMark, misread, placeholdersFor(chatId, all, misread))
+        val oldWording = oldWordingOf(repo, chatId, all, emptyList(), misread)
+        return clockFor(chatId, all, rawMark, misread, placeholdersFor(chatId, all, misread, oldWording = oldWording), oldWording).mark
     }
+
+    /** BUG-49: which messages of [all] are filed under another clock, and the mark on this export's clock. */
+    private fun clockFor(
+        chatId: String,
+        all: List<ParsedMessage>,
+        rawMark: String?,
+        misread: MisreadResult,
+        placeholders: PlaceholderResult,
+        oldWording: OldWordingResult,
+        rows: List<StateRepository.ArchivedRow>? = null,
+    ): ClockShiftResult = clockShiftFor(
+        repo, chatId, all, rawMark, cutoffDate,
+        rows ?: if (chatId == LEGACY_CHAT_ID) emptyList() else repo.archivedRows(chatId),
+        misread, placeholders, oldWording,
+    )
 
     /** BUG-36: which photos of [all] are filed under another reading. Nothing is read when no message could be one. */
     internal fun placeholdersFor(
@@ -444,17 +467,18 @@ class SyncManager(
         val misread = misreadFor(chatId, all, rows)
         val oldWording = oldWordingOf(repo, chatId, all, read.oldNotes, misread, rows)
         val placeholders = placeholdersFor(chatId, all, misread, rows, oldWording)
-        // BUG-46: a held photo is asked about also when the chat has no mark yet.
-        val report = if (detectGaps && (!lastSyncedTs.isNullOrEmpty() || oldWording.hasHeld)) {
-            gapReportFor(repo, chatId, all, cutoffDate, rows, misread, placeholders, read.noteTimes, read.oldNotes, oldWording)
+        val clock = clockFor(chatId, all, lastSyncedTs, misread, placeholders, oldWording, rows)
+        // BUG-46: a held photo is asked about also when the chat has no mark yet. BUG-49: so is a doubt.
+        val report = if (detectGaps && (!lastSyncedTs.isNullOrEmpty() || oldWording.hasHeld || clock.hasDoubt)) {
+            gapReportFor(repo, chatId, all, cutoffDate, rows, misread, placeholders, read.noteTimes, read.oldNotes, oldWording, clock)
         } else {
             GapReport.EMPTY
         }
         val approved = if (report.open.isEmpty()) report.approved.map { it.hash }.toSet() else emptySet()
-        val f = filterFor(chatId, all, lastSyncedTs, approved, misread, oldWording = oldWording, placeholders = placeholders)
+        val f = filterFor(chatId, all, lastSyncedTs, approved, misread, oldWording = oldWording, placeholders = placeholders, clock = clock)
         // UX-21: GapReport.EMPTY (the same object) is what the finder returns when it did not look, or was not asked.
         val unexplained = if (report === GapReport.EMPTY) f.passedByTime else 0
-        val mark = correctedMarkOf(lastSyncedTs, misread, placeholders)
+        val mark = clock.mark
         return Planned(chatId, all, f.newMessages, f.skipped, f.cutoff, report.open.size, read.unreadable, mark, unexplained, read.badDates)
     }
 

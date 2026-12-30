@@ -24,6 +24,36 @@ internal fun baselineTsFor(repo: StateRepository, chatId: String): String? {
 }
 
 /**
+ * BUG-49: [findClockShift] with this chat's sender labels and cutoff read from [repo]. [rawMark] is the chat's mark as
+ * stored; the BUG-35 and BUG-36 corrections are applied first. The one call, for the plan, recovery and the question.
+ */
+internal fun clockShiftFor(
+    repo: StateRepository,
+    chatId: String,
+    messages: List<ParsedMessage>,
+    rawMark: String?,
+    appCutoff: String?,
+    rows: List<StateRepository.ArchivedRow>,
+    misread: MisreadResult,
+    placeholders: PlaceholderResult,
+    oldWording: OldWordingResult,
+): ClockShiftResult {
+    val mark = rawMark?.let { correctedMarkOf(it, misread, placeholders) }
+    if (chatId == LEGACY_CHAT_ID || rows.isEmpty()) return ClockShiftResult.none(mark)
+    return findClockShift(
+        chatId = chatId,
+        messages = messages,
+        rows = rows,
+        labels = repo.listChatSenders(chatId).map { it.sender },
+        mark = mark,
+        cutoff = effectiveCutoff(repo, chatId, appCutoff),
+        misread = misread,
+        placeholders = placeholders,
+        oldWording = oldWording,
+    )
+}
+
+/**
  * The gaps of [messages] (one export of [chatId], parsed under that chat's id): what [findGaps] decides,
  * with this chat's archived rows, sender labels, mark, cutoff and stored answers read from [repo].
  * Empty for [LEGACY_CHAT_ID], a chat with nothing archived, or a chat with no mark yet.
@@ -39,6 +69,7 @@ internal fun gapReportFor(
     noteTimes: List<String> = emptyList(),
     oldNotes: List<DroppedNote> = emptyList(),
     knownOld: OldWordingResult? = null,
+    knownClock: ClockShiftResult? = null,
 ): GapReport {
     if (chatId == LEGACY_CHAT_ID) return GapReport.EMPTY
     val rawBaseline = baselineTsFor(repo, chatId)
@@ -49,8 +80,9 @@ internal fun gapReportFor(
     val old = knownOld ?: oldWordingOf(repo, chatId, messages, oldNotes, misread, rows)
     val placeholders = knownPlaceholders ?: findPlaceholderMessages(chatId, messages, rows, misread, old)
     val baseline = rawBaseline?.let { correctedMarkOf(it, misread, placeholders) }
-    // BUG-46: a held photo needs no mark: a first run that stopped partway leaves rows without one.
-    if (baseline == null && !old.hasHeld) return GapReport.EMPTY
+    val clock = knownClock ?: clockShiftFor(repo, chatId, messages, rawBaseline, appCutoff, rows, misread, placeholders, old)
+    // BUG-46: a held photo needs no mark: a first run that stopped partway leaves rows without one. BUG-49: so does a doubt.
+    if (baseline == null && !old.hasHeld && !clock.hasDoubt) return GapReport.EMPTY
     return findGaps(
         chatId = chatId,
         messages = messages,
@@ -63,6 +95,7 @@ internal fun gapReportFor(
         placeholders = placeholders,
         noteTimes = noteTimes,
         oldWording = old,
+        clock = clock,
     )
 }
 

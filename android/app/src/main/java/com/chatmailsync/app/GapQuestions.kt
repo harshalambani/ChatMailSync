@@ -15,8 +15,8 @@ internal const val GAP_BUTTON_SKIP = "No, skip"
 internal const val GAP_BUTTON_LATER = "Ask me later"
 internal const val GAP_BUTTON_ADD = "Add them"
 
-/** Shown on the Chat page when older messages were left out. */
-internal fun skippedGapsLabel(n: Int): String = "Skipped older messages: $n"
+/** Shown on the Chat page when messages were left out. */
+internal fun skippedGapsLabel(n: Int): String = "Skipped messages: $n"
 internal const val GAP_UNDO_TEXT = "Ask again"
 
 /** "Ask again" also ends this chat's "Ask me later", and no other chat's. */
@@ -36,7 +36,7 @@ internal fun askGapsAgain(clear: () -> Map<String, Any?>, recount: () -> Unit, a
 internal const val GAP_ANSWER_FAILED_TEXT = "Couldn't save your answer. Please try again."
 
 /** The "a chat is waiting" notice for an export kept for this question (a background check). */
-internal const val GAP_NOTICE_TEXT = "Open Chat Mail Sync to choose whether to add older messages it never filed."
+internal const val GAP_NOTICE_TEXT = "Open Chat Mail Sync to choose whether to add messages it has not filed."
 
 /** Both kinds of question are waiting. */
 internal const val HELD_AND_GAP_NOTICE_TEXT = "Open Chat Mail Sync to answer the questions waiting for you."
@@ -62,7 +62,7 @@ internal fun pickOpenGapQuestion(questions: List<Map<String, Any?>>, snoozed: Se
 /** The unticked box is only offered when something may already be filed. */
 internal fun showMaybeBox(q: Map<String, Any?>): Boolean = gapCount(q, "maybe") > 0
 
-internal fun maybeBoxLabel(n: Int): String = "Also add $n that may already be filed with different wording"
+internal fun maybeBoxLabel(n: Int): String = "Also add $n that may already be filed"
 
 /** Queued file names that hold an open gap question (the Home row says "Waiting for your answer"). */
 internal fun gapWaitingFiles(questions: List<Map<String, Any?>>): Set<String> = questions.flatMap { q -> (q["file_names"] as? List<*>).orEmpty().mapNotNull { (it as? String)?.let { n -> File(n).name } } }.toSet()

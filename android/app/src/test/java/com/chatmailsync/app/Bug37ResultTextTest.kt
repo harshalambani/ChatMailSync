@@ -90,7 +90,7 @@ class Bug37ResultTextTest {
             assertTrue(t.contains("not supported"))
             assertTrue(t.contains("Add missing messages?"))
             assertTrue(t.contains("Add them"))
-            assertTrue(t.contains("Also add N that may already be filed with different wording"))
+            assertTrue(t.contains("Also add N that may already be filed"))
             assertTrue(t.contains("Reset (forget sync history)"))
             assertTrue(t.contains("reads as zero messages"))
             assertTrue(t.contains("<Media omitted>"))

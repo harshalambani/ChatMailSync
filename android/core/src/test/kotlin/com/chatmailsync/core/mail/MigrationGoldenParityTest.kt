@@ -65,6 +65,12 @@ class MigrationGoldenParityTest {
     private fun expectedDump(m: Any?): Map<String, List<String>> =
         (m as Map<String, List<Any?>>).mapValues { (_, rows) -> rows.map(::canon).sorted() }
 
+    /** BUG-49: Python's rows know no GMT offset, so a restored run must hold none: expected as null, never stripped. */
+    @Suppress("UNCHECKED_CAST")
+    private fun withNoOffset(m: Any?): Map<String, List<Any?>> = (m as Map<String, List<Any?>>).mapValues { (table, rows) ->
+        if (table == "sync_runs") rows.map { (it as Map<String, Any?>) + ("utc_offset_min" to null) } else rows
+    }
+
     @Test
     fun `Kotlin export of the source ledger matches Python's manifest, settings and rows`() {
         val root = tmp.newFolder()
@@ -127,7 +133,7 @@ class MigrationGoldenParityTest {
             assertEquals("$name settings", canon(first["settings"]), canon(got.settings))
             assertEquals("$name manifest", canon(first["manifest"]), canon(got.manifest))
             assertEquals("$name created_at", first["created_at"], got.createdAt)
-            assertEquals("$name rows", expectedDump(case["dump_after_first"]), dumpRoot(db))
+            assertEquals("$name rows", expectedDump(withNoOffset(case["dump_after_first"])), dumpRoot(db))
 
             @Suppress("UNCHECKED_CAST")
             val second = case["second"] as Map<String, Any?>
@@ -138,7 +144,7 @@ class MigrationGoldenParityTest {
             assertEquals("$name second runs", (second["runs_added"] as Long).toInt(), again.runsAdded)
             assertEquals("$name second settings", canon(second["settings"]), canon(again.settings))
             assertEquals("$name unchanged", true, case["dump_unchanged_by_second"])
-            assertEquals("$name rows after second", expectedDump(case["dump_after_first"]), dumpRoot(db))
+            assertEquals("$name rows after second", expectedDump(withNoOffset(case["dump_after_first"])), dumpRoot(db))
         }
     }
 
@@ -181,7 +187,7 @@ class MigrationGoldenParityTest {
             return dumpBundleJson(m)
         }
         @Suppress("UNCHECKED_CAST")
-        val expected = (case["dump_after_first"] as Map<String, List<Any?>>).mapValues { (_, rows) -> rows.map(::mask).sorted() }
+        val expected = withNoOffset(case["dump_after_first"]).mapValues { (_, rows) -> rows.map(::mask).sorted() }
         val actual = linkedMapOf<String, List<String>>()
         var cutoffs = emptyList<Any?>()
         openDb(db).use { d ->
