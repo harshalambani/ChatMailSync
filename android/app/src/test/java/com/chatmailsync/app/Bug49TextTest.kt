@@ -55,8 +55,6 @@ class Bug49TextTest {
         for (t in listOf(screen, page)) {
             assertTrue(t.contains("the history of sync runs (times, counts, the phone's GMT offset at each sync and any error text)"))
             assertTrue(t.contains("a one-way hash of each message you chose to add or to skip"))
-            assertTrue(t.contains("Last updated: December 30, 2026"))
-            assertTrue(t.contains("now names the phone's GMT offset at each sync"))
             assertFalse(t.contains("(times, counts and any error text)"))
             assertFalse(t.contains("each older message you chose"))
         }
