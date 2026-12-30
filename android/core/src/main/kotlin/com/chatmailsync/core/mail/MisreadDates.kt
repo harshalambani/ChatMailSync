@@ -139,6 +139,13 @@ internal fun findMisreadMessages(
             val r1 = byHash[hasher.hash(m.chatId, iso, m.sender, m.body, 1)]
             if (r1?.legacy == true) row = r1
         }
+        // BUG-46: then the wordings of an older version, at the exchanged time too.
+        if (row == null) {
+            row = oldWordingsOf(m, withBare = m.attachmentFilename != null).firstNotNullOfOrNull { (body, occurrence) ->
+                byHash[hasher.hash(m.chatId, iso, m.sender, body, occurrence)]
+                    ?: byHash[hasher.hash(m.chatId, iso, m.sender, body, 1)]?.takeIf { occurrence >= 2 && it.legacy }
+            }
+        }
         if (row != null) candidates.add(Twin(i, row))
     }
     if (candidates.isEmpty()) return MisreadResult.EMPTY
@@ -157,6 +164,12 @@ internal fun findMisreadMessages(
         } else if (m.occurrence >= 2) {
             val h1 = hasher.hash(m.chatId, m.timestampIso, m.sender, m.body, 1)
             if (byHash[h1]?.legacy == true) ownFiled[i] = true
+        }
+        // BUG-46: a row at its own time under an old wording is its own row too.
+        for ((body, occurrence) in oldWordingsOf(m)) {
+            val old = hasher.hash(m.chatId, m.timestampIso, m.sender, body, occurrence)
+            ownSet.add(old)
+            if (byHash.containsKey(old)) ownFiled[i] = true
         }
     }
     val twins = candidates.filter { !ownFiled[it.index] && it.row.hash !in ownSet } // rule 2
@@ -258,8 +271,11 @@ internal fun matchedExchanged(
     for (m in messages) {
         val swapped = exchangedDayAndMonth(m.timestamp) ?: continue
         if (secondsOf(swapped) !in rowSecs) continue
-        val h = StateRepository.computeMessageHash(oldChatId, storedTimeText(swapped), m.sender, m.body, m.occurrence)
-        if (h in stored) out.putIfAbsent(h, m)
+        // The wording as read now, then (BUG-46) those of an older version.
+        val wordings = listOf(m.body to m.occurrence) + oldWordingsOf(m)
+        val h = wordings.map { (body, occurrence) -> StateRepository.computeMessageHash(oldChatId, storedTimeText(swapped), m.sender, body, occurrence) }
+            .firstOrNull { it in stored }
+        if (h != null) out.putIfAbsent(h, m)
     }
     return out
 }

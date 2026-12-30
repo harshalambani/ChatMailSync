@@ -50,12 +50,14 @@ private fun SyncManager.recoverRun(run: SyncRun, stats: SyncStats): Boolean {
     var unreadable = 0
     var badDates = false
     var noteTimes: List<String> = emptyList()
+    var oldNotes: List<DroppedNote> = emptyList()
     try {
         val read = readChat(sourceFile, chatId)
         allMessages = read.messages
         unreadable = read.unreadable
         badDates = read.badDates
         noteTimes = read.noteTimes
+        oldNotes = read.oldNotes
     } catch (exc: Exception) {
         repo.failSyncRun(runId, clean("parse error: ${exc.message.orEmpty()}"))
         stats.filesFailed += 1
@@ -75,6 +77,12 @@ private fun SyncManager.recoverRun(run: SyncRun, stats: SyncStats): Boolean {
     // as it is; the normal sync of the same pass follows and judges the whole export anew. A test run writes nothing.
     val misread = misreadFor(chatId, allMessages)
     if (misread.count > 0) {
+        if (!dryRun) repo.failSyncRun(runId, "closed: the rest of this export is sent by the next run")
+        return false
+    }
+
+    // BUG-46: the same for a run whose chat has rows under an old wording: the normal sync judges, and asks.
+    if (oldWordingOf(repo, chatId, allMessages, oldNotes, misread).hasRows) {
         if (!dryRun) repo.failSyncRun(runId, "closed: the rest of this export is sent by the next run")
         return false
     }
@@ -106,7 +114,7 @@ private fun SyncManager.recoverRun(run: SyncRun, stats: SyncStats): Boolean {
         )
         recordChatSendersFor(repo, chatId, allMessages, emptyList())
         stats.filesUnmatched += countUnmatchedFiles(sourceFile, allMessages) // BUG-37: counted before the export goes
-        finishRecoveredExport(sourceFile, chatId, allMessages, noteTimes, stats, unreadable)
+        finishRecoveredExport(sourceFile, chatId, allMessages, noteTimes, oldNotes, stats, unreadable)
         return true
     }
 
@@ -189,7 +197,7 @@ private fun SyncManager.recoverRun(run: SyncRun, stats: SyncStats): Boolean {
     // BUG-11: pushed counts were added per email; only the zero-count rows are ensured here.
     recordChatSendersFor(repo, chatId, allMessages, emptyList())
     stats.filesUnmatched += countUnmatchedFiles(sourceFile, allMessages) // BUG-37: counted before the export goes
-    finishRecoveredExport(sourceFile, chatId, allMessages, noteTimes, stats, unreadable)
+    finishRecoveredExport(sourceFile, chatId, allMessages, noteTimes, oldNotes, stats, unreadable)
     stats.messagesSynced += remaining.size
     return true
 }
@@ -203,10 +211,11 @@ private fun SyncManager.finishRecoveredExport(
     chatId: String,
     all: List<ParsedMessage>,
     noteTimes: List<String>,
+    oldNotes: List<DroppedNote>,
     stats: SyncStats,
     unreadable: Int = 0,
 ) {
-    val open = if (detectGaps) gapReportFor(repo, chatId, all, cutoffDate, noteTimes = noteTimes).open.size else 0
+    val open = if (detectGaps) gapReportFor(repo, chatId, all, cutoffDate, noteTimes = noteTimes, oldNotes = oldNotes).open.size else 0
     if (open > 0) {
         forgetPrescan(file)
         noteKeptForGaps(file, open, stats)

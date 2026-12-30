@@ -71,12 +71,13 @@ section 4) — nothing needs to leave the device.
 > are on the phone you can add as many as you like at once and sync them in one
 > run.
 
-Exports are read with their photos and files when WhatsApp is set to English,
-German, Portuguese (Brazil), Spanish (Mexico), Indonesian, Turkish, Arabic
-(Egypt), Gujarati, Telugu, Bengali, Chinese (simplified) or Japanese. With a
-language other than English, also set the phone to the 24-hour clock. In other
-languages the app may read the text but cannot link photos and files, and some it
-cannot read at all. English is the safe choice.
+Exports are read with their photos and files when WhatsApp is set to Arabic
+(Egypt), Bengali, Chinese (simplified), Dutch, English, French, German,
+Gujarati, Hindi, Indonesian, Italian, Japanese, Marathi, Polish, Portuguese
+(Brazil), Portuguese (Portugal), Russian, Spanish, Tamil, Telugu or Turkish.
+With a language other than English, also set the phone to the 24-hour clock. In
+other languages the app may read the text but cannot link photos and files, and
+some it cannot read at all. English is the safe choice.
 
 ### On Android
 
@@ -292,12 +293,14 @@ FAQ** screen carries the same questions in the same order.
 **A.** On your phone, open the chat → the three-dot menu → **More** → **Export
 chat**, then choose **Include media** or **Without media** (today's WhatsApp
 gives a `.zip` with either). Choose **Include media** if you want the chat's photos
-and files, and the text written under them. Exports are read with their photos and
-files when WhatsApp is set to English, German, Portuguese (Brazil), Spanish
-(Mexico), Indonesian, Turkish, Arabic (Egypt), Gujarati, Telugu, Bengali, Chinese
-(simplified) or Japanese. With a language other than English, also set the phone
-to the 24-hour clock. In other languages the app may read the text but cannot link
-photos and files, and some it cannot read at all. English is the safe choice.
+and files, and the text written under them. Exports are read with their photos
+and files when WhatsApp is set to Arabic (Egypt), Bengali, Chinese (simplified),
+Dutch, English, French, German, Gujarati, Hindi, Indonesian, Italian, Japanese,
+Marathi, Polish, Portuguese (Brazil), Portuguese (Portugal), Russian, Spanish,
+Tamil, Telugu or Turkish. With a language other than English, also set the phone
+to the 24-hour clock. In other languages the app may read the text but cannot
+link photos and files, and some it cannot read at all. English is the safe
+choice.
 Exports made on an iPhone are not supported. Section 3 has the longer version. One chat at a time — WhatsApp has no multi-select export — but the app
 itself will take as many exported files at once as you have.
 
@@ -452,6 +455,10 @@ A message that is already filed is never sent again. If its photo was missing in
 that export, only **Reset (forget sync history)** on that chat brings it: it tells
 you to delete that chat's mail from your mailbox first. If you skip the delete, you
 get a second copy of every message.
+
+Photos from an export in another language that an earlier version filed without
+them are offered in "Add missing messages?": see "A chat asks "Add missing
+messages?". What is that?".
 
 ---
 
@@ -795,7 +802,7 @@ first. The button is off while a sync is running.
 
 ### Q. A chat asks "Add missing messages?". What is that?
 
-**A.** New messages in an export always go out as usual. But an export can also hold older messages the app never filed: ones from before the archive starts, or gaps in between (for example when the first export was made without media). The app cannot delete mail, so it never adds those by itself. It asks once per chat, "Add missing messages?", and shows two counts, "Before the archive starts" and "Missing in between". If some messages may already be filed under different wording, an unticked box "Also add N that may already be filed with different wording" appears; tick it only if you accept possible duplicates. "Add them" adds the counted messages (and the boxed ones only if ticked). While both counts are 0 and the box is not ticked, "Add them" is greyed out. "No, skip" leaves them out for good and the app does not ask again. "Ask me later", or the Back button, stores nothing and keeps the export waiting; Home marks it "Waiting for your answer" with an "Answer now" button, and a background check posts a notification titled "A chat is waiting for your answer". Tapping outside the box does nothing. Messages before your cutoff date are never counted. Nothing older is sent before you answer. To change your mind after "No, skip", open the chat and tap "Ask again" beside "Skipped older messages: N". The app asks again at once if that export is still in the queue, and otherwise the next time it meets those messages. That button is off while a sync is running.
+**A.** New messages in an export always go out as usual. But an export can also hold older messages the app never filed: ones from before the archive starts, or gaps in between (for example when the first export was made without media). The app cannot delete mail, so it never adds those by itself. Photos and files from an export in another language can be among them: earlier versions filed such a message without its photo, and adding it files it a second time, now with the photo. It asks once per chat, "Add missing messages?", and shows two counts, "Before the archive starts" and "Missing in between". If some messages may already be filed under different wording, an unticked box "Also add N that may already be filed with different wording" appears; tick it only if you accept possible duplicates. "Add them" adds the counted messages (and the boxed ones only if ticked). While both counts are 0 and the box is not ticked, "Add them" is greyed out. "No, skip" leaves them out for good and the app does not ask again. "Ask me later", or the Back button, stores nothing and keeps the export waiting; Home marks it "Waiting for your answer" with an "Answer now" button, and a background check posts a notification titled "A chat is waiting for your answer". Tapping outside the box does nothing. Messages before your cutoff date are never counted. Nothing older is sent before you answer. To change your mind after "No, skip", open the chat and tap "Ask again" beside "Skipped older messages: N". The app asks again at once if that export is still in the queue, and otherwise the next time it meets those messages. That button is off while a sync is running.
 
 ### Q. What does "Cancel sync" do?
 

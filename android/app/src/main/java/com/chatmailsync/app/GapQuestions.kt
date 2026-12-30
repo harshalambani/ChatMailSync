@@ -41,6 +41,16 @@ internal const val GAP_NOTICE_TEXT = "Open Chat Mail Sync to choose whether to a
 /** Both kinds of question are waiting. */
 internal const val HELD_AND_GAP_NOTICE_TEXT = "Open Chat Mail Sync to answer the questions waiting for you."
 
+/**
+ * BUG-46: the line about the messages that are in the mailbox already, without their photo or file; null when there
+ * is none.
+ */
+internal fun withoutPhotoLine(n: Int): String? = when {
+    n <= 0 -> null
+    n == 1 -> "1 of these is already in your mailbox, but without its photo or file. If you add it, it is filed a second time, now with it."
+    else -> "$n of these are already in your mailbox, but without their photos or files. If you add them, they are filed a second time, now with them."
+}
+
 /** The "Ask me later" key of one chat's gap question. It shares the one saved snooze set with the "same chat?" pairs. */
 internal fun gapQuestionKey(q: Map<String, Any?>): String = "gap|${q["chat_id"]}"
 

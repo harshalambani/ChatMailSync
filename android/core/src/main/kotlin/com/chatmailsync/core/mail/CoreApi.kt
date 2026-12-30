@@ -293,7 +293,7 @@ class CoreApi(
             0
         } else {
             val lineRe = detected.lineRegex
-            val otherWords = isExtraStyle(detected.formatKey)
+            val words = wordsFor(detected.formatKey, file.nameWithoutExtension) { innerChatStem(file) }
             lines.count { raw ->
                 val m = lineRe.matcher(cleanText(raw))
                 if (!(m.lookingAt() && m.matches())) return@count false
@@ -301,7 +301,7 @@ class CoreApi(
                 val sep = content.indexOf(": ")
                 if (sep < 0) return@count false
                 val body = content.substring(sep + 2)
-                isMediaOmittedBody(if (otherWords) englishFirstLine(body) else body)
+                isMediaOmittedBody(if (words.isEmpty()) body else englishFirstLine(body, words))
             }
         }
     } catch (_: Exception) {
@@ -844,6 +844,7 @@ class CoreApi(
                 "between" to it.between,
                 "maybe" to it.maybe,
                 "file_names" to it.fileNames,
+                "without_photo" to it.withoutPhoto,
             )
         }
     }

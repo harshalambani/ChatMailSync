@@ -85,6 +85,8 @@ class Gap(
     val hash: String,
     val kind: GapKind,
     val answer: String?,
+    /** BUG-46: already in the mailbox under its old wording, without this photo or file. */
+    val withoutPhoto: Boolean = false,
 )
 
 class GapReport(
@@ -246,8 +248,11 @@ internal fun findGaps(
     placeholders: PlaceholderResult = PlaceholderResult.EMPTY,
     /** UX-22: the times of the export's left-out and deleted lines ([ChatRead.noteTimes]). */
     noteTimes: List<String> = emptyList(),
+    oldWording: OldWordingResult = OldWordingResult.EMPTY,
 ): GapReport {
-    if (chatId == LEGACY_CHAT_ID || rows.isEmpty() || messages.isEmpty() || baseline.isNullOrEmpty()) return GapReport.EMPTY
+    if (chatId == LEGACY_CHAT_ID || rows.isEmpty() || messages.isEmpty()) return GapReport.EMPTY
+    // BUG-46: a held photo is asked about wherever it stands, also when there is no mark.
+    if (baseline.isNullOrEmpty() && !oldWording.hasHeld) return GapReport.EMPTY
 
     val hasher = FastHasher()
     val byHash = HashMap<String, StateRepository.ArchivedRow>(rows.size * 2)
@@ -285,6 +290,10 @@ internal fun findGaps(
         }
     }
 
+    // a2b. BUG-46: a text filed under its old wording is filed. Every old-wording row is accounted for, a held photo's too.
+    for (row in oldWording.rows) leftover.remove(row)
+    for (i in 0 until n) if (oldWording.isFiled(i)) filed[i] = true
+
     // a3. BUG-36: a left-out photo whose caption row is in the archive is filed (d); the row of an attached photo's left-out form is
     // accounted for, and that photo stays a gap (e). Exact fingerprints and BUG-35's twins went first, so no row serves two messages.
     if (placeholders !== PlaceholderResult.EMPTY) {
@@ -300,10 +309,14 @@ internal fun findGaps(
     fun isCandidate(i: Int): Boolean {
         if (filed[i]) return false
         val ts = messages[i].timestampIso
-        if (ts >= baseline) return false
+        // BUG-46: a held photo is a candidate at and after the mark too.
+        if (!oldWording.isHeld(i) && (baseline.isNullOrEmpty() || ts >= baseline)) return false
         if (!cutoff.isNullOrEmpty() && ts < cutoff) return false
         return true
     }
+
+    // What the finder still has to explain: a held photo is explained, its row is known.
+    fun isUnexplained(i: Int): Boolean = isCandidate(i) && !oldWording.isHeld(i)
 
     // b. A renamed sender, against rows that are still unaccounted for.
     var renamed = 0
@@ -312,7 +325,7 @@ internal fun findGaps(
         val leftoverTs = HashSet<String>(leftover.size * 2)
         for (r in leftover.values) leftoverTs.add(r.ts)
         for (i in 0 until n) {
-            if (!isCandidate(i)) continue
+            if (!isUnexplained(i)) continue
             val m = messages[i]
             if (m.timestampIso !in leftoverTs) continue
             for (label in labelList) {
@@ -345,7 +358,7 @@ internal fun findGaps(
         val found = ArrayList<IntArray>()
         val foundHash = ArrayList<String>()
         for (i in 0 until n) {
-            if (!isCandidate(i)) continue
+            if (!isUnexplained(i)) continue
             val m = messages[i]
             val t = m.timestamp
             if (t.dayOfMonth > 12 || t.dayOfMonth == t.monthValue) continue
@@ -391,7 +404,7 @@ internal fun findGaps(
         val hits = arrayOfNulls<MutableList<Hit>>(n)
         val steps = GAP_SHIFT_MAX_MINUTES / GAP_SHIFT_STEP_MINUTES
         search@ for (i in 0 until n) {
-            if (filed[i]) continue
+            if (filed[i] || oldWording.isHeld(i)) continue
             val m = messages[i]
             val sec = m.timestamp.toEpochSecond(ZoneOffset.UTC)
             for (k in -steps..steps) {
@@ -448,8 +461,9 @@ internal fun findGaps(
     // becomes a gap: it only takes away doubt. It comes after c, so it takes no row that a shifted copy explains.
     // A row in the minute of a still-open message stays: that message may be the row's text, edited since.
     val openMinutes = HashSet<String>()
-    for (i in 0 until n) if (isCandidate(i)) openMinutes.add(messages[i].timestampIso.take(16))
-    accountForNotes(leftover, noteTimes, openMinutes)
+    for (i in 0 until n) if (isUnexplained(i)) openMinutes.add(messages[i].timestampIso.take(16))
+    // BUG-46: a note whose old row was found has had its row already.
+    accountForNotes(leftover, oldWording.noteTimesLeft(noteTimes), openMinutes)
 
     // d is the bookkeeping above: matched messages are filed. e and f classify what is left.
     var exportFirst = messages[0].timestampIso
@@ -540,7 +554,12 @@ internal fun findGaps(
             }
             filedKeys = set
         }
+        val held = oldWording.isHeld(i)
+        // A held message without a file is a caption: what is missing is its text, not a photo.
+        val withoutPhoto = held && m.attachmentFilename != null
         val kind = when {
+            // BUG-46: never "may already be filed": the old row says what the mailbox has, and it lacks this.
+            held -> if (ts < archiveFirst) GapKind.BEFORE else GapKind.BETWEEN
             i in swapMaybe -> GapKind.MAYBE
             unknownTimeLeft -> GapKind.MAYBE
             ts.take(16) in leftoverMinutes -> GapKind.MAYBE
@@ -552,7 +571,7 @@ internal fun findGaps(
             else -> GapKind.BETWEEN
         }
         val h = ownHash[i]!!
-        out.add(Gap(i, m, h, kind, answers[h]))
+        out.add(Gap(i, m, h, kind, answers[h], withoutPhoto))
     }
     return GapReport(
         out, archiveFirstOrNull, archiveLast, exportFirst, exportLast,

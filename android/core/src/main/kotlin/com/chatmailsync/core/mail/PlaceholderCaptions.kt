@@ -144,6 +144,7 @@ internal fun findPlaceholderMessages(
     messages: List<ParsedMessage>,
     rows: List<StateRepository.ArchivedRow>,
     misread: MisreadResult,
+    oldWording: OldWordingResult = OldWordingResult.EMPTY,
 ): PlaceholderResult {
     if (chatId == LEGACY_CHAT_ID || rows.isEmpty() || messages.isEmpty() || !anyPlaceholderCandidate(messages)) {
         return PlaceholderResult.EMPTY
@@ -166,6 +167,9 @@ internal fun findPlaceholderMessages(
     // Rows already accounted for, by exact fingerprints: BUG-35's twins first.
     val taken = HashSet<String>()
     for (i in 0 until n) if (misread.isMisread(i)) misread.rowOf(i)?.let { taken.add(it) }
+    // BUG-46: then the rows of the old wordings, and the messages they belong to are no candidates.
+    taken.addAll(oldWording.rows)
+    fun hasOldRow(i: Int) = oldWording.isFiled(i) || oldWording.isHeld(i)
 
     // e: the copy number of a left-out form is counted over the messages that read as that form, in file order.
     val captionRows = arrayOfNulls<String>(n)
@@ -181,7 +185,7 @@ internal fun findPlaceholderMessages(
         val key = m.chatId + "\u0000" + m.timestampIso + "\u0000" + m.sender + "\u0000" + form
         val occurrence = (formCount[key] ?: 0) + 1
         formCount[key] = occurrence
-        if (!attached || misread.isMisread(i) || ownFiled(m) != null) continue
+        if (!attached || misread.isMisread(i) || hasOldRow(i) || ownFiled(m) != null) continue
         var h = hasher.hash(m.chatId, m.timestampIso, m.sender, form, occurrence)
         if (!byHash.containsKey(h) && occurrence >= 2) {
             val h1 = hasher.hash(m.chatId, m.timestampIso, m.sender, form, 1)
@@ -197,7 +201,7 @@ internal fun findPlaceholderMessages(
     val candidates = ArrayList<Int>()
     for (i in 0 until n) {
         val m = messages[i]
-        if (!isLeftOutPhotoWithCaption(m) || misread.isMisread(i) || ownFiled(m) != null) continue
+        if (!isLeftOutPhotoWithCaption(m) || misread.isMisread(i) || hasOldRow(i) || ownFiled(m) != null) continue
         candidates.add(i)
     }
     val flags = BooleanArray(n)
