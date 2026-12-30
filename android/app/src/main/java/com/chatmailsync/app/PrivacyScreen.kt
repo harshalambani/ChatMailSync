@@ -37,9 +37,9 @@ import androidx.compose.ui.unit.dp
 // must not say different things about it.
 
 internal const val PRIVACY_LAST_UPDATED =
-    "Last updated: December 26, 2026 - corrected to say that an export in which some messages " +
-        "have a date or time the app cannot read is kept in the \"Cannot be read\" list and not " +
-        "deleted."
+    "Last updated: December 30, 2026 - the list of what the app stores on your device now names " +
+        "the phone's GMT offset at each sync, which it keeps to recognise messages it already " +
+        "filed after a time zone change."
 
 internal val PRIVACY_POLICY: List<Pair<String, List<String>>> = listOf(
     "Summary" to listOf(
@@ -108,11 +108,12 @@ internal val PRIVACY_POLICY: List<Pair<String, List<String>>> = listOf(
             "of the chats you have synced and the export filenames; for each message sent, a " +
             "one-way hash and the message's time; for each chat, the names or phone numbers of " +
             "the people who appear in it, with the first and last time each was seen and how " +
-            "many messages each sent; the history of sync runs (times, counts and any error " +
-            "text); the identifiers of the mailbox folder, conversation and message the app " +
+            "many messages each sent; the history of sync runs (times, counts, the phone's GMT " +
+            "offset at each sync and any error text); the identifiers of the mailbox folder, " +
+            "conversation and message the app " +
             "uses to continue a chat in the same place; any cutoff date set for a chat; which " +
             "name is your own; your answers to the app's questions (which chats are the same or " +
-            "are not, and a one-way hash of each older message you chose to add or to skip); " +
+            "are not, and a one-way hash of each message you chose to add or to skip); " +
             "for an upload whose result the app did not learn, that email's Message-ID, a " +
             "one-way hash of each message in it and the time; and which backup files were " +
             "restored on this phone. It holds neither message text nor attachments.",
@@ -196,7 +197,7 @@ internal val PRIVACY_POLICY: List<Pair<String, List<String>>> = listOf(
             "storage, encrypted with a key tied to that device (the Android Keystore). It is never transmitted anywhere except to the IMAP " +
             "server you named, and never written to a log line or an error message.",
         "\u2022 Limited local footprint. Apart from your settings, the app keeps a small " +
-            "on-device database (chat names, the people in each chat, sync history with the phone's GMT offset at each sync, and " +
+            "on-device database (chat names, the people in each chat, sync history and " +
             "message hashes), used to carry each chat on where it left off without sending " +
             "the same message twice, and it keeps your export file only until its sync is " +
             "finished and nothing about it is still open (see Data retention and deletion " +

@@ -48,9 +48,17 @@ class Bug49TextTest {
 
     @Test
     fun theAppSaysThatEachSyncsOffsetIsKept() {
+        // The screen builds its sentences from string parts and the page wraps them, so both are joined first.
         val screen = repoFile("app/src/main/java/com/chatmailsync/app/PrivacyScreen.kt").readText()
-        val page = repoFile("docs/privacy.html").readText()
-        assertTrue(screen.contains("sync history with the phone\\'s GMT offset at each sync") || screen.contains("sync history with the phone's GMT offset at each sync"))
-        assertTrue(page.contains("sync history with the phone's GMT offset at each sync"))
+            .replace(Regex("\"\\s*\\+\\s*\""), "")
+        val page = repoFile("docs/privacy.html").readText().replace(Regex("\\s+"), " ")
+        for (t in listOf(screen, page)) {
+            assertTrue(t.contains("the history of sync runs (times, counts, the phone's GMT offset at each sync and any error text)"))
+            assertTrue(t.contains("a one-way hash of each message you chose to add or to skip"))
+            assertTrue(t.contains("Last updated: December 30, 2026"))
+            assertTrue(t.contains("now names the phone's GMT offset at each sync"))
+            assertFalse(t.contains("(times, counts and any error text)"))
+            assertFalse(t.contains("each older message you chose"))
+        }
     }
 }
