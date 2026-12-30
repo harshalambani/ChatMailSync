@@ -62,12 +62,24 @@ fun chatInfoFor(repo: StateRepository?, file: File): ChatInfo {
         val filed = if (rest == null || whole.chatId == plain.chatId) {
             null
         } else {
-            decide(repo, file, whole).takeIf { repo.getChat(repo.resolveChatId(it.chatId)) != null }
+            decide(repo, file, whole).takeIf { isRecordOfThisChat(repo, file, it.chatId, whole.displayName) }
         }
         filed ?: decide(repo, file, plain)
     } catch (_: Exception) {
         plain
     }
+}
+
+/**
+ * BUG-46: a record found by the whole file name, whose id may come from WhatsApp's words alone (every Russian chat
+ * with a Cyrillic name gives "whatsapp"). It is this chat when the user linked the id, when the name is the same, or
+ * when the messages match; another name whose messages cannot be compared gets a chat of its own.
+ */
+private fun isRecordOfThisChat(repo: StateRepository, file: File, chatId: String, wholeName: String): Boolean {
+    val record = repo.getChat(repo.resolveChatId(chatId)) ?: return false
+    return repo.isAlias(chatId) ||
+        nameKey(record.displayName) == nameKey(wholeName) ||
+        compareWithArchive(repo, file, record.chatId) == Verdict.SAME
 }
 
 private fun decide(repo: StateRepository, file: File, plain: ChatInfo): ChatInfo {
@@ -176,7 +188,7 @@ internal fun archiveMatch(
 ): ArchiveMatch {
     val range = archivedRange(rows)
     val window = if (range == null) 0 else messages.count { isText(it) && it.timestampIso >= range.first && it.timestampIso <= range.second }
-    val matches = matchedOldHashes(repo, chatId, messages, rows.map { it.hash }.toSet()).values
+    val matches = matchedOldHashes(repo, chatId, messages, rows.map { it.hash }.toSet()).values.map { it.message }
     return ArchiveMatch(matches.size, matches.count { isText(it) }, window)
 }
 

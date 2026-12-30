@@ -346,8 +346,18 @@ fun pushChunks(
                             messageHashOf(m) in storedHashes ||
                                 (m.occurrence >= 2 &&
                                     computeMessageHash(m.chatId, m.timestampIso, m.sender, m.body, 1) in legacyStored)
-                        val stored = subChunk.filter { inStoredEmail(it) }
-                        val rest = subChunk.filter { !inStoredEmail(it) }
+
+                        // BUG-46: an email of an older version holds the old wording. What is found that way is
+                        // recorded as that wording, never as the photo itself, so the photo is still asked about.
+                        fun storedAs(m: ParsedMessage): ParsedMessage? {
+                            if (inStoredEmail(m)) return m
+                            return oldWordingsOf(m)
+                                .map { (body, occurrence) -> m.copy(body = body, occurrence = occurrence, attachmentFilename = null, old = OldForm.NONE) }
+                                .firstOrNull { inStoredEmail(it) }
+                        }
+                        val asStored = subChunk.map { storedAs(it) }
+                        val stored = asStored.filterNotNull()
+                        val rest = subChunk.filterIndexed { at, _ -> asStored[at] == null }
                         msgsDone += stored.size
                         // Recorded as delivered without any send; then nothing is pending for them.
                         onChunk?.invoke(i + 1, totalEmails, msgsDone, totalMsgs, stored)

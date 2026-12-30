@@ -151,7 +151,14 @@ class ChatRead(
     val unreadable: Int,
     val badDates: Boolean = false,
     val noteTimes: List<String> = emptyList(),
+    val oldNotes: List<DroppedNote> = emptyList(),
 )
+
+/**
+ * BUG-46: a note for left-out media or a deleted message that is dropped now, but that version 3.0.10 did not know
+ * and so filed as a message: its time, sender, the wording and copy number it filed it under.
+ */
+class DroppedNote(val timestampIso: String, val sender: String, val body: String, val occurrence: Int)
 
 /** Counts messages dropped because their date or time cannot be read, and notes that the dates make no sense (BUG-43). */
 internal class UnreadableCounter {
@@ -160,6 +167,9 @@ internal class UnreadableCounter {
 
     /** UX-22: see [ChatRead.noteTimes]. */
     val noteTimes = ArrayList<String>()
+
+    /** BUG-46: see [ChatRead.oldNotes]. */
+    val oldNotes = ArrayList<DroppedNote>()
 }
 
 /**
@@ -179,7 +189,7 @@ fun readChat(
     val counter = UnreadableCounter()
     val msgs = parseFileRaw(filepath, chatId, dateOrder, log, counter, nowMillis).withOccurrences().toList()
     if (counter.badDates) return ChatRead(emptyList(), counter.count + msgs.size, badDates = true)
-    return ChatRead(msgs, counter.count, noteTimes = counter.noteTimes)
+    return ChatRead(msgs, counter.count, noteTimes = counter.noteTimes, oldNotes = counter.oldNotes)
 }
 
 /**
@@ -218,7 +228,9 @@ private fun parseFileRaw(
         return@sequence
     }
     val (formatKey, lineRe) = detected
-    val otherWords = isExtraStyle(formatKey)
+    // BUG-46: whose words apply is decided once for the whole export, and for [readChat] only.
+    val words = if (counter != null) wordsFor(formatKey, filepath.nameWithoutExtension) { innerChatStem(filepath) } else emptyList()
+    val oldCounts = OldCounts()
 
     // --- Date order resolution ---
     // Every line is cleaned and matched once; the result is used for the date order and for the loop below.
@@ -253,9 +265,10 @@ private fun parseFileRaw(
             // this fully-anchored pattern -- see buildLineRegex.)
             current?.let { toEmit ->
                 // BUG-36: a WhatsApp note with nothing but blank lines below it is dropped, as before.
-                val msg = if (toEmit.isNoteOnly()) null else buildMessage(toEmit, chatId, formatKey, effectiveOrder, log)
-                if (msg != null) {
-                    yield(msg)
+                val msg = if (toEmit.isNoteOnly()) null else buildMessage(toEmit, chatId, formatKey, effectiveOrder, words, log)
+                val kept = counter?.let { oldCounts.note(toEmit, msg, formatKey, effectiveOrder, it.oldNotes) } ?: msg
+                if (kept != null) {
+                    yield(kept)
                 } else if (!toEmit.isNoteOnly()) {
                     counter?.let { it.count++ }
                 }
@@ -273,8 +286,11 @@ private fun parseFileRaw(
             val sepIndex = content.indexOf(": ")
             val sender = content.substring(0, sepIndex)
             val written = content.substring(sepIndex + 2)
-            // BUG-43: in a newer style, "file attached" and "left out" are read as their English forms.
-            val body = if (otherWords) englishFirstLine(written) else written
+            // BUG-43: "file attached" and "left out" in another language are read as their English forms.
+            val body = if (words.isEmpty()) written else englishFirstLine(written, words)
+            // BUG-46: the same line as 3.0.10 read it; null when it could not, or no other language's words apply.
+            val oldRows = if (words.isEmpty()) null else wordsOf3010(formatKey, dateStr)
+            val oldFirst = oldRows?.let { englishFirstLine(written, it) }
 
             // BUG-36: a line that is one of WhatsApp's own notes ("<Media omitted>", "This message was
             // deleted", a missed call) starts a message like any other; it is dropped when emitted if
@@ -284,7 +300,12 @@ private fun parseFileRaw(
                 timeStr = timeStr,
                 sender = pythonStrip(sender),
                 bodyLines = mutableListOf(body),
-                note = isWhatsAppNote(body) || (otherWords && isDeletedNoteInAnotherLanguage(body)),
+                note = isWhatsAppNote(body) || isDeletedNoteInAnotherLanguage(body, words),
+                oldFirst = oldFirst,
+                oldRows = oldRows,
+                oldNote = oldRows != null && (isWhatsAppNote(oldFirst!!) || isDeletedNoteInAnotherLanguage(oldFirst, oldRows)),
+                // The left-out line of the language whose attached-file words this line ends in.
+                leftOut = if (oldFirst == body) null else words.firstOrNull { written.trimEnd().endsWith(it.fileAttached, ignoreCase = true) }?.leftOut,
             )
         } else {
             // Continuation line -- append to the previous message body,
@@ -316,9 +337,10 @@ private fun parseFileRaw(
 
     // Emit the final accumulated message.
     current?.let { toEmit ->
-        val msg = if (toEmit.isNoteOnly()) null else buildMessage(toEmit, chatId, formatKey, effectiveOrder, log)
-        if (msg != null) {
-            yield(msg)
+        val msg = if (toEmit.isNoteOnly()) null else buildMessage(toEmit, chatId, formatKey, effectiveOrder, words, log)
+        val kept = counter?.let { oldCounts.note(toEmit, msg, formatKey, effectiveOrder, it.oldNotes) } ?: msg
+        if (kept != null) {
+            yield(kept)
         } else if (!toEmit.isNoteOnly()) {
             counter?.let { it.count++ }
         }
@@ -335,6 +357,12 @@ private data class CurrentMessage(
     val bodyLines: MutableList<String>,
     /** BUG-36: the first line is one of WhatsApp's own notes ([isWhatsAppNote]). */
     val note: Boolean = false,
+    /** BUG-46: the first line as 3.0.10 read it, the words it applied, and whether it dropped the line as a note. */
+    val oldFirst: String? = null,
+    val oldRows: List<ExportWords>? = null,
+    val oldNote: Boolean = false,
+    /** BUG-46: the left-out line of the language whose attached-file words the first line ends in. */
+    val leftOut: String? = null,
 ) {
     /** BUG-36: a note with nothing but blank lines below it, which is not a message. */
     fun isNoteOnly(): Boolean = note && bodyLines.drop(1).all { pythonStrip(cleanText(it)).isEmpty() }
@@ -352,6 +380,51 @@ private data class CurrentMessage(
         }
         times.add(ParsedMessage("", t, "", "").timestampIso)
     }
+}
+
+/**
+ * BUG-46: numbers one export's messages as 3.0.10 numbered them, and notes what it filed differently. [note] is
+ * called for every message and note in file order. It does nothing when no other language's words apply.
+ */
+private class OldCounts {
+    /** Copies of one old wording, as [withOccurrences] counts them. */
+    private val copies = HashMap<String, Int>()
+
+    /** Copies of one left-out line, over the notes that are one and the attached files that would have been one. */
+    private val leftOutCopies = HashMap<String, Int>()
+
+    fun note(current: CurrentMessage, msg: ParsedMessage?, formatKey: String, dateOrder: String, dropped: MutableList<DroppedNote>): ParsedMessage? {
+        val rows = current.oldRows ?: return msg
+        val below = current.bodyLines.drop(1)
+        // 3.0.10 dropped it as a note too, so it filed nothing.
+        if (current.oldNote && below.all { pythonStrip(cleanText(it)).isEmpty() }) return msg
+        val iso = msg?.timestampIso ?: try {
+            ParsedMessage("", parseTimestamp(current.dateStr, current.timeStr, formatKey, dateOrder), "", "").timestampIso
+        } catch (_: TimestampParseException) {
+            return msg
+        }
+        val joined = (listOf(current.oldFirst!!) + below).joinToString("\n")
+        val body = englishEditedMark(joined, rows)
+        val at = "$iso\u0000${current.sender}\u0000"
+        val occurrence = copies.merge(at + body, 1, Int::plus)!!
+        if (msg == null) {
+            leftOutCopies.merge(at + body, 1, Int::plus)
+            if (current.isNoteOnly()) dropped.add(DroppedNote(iso, current.sender, body, occurrence))
+            return null
+        }
+        val leftOut = if (msg.attachmentFilename == null || current.leftOut == null) {
+            null
+        } else {
+            current.leftOut + body.substring(body.indexOf('\n').let { if (it < 0) body.length else it })
+        }
+        val leftOutOccurrence = leftOutCopies.merge(at + (leftOut ?: body), 1, Int::plus)!!
+        return if (body == msg.body) msg else msg.copy(old = OldForm(body, occurrence, leftOut, leftOutOccurrence))
+    }
+}
+
+/** BUG-46: the name, without its extension, of the text file inside a zip; null for any other file. */
+internal fun innerChatStem(filepath: File): String? = tryOpenZip(filepath)?.use { zf ->
+    chatTextEntryName(zf.entries().toList().map { it.name })?.let { File(it).nameWithoutExtension }
 }
 
 /** Twin of `parser.py:_log_parse_anomalies`. Counts and format names only —
@@ -820,6 +893,7 @@ private fun buildMessage(
     chatId: String,
     formatKey: String,
     dateOrder: String,
+    words: List<ExportWords>,
     log: ParserLog,
 ): ParsedMessage? {
     val ts = try {
@@ -833,7 +907,7 @@ private fun buildMessage(
     }
 
     val joined = current.bodyLines.joinToString("\n")
-    val body = if (isExtraStyle(formatKey)) englishEditedMark(joined) else joined
+    val body = if (words.isEmpty()) joined else englishEditedMark(joined, words)
 
     // Detect attachment lines (Phase 2.5). The body is kept verbatim for
     // hashing stability; attachmentFilename is a separate field for the HTML

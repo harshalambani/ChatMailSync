@@ -54,9 +54,11 @@ internal val FAQ = listOf(
         "text written under them: with \"Without media\" WhatsApp leaves those captions out of the " +
         "export as well. With \"Include media\", a photo that is no longer on the phone comes only as " +
         "WhatsApp's note \"<Media omitted>\" with its caption. " +
-        "Exports are read with their photos and files when WhatsApp is set to English, German, " +
-        "Portuguese (Brazil), Spanish (Mexico), Indonesian, Turkish, Arabic (Egypt), Gujarati, " +
-        "Telugu, Bengali, Chinese (simplified) or Japanese. With a language other than English, also " +
+        "Exports are read with their photos and files when WhatsApp is set to Arabic (Egypt), " +
+        "Bengali, Chinese (simplified), Dutch, English, French, German, Gujarati, Hindi, " +
+        "Indonesian, Italian, Japanese, Marathi, Polish, Portuguese (Brazil), Portuguese " +
+        "(Portugal), Russian, Spanish, Tamil, Telugu or Turkish. With a language other than " +
+        "English, also " +
         "set the phone to the 24-hour clock. In other languages the app may read the text but cannot " +
         "link photos and files, and some it cannot read at all. English is the safe choice. " +
         "Exports made on an iPhone are not supported. " +
@@ -154,7 +156,9 @@ internal val FAQ = listOf(
         "text may then be in the mailbox twice. A message that is already filed is never sent again: " +
         "if its photo was missing in that export, only \"Reset (forget sync history)\" on that chat " +
         "brings it. It tells you to delete that chat's mail from your mailbox first; without that, " +
-        "you get a second copy of every message.",
+        "you get a second copy of every message. Photos from an export in another language that " +
+        "an earlier version filed without them are offered in \"Add missing messages?\": see " +
+        "\"A chat asks \"Add missing messages?\". What is that?\".",
     "Emoji reactions on messages didn't come through." to
         "WhatsApp keeps them, but it doesn't put them in the file it exports. Export chat writes " +
         "one line per message — a time, a sender and the text — and WhatsApp has chosen not " +
@@ -389,7 +393,7 @@ internal val FAQ = listOf(
     "Two different chats ended up in one mailbox folder. Why, and what can I do?" to
         "Versions up to 3.0.9 told chats apart only by the Latin letters and digits in their names. Two chats whose names differ only in an emoji, in letters of another script such as Hindi, or in a year in brackets such as (2024), were taken for one chat. Newer versions keep them apart. Only a short number at the end, such as (1) or (12), is still read as a second copy of the same file, so two chats that differ only in that are filed together: give one of them another name in WhatsApp before you export it. If an export could be a renamed chat, the app asks \"Is this the same chat?\". Chats that were already filed together stay together. To separate them, open that chat, use Reset, clear its old mailbox folder as the app asks, and share a fresh export of each chat.",
     "A chat asks \"Add missing messages?\". What is that?" to
-        "New messages in an export always go out as usual. But an export can also hold older messages the app never filed: ones from before the archive starts, or gaps in between (for example when the first export was made without media). The app cannot delete mail, so it never adds those by itself. It asks once per chat, \"Add missing messages?\", and shows two counts, \"Before the archive starts\" and \"Missing in between\". If some messages may already be filed under different wording, an unticked box \"Also add N that may already be filed with different wording\" appears; tick it only if you accept possible duplicates. \"Add them\" adds the counted messages (and the boxed ones only if ticked). While both counts are 0 and the box is not ticked, \"Add them\" is greyed out. \"No, skip\" leaves them out for good and the app does not ask again. \"Ask me later\", or the Back button, stores nothing and keeps the export waiting; Home marks it \"Waiting for your answer\" with an \"Answer now\" button, and a background check posts a notification titled \"A chat is waiting for your answer\". Tapping outside the box does nothing. Messages before your cutoff date are never counted. Nothing older is sent before you answer. To change your mind after \"No, skip\", open the chat and tap \"Ask again\" beside \"Skipped older messages: N\". The app asks again at once if that export is still in the queue, and otherwise the next time it meets those messages. That button is off while a sync is running.",
+        "New messages in an export always go out as usual. But an export can also hold older messages the app never filed: ones from before the archive starts, or gaps in between (for example when the first export was made without media). The app cannot delete mail, so it never adds those by itself. Photos and files from an export in another language can be among them: earlier versions filed such a message without its photo, and adding it files it a second time, now with the photo. It asks once per chat, \"Add missing messages?\", and shows two counts, \"Before the archive starts\" and \"Missing in between\". If some messages may already be filed under different wording, an unticked box \"Also add N that may already be filed with different wording\" appears; tick it only if you accept possible duplicates. \"Add them\" adds the counted messages (and the boxed ones only if ticked). While both counts are 0 and the box is not ticked, \"Add them\" is greyed out. \"No, skip\" leaves them out for good and the app does not ask again. \"Ask me later\", or the Back button, stores nothing and keeps the export waiting; Home marks it \"Waiting for your answer\" with an \"Answer now\" button, and a background check posts a notification titled \"A chat is waiting for your answer\". Tapping outside the box does nothing. Messages before your cutoff date are never counted. Nothing older is sent before you answer. To change your mind after \"No, skip\", open the chat and tap \"Ask again\" beside \"Skipped older messages: N\". The app asks again at once if that export is still in the queue, and otherwise the next time it meets those messages. That button is off while a sync is running.",
     "What does \"Cancel sync\" do?" to
         "On the sync progress screen, \"Cancel sync\" asks the app to stop. It stops between " +
         "emails, so the one being sent finishes first. Whatever has already reached your mailbox " +

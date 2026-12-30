@@ -37,15 +37,20 @@ internal fun gapReportFor(
     knownMisread: MisreadResult? = null,
     knownPlaceholders: PlaceholderResult? = null,
     noteTimes: List<String> = emptyList(),
+    oldNotes: List<DroppedNote> = emptyList(),
+    knownOld: OldWordingResult? = null,
 ): GapReport {
     if (chatId == LEGACY_CHAT_ID) return GapReport.EMPTY
-    val rawBaseline = baselineTsFor(repo, chatId) ?: return GapReport.EMPTY
+    val rawBaseline = baselineTsFor(repo, chatId)
     val rows = knownRows ?: repo.archivedRows(chatId)
     if (rows.isEmpty()) return GapReport.EMPTY
     // BUG-35: messages filed under the exchanged date count as filed; a mark that is such a row's time is a wrong date.
     val misread = knownMisread ?: findMisreadMessages(chatId, messages, rows)
-    val placeholders = knownPlaceholders ?: findPlaceholderMessages(chatId, messages, rows, misread)
-    val baseline = correctedMarkOf(rawBaseline, misread, placeholders) ?: return GapReport.EMPTY
+    val old = knownOld ?: oldWordingOf(repo, chatId, messages, oldNotes, misread, rows)
+    val placeholders = knownPlaceholders ?: findPlaceholderMessages(chatId, messages, rows, misread, old)
+    val baseline = rawBaseline?.let { correctedMarkOf(it, misread, placeholders) }
+    // BUG-46: a held photo needs no mark: a first run that stopped partway leaves rows without one.
+    if (baseline == null && !old.hasHeld) return GapReport.EMPTY
     return findGaps(
         chatId = chatId,
         messages = messages,
@@ -57,6 +62,7 @@ internal fun gapReportFor(
         misread = misread,
         placeholders = placeholders,
         noteTimes = noteTimes,
+        oldWording = old,
     )
 }
 
@@ -117,6 +123,8 @@ data class GapQuestion(
     val maybe: Int,
     /** Names of the inbox exports that hold these gaps (for the Home queue row); never shown as a chat name. */
     val fileNames: List<String> = emptyList(),
+    /** BUG-46: how many of [before] and [between] are in the mailbox already, without their photo or file. */
+    val withoutPhoto: Int = 0,
 )
 
 /** What answering a chat did: how many messages are now approved to be added, and how many are to be left out. */
@@ -132,6 +140,7 @@ private fun moreCautious(a: GapKind, b: GapKind): GapKind = when {
 private class ChatGaps(val chatId: String, var archiveStart: String, var exportStart: String) {
     val kinds = LinkedHashMap<String, GapKind>()
     val files = LinkedHashSet<String>()
+    val withoutPhoto = HashSet<String>()
 }
 
 private fun openGapsByChat(repo: StateRepository, inboxDir: File, appCutoff: String?): LinkedHashMap<String, ChatGaps> {
@@ -142,7 +151,7 @@ private fun openGapsByChat(repo: StateRepository, inboxDir: File, appCutoff: Str
             val chatId = repo.resolveChatId(info.chatId)
             if (repo.getChat(chatId) == null) continue
             val read = readChat(file, chatId)
-            val report = gapReportFor(repo, chatId, read.messages, appCutoff, noteTimes = read.noteTimes)
+            val report = gapReportFor(repo, chatId, read.messages, appCutoff, noteTimes = read.noteTimes, oldNotes = read.oldNotes)
             val open = report.open
             if (open.isEmpty()) continue
             val acc = out.getOrPut(chatId) { ChatGaps(chatId, report.archiveFirstTs ?: "", report.exportFirstTs ?: "") }
@@ -150,6 +159,7 @@ private fun openGapsByChat(repo: StateRepository, inboxDir: File, appCutoff: Str
             if (report.exportFirstTs != null && report.exportFirstTs < acc.exportStart) acc.exportStart = report.exportFirstTs
             for (g in open) {
                 // The same message in two exports is one question; if the exports disagree on how sure it is, the doubtful reading wins.
+                if (g.withoutPhoto) acc.withoutPhoto.add(g.hash)
                 val seen = acc.kinds[g.hash]
                 acc.kinds[g.hash] = if (seen == null) g.kind else moreCautious(seen, g.kind)
             }
@@ -174,6 +184,7 @@ fun listGapQuestions(repo: StateRepository, inboxDir: File, appCutoff: String? =
         between = c.kinds.values.count { it == GapKind.BETWEEN },
         maybe = c.kinds.values.count { it == GapKind.MAYBE },
         fileNames = c.files.toList(),
+        withoutPhoto = c.withoutPhoto.count { c.kinds[it] != GapKind.MAYBE },
     )
 }
 

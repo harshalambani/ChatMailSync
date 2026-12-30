@@ -113,6 +113,20 @@ class GapQuestionsTest {
     }
 
     @Test
+    fun theLineAboutPhotosAlreadyInTheMailboxFitsTheCount() {
+        assertNull(withoutPhotoLine(0))
+        assertNull(withoutPhotoLine(gapCount(a, "without_photo")))
+        assertEquals(
+            "1 of these is already in your mailbox, but without its photo or file. If you add it, it is filed a second time, now with it.",
+            withoutPhotoLine(1),
+        )
+        assertEquals(
+            "3 of these are already in your mailbox, but without their photos or files. If you add them, they are filed a second time, now with them.",
+            withoutPhotoLine(3),
+        )
+    }
+
+    @Test
     fun theSavedFormHoldsChatIdsOnly() {
         val saved = with(LinkSnoozeSaver) { scope.save(snoozePair(emptySet(), gapQuestionKey(a))) }!!
         assertEquals(listOf("gap|meera_iyer"), saved.toList())

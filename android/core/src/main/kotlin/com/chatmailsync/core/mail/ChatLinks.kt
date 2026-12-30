@@ -97,25 +97,31 @@ internal fun matchedOldHashes(
     oldChatId: String,
     messages: List<ParsedMessage>,
     stored: Set<String>,
-): Map<String, ParsedMessage> {
-    val out = LinkedHashMap<String, ParsedMessage>()
-    for (m in messages) {
-        val h = StateRepository.computeMessageHash(oldChatId, m.timestampIso, m.sender, m.body, m.occurrence)
-        if (h in stored) out.putIfAbsent(h, m)
+): Map<String, Matched> {
+    // The wording as read now first, then (BUG-46) those of an older version; one row per message.
+    fun match(m: ParsedMessage, sender: String): Pair<String, Matched>? {
+        val h = StateRepository.computeMessageHash(oldChatId, m.timestampIso, sender, m.body, m.occurrence)
+        if (h in stored) return h to Matched(m, m.body, m.occurrence)
+        for ((body, occurrence) in oldWordingsOf(m)) {
+            val old = StateRepository.computeMessageHash(oldChatId, m.timestampIso, sender, body, occurrence)
+            if (old in stored) return old to Matched(m, body, occurrence)
+        }
+        return null
     }
+    val out = LinkedHashMap<String, Matched>()
+    for (m in messages) match(m, m.sender)?.let { out.putIfAbsent(it.first, it.second) }
     val oldLabels = repo.listChatSenders(oldChatId).map { it.sender }.toSet()
     if (oldLabels.isEmpty()) return out
     val newLabels = messages.map { it.sender }.toSet()
     val fresh = newLabels - oldLabels
     val spare = oldLabels - newLabels
     for (label in fresh) {
-        var best: Map<String, ParsedMessage> = emptyMap()
+        var best: Map<String, Matched> = emptyMap()
         for (old in spare) {
-            val hits = LinkedHashMap<String, ParsedMessage>()
+            val hits = LinkedHashMap<String, Matched>()
             for (m in messages) {
                 if (m.sender != label) continue
-                val h = StateRepository.computeMessageHash(oldChatId, m.timestampIso, old, m.body, m.occurrence)
-                if (h in stored) hits.putIfAbsent(h, m)
+                match(m, old)?.let { hits.putIfAbsent(it.first, it.second) }
             }
             if (hits.size > best.size) best = hits
         }
@@ -125,6 +131,9 @@ internal fun matchedOldHashes(
 }
 
 /** Every open question for the exports waiting in [inboxDir]. Read-only: nothing is written. */
+/** A message of an export and the wording it was found under. */
+internal class Matched(val message: ParsedMessage, val body: String, val occurrence: Int)
+
 fun scanLinkProposals(repo: StateRepository, inboxDir: File): List<LinkProposal> {
     val out = ArrayList<LinkProposal>()
     for (file in listInboxFiles(inboxDir)) {
@@ -156,9 +165,10 @@ fun applyLink(repo: StateRepository, proposal: LinkProposal, file: File): Int {
             val parsed = readChat(file, proposal.newChatId).messages
             val matches = matchedOldHashes(repo, proposal.oldChatId, parsed, stored)
             for (m in parsed) {
-                val old = matches.entries.firstOrNull { it.value === m }?.key ?: continue
+                val (old, match) = matches.entries.firstOrNull { it.value.message === m } ?: continue
                 if (!seen.add(old)) continue
-                val new = StateRepository.computeMessageHash(proposal.newChatId, m.timestampIso, m.sender, m.body, m.occurrence)
+                // BUG-46: the wording that matched, so a photo filed without its file is still asked about.
+                val new = StateRepository.computeMessageHash(proposal.newChatId, m.timestampIso, m.sender, match.body, match.occurrence)
                 entries.add(StateRepository.AdoptEntry(old, new, m.timestampIso))
             }
             repo.adoptFromLegacy(

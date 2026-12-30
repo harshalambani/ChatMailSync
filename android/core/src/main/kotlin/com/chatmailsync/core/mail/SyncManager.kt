@@ -349,8 +349,9 @@ class SyncManager(
         val filed = java.util.IdentityHashMap<ParsedMessage, Boolean>()
         val matched = matchedOldHashes(repo, chatId, all, repo.hashesForChat(chatId))
         // BUG-44: asked for all matched first copies at once.
-        val legacy = repo.legacyRowsAmong(matched.filterValues { it.occurrence == 1 }.keys)
-        for ((oldHash, m) in matched) {
+        val legacy = repo.legacyRowsAmong(matched.filterValues { it.message.occurrence == 1 }.keys)
+        for ((oldHash, match) in matched) {
+            val m = match.message
             filed[m] = true
             // BUG-24: an old pair filed before copies were numbered is ONE row under the first copy's
             // old fingerprint; the later copies of that text are filed with it.
@@ -376,7 +377,8 @@ class SyncManager(
         approvedGaps: Set<String> = emptySet(),
         misread: MisreadResult = misreadFor(chatId, all),
         answers: Map<String, String> = effectiveGapAnswers(repo, chatId, all, misread),
-        placeholders: PlaceholderResult = placeholdersFor(chatId, all, misread),
+        oldWording: OldWordingResult = oldWordingOf(repo, chatId, all, emptyList(), misread),
+        placeholders: PlaceholderResult = placeholdersFor(chatId, all, misread, oldWording = oldWording),
     ): FilterResult = filterMessages(
         repo,
         all,
@@ -387,7 +389,11 @@ class SyncManager(
         exactMarkIsSkipped = repo.hasAliases(chatId),
         atMarkIsFiled = filedUnderOldFingerprint(chatId, all),
         approvedGaps = approvedGaps,
-        filedAsMisread = filedUnderAnotherReading(all, misread, placeholders),
+        filedAsMisread = either(
+            filedUnderAnotherReading(all, misread, placeholders),
+            // BUG-46: filed under the old wording, or a photo that waits for its answer.
+            oldWording.asPredicate(all, approvedGaps),
+        ),
         skipAnswers = answers.filterValues { it == StateRepository.GAP_SKIP }.keys,
     )
 
@@ -395,6 +401,10 @@ class SyncManager(
     private fun filedUnderAnotherReading(all: List<ParsedMessage>, misread: MisreadResult, placeholders: PlaceholderResult): ((ParsedMessage) -> Boolean)? {
         val a = if (misread.count > 0) misread.asPredicate(all) else null
         val b = if (placeholders.count > 0) placeholders.asPredicate(all) else null
+        return either(a, b)
+    }
+
+    private fun either(a: ((ParsedMessage) -> Boolean)?, b: ((ParsedMessage) -> Boolean)?): ((ParsedMessage) -> Boolean)? {
         if (a == null || b == null) return a ?: b
         return { m -> a(m) || b(m) }
     }
@@ -411,10 +421,11 @@ class SyncManager(
         all: List<ParsedMessage>,
         misread: MisreadResult,
         rows: List<StateRepository.ArchivedRow>? = null,
+        oldWording: OldWordingResult = oldWordingOf(repo, chatId, all, emptyList(), misread, rows),
     ): PlaceholderResult = if (chatId == LEGACY_CHAT_ID || !anyPlaceholderCandidate(all)) {
         PlaceholderResult.EMPTY
     } else {
-        findPlaceholderMessages(chatId, all, rows ?: repo.archivedRows(chatId), misread)
+        findPlaceholderMessages(chatId, all, rows ?: repo.archivedRows(chatId), misread, oldWording)
     }
 
     /** BUG-35: which messages of [all] are already filed under the exchanged day and month. Worked out anew every time. */
@@ -431,10 +442,16 @@ class SyncManager(
         // UX-19: with detection on, the gaps decide which older messages may go out (only once every one is answered).
         val rows = if (chatId == LEGACY_CHAT_ID) emptyList() else repo.archivedRows(chatId)
         val misread = misreadFor(chatId, all, rows)
-        val placeholders = placeholdersFor(chatId, all, misread, rows)
-        val report = if (detectGaps && !lastSyncedTs.isNullOrEmpty()) gapReportFor(repo, chatId, all, cutoffDate, rows, misread, placeholders, read.noteTimes) else GapReport.EMPTY
+        val oldWording = oldWordingOf(repo, chatId, all, read.oldNotes, misread, rows)
+        val placeholders = placeholdersFor(chatId, all, misread, rows, oldWording)
+        // BUG-46: a held photo is asked about also when the chat has no mark yet.
+        val report = if (detectGaps && (!lastSyncedTs.isNullOrEmpty() || oldWording.hasHeld)) {
+            gapReportFor(repo, chatId, all, cutoffDate, rows, misread, placeholders, read.noteTimes, read.oldNotes, oldWording)
+        } else {
+            GapReport.EMPTY
+        }
         val approved = if (report.open.isEmpty()) report.approved.map { it.hash }.toSet() else emptySet()
-        val f = filterFor(chatId, all, lastSyncedTs, approved, misread, placeholders = placeholders)
+        val f = filterFor(chatId, all, lastSyncedTs, approved, misread, oldWording = oldWording, placeholders = placeholders)
         // UX-21: GapReport.EMPTY (the same object) is what the finder returns when it did not look, or was not asked.
         val unexplained = if (report === GapReport.EMPTY) f.passedByTime else 0
         val mark = correctedMarkOf(lastSyncedTs, misread, placeholders)

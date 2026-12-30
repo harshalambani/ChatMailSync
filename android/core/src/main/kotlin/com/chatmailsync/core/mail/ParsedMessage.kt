@@ -23,6 +23,8 @@ data class ParsedMessage(
      * today's fingerprint exactly, so nothing already filed is sent again.
      */
     val occurrence: Int = 1,
+    /** BUG-46: what version 3.0.10 made of this message, when another language's words changed it since. */
+    val old: OldForm = OldForm.NONE,
 ) {
     /** Mirrors `timestamp.isoformat(timespec="seconds")` in Python. */
     val timestampIso: String = timestamp.format(TIMESTAMP_ISO_FORMAT)
@@ -30,5 +32,25 @@ data class ParsedMessage(
     companion object {
         private val TIMESTAMP_ISO_FORMAT: DateTimeFormatter =
             DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss")
+    }
+}
+
+/**
+ * BUG-46: the wording version 3.0.10 filed a message under. [body] and [occurrence] are what it fingerprinted;
+ * [leftOut] and [leftOutOccurrence] are, for an attached photo or file, the line it filed when the same message
+ * was exported without media. [NONE] (one shared object) when there is no old wording.
+ *
+ * It says nothing about what the message IS: every instance equals every other, so two readings of one message
+ * stay equal, and it prints as nothing.
+ */
+class OldForm(val body: String?, val occurrence: Int, val leftOut: String?, val leftOutOccurrence: Int) {
+    override fun equals(other: Any?): Boolean = other is OldForm
+
+    override fun hashCode(): Int = 0
+
+    override fun toString(): String = ""
+
+    companion object {
+        val NONE = OldForm(null, 1, null, 1)
     }
 }

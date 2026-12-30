@@ -1316,6 +1316,10 @@ fun ChatMailApp(
                     Spacer(Modifier.height(12.dp))
                     Text("$GAP_BEFORE_LABEL: $gBefore")
                     Text("$GAP_BETWEEN_LABEL: $gBetween")
+                    withoutPhotoLine(gapCount(openGapQuestion, "without_photo"))?.let {
+                        Spacer(Modifier.height(12.dp))
+                        Text(it)
+                    }
                     if (gMaybe > 0) {
                         Spacer(Modifier.height(12.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
