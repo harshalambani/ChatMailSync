@@ -579,6 +579,12 @@ class Bug46TenLanguagesTest {
         M(LocalDateTime.of(2025, it.at.dayOfMonth, it.at.monthValue, it.at.hour, it.at.minute), it.who, it.kind, it.value, it.caption)
     }
 
+    /**
+     * A message of a day after the 12th: it shows that the export puts the month first. The app up to 3.0.9 left it
+     * out, because day first it is no date, so it is new.
+     */
+    private fun late() = M(march(15, 9), meera, Kind.TEXT, "two")
+
     /** Filed without media: the photo and the left-out photo are one bare line each, and no caption is there. */
     private fun filedWithDayFirst() = listOf(
         M(march(2, 9), meera, Kind.TEXT, "one"),
@@ -599,12 +605,12 @@ class Bug46TenLanguagesTest {
             val info = chat310(s)
             archive(e, info.chatId, info.displayName, rowsOf310(s, exchanged(filed + note), media = false))
 
-            val read = readChat(export(s, messages = filed + other + note), info.chatId)
+            val read = readChat(export(s, messages = filed + other + note + late()), info.chatId)
             val misread = findMisreadMessages(info.chatId, read.messages, e.repo.archivedRows(info.chatId))
             assertEquals(s.code, "IMG-20250304-WA0001.jpg", read.messages[1].attachmentFilename)
             assertEquals(s.code, "IMG-20250307-WA0007.jpg", read.messages[4].attachmentFilename)
             // The text, the photo and the edited message; not the caption, and not the photo of another minute.
-            assertEquals(s.code, listOf(true, true, true, false, false), read.messages.indices.map { misread.isMisread(it) })
+            assertEquals(s.code, listOf(true, true, true, false, false, false), read.messages.indices.map { misread.isMisread(it) })
         }
     }
 
@@ -616,16 +622,25 @@ class Bug46TenLanguagesTest {
             val e = env()
             val info = chat310(s)
             archive(e, info.chatId, info.displayName, rowsOf310(s, exchanged(filed), media = false))
-            export(s, e.inbox, filed)
+            export(s, e.inbox, filed + late())
 
-            assertAsksForPhotos(s.code, e, info.chatId, 1, withoutPhoto = 0)
+            // The new message goes out; the caption is asked about.
+            val first = FakeMailTransport()
+            val stats = sync(e, first)
+            assertEquals(s.code, 1, stats.messagesSynced)
+            assertEquals(s.code, 0, times(sentBodies(first), "an old picture"))
+            assertEquals(s.code, 1, stats.gapsOpen)
+            val q = listGapQuestions(e.repo, e.inbox).single()
+            assertEquals(s.code, 1, q.before + q.between)
+            assertEquals(s.code, 0, q.maybe)
+            assertEquals(s.code, 0, q.withoutPhoto)
             answer(e, info.chatId, add = true)
             val t = FakeMailTransport()
             assertEquals(s.code, 1, sync(e, t).messagesSynced)
             assertEquals(s.code, 1, times(sentBodies(t), "an old picture"))
             assertEquals(s.code, 0, times(sentBodies(t), "the garden"))
 
-            export(s, e.inbox, filed)
+            export(s, e.inbox, filed + late())
             val again = CountingTransport()
             assertEquals(s.code, 0, sync(e, again).gapsOpen)
             assertEquals(s.code, 0, again.insertCalls)
@@ -634,7 +649,7 @@ class Bug46TenLanguagesTest {
             val honest = env()
             val right = listOf(filed[0], M(LocalDateTime.of(2025, 6, 3, 9, 0), rohan, Kind.LEFT_OUT))
             archive(honest, info.chatId, info.displayName, rowsOf310(s, right, media = false))
-            val new = listOf(filed[0], filed[3])
+            val new = listOf(filed[0], filed[3], late())
             val read = readChat(export(s, messages = new), info.chatId)
             val rows = honest.repo.archivedRows(info.chatId)
             val misread = findMisreadMessages(info.chatId, read.messages, rows)
