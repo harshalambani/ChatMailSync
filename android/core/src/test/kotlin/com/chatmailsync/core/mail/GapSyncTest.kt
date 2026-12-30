@@ -708,6 +708,17 @@ class GapSyncTest {
     }
 
     @Test
+    fun clearingTheSkipBringsTheQuestionBackForTheQueuedExport() {
+        val a = apiWithGaps()
+        a.answerGaps("Meera Iyer", add = false)
+        assertEquals(0, a.gapQuestions().size)
+        a.clearSkippedGaps("Meera Iyer")
+        val again = a.gapQuestions()
+        assertEquals(1, again.size)
+        assertEquals(2, again[0]["before"])
+    }
+
+    @Test
     fun answeringAndClearingAreRefusedWhileASyncRunsAndChangeNothing() {
         val a = apiWithGaps()
         a.answerGaps("Meera Iyer", add = false)

@@ -41,6 +41,10 @@ internal fun NavGraphBuilder.chatsTabRoutes(
             onDeleted = { navController.popBackStack() },
             onSyncThisChat = { a.startRealSync(chatFilter = chatId) },
             syncInProgress = anySyncRunning,
+            onAskGapsAgain = {
+                link.linkSnoozed = unsnoozeGap(link.linkSnoozed, chatId)
+                link.gapTick++
+            },
             selfSenderSource = selfSender.selfSenderSource,
             selfSenderName = selfSender.selfSenderName,
             onOpenMe = { navController.navigate("me") },

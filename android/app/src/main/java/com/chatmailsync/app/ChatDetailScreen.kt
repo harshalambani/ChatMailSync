@@ -37,6 +37,7 @@ fun ChatDetailScreen(
     onDeleted: () -> Unit,
     onSyncThisChat: () -> Unit,
     syncInProgress: Boolean,
+    onAskGapsAgain: () -> Unit,
     selfSenderSource: String? = null,
     selfSenderName: String? = null,
     onOpenMe: () -> Unit = {},
@@ -271,8 +272,11 @@ fun ChatDetailScreen(
                             )
                             TextButton(
                                 onClick = {
-                                    ChatMailApplication.core(context).clearSkippedGaps(chatId)
-                                    skippedGaps = ChatMailApplication.core(context).skippedGapCount(chatId).long("skipped")?.toInt() ?: 0
+                                    askGapsAgain(
+                                        clear = { ChatMailApplication.core(context).clearSkippedGaps(chatId) },
+                                        recount = { skippedGaps = ChatMailApplication.core(context).skippedGapCount(chatId).long("skipped")?.toInt() ?: 0 },
+                                        ask = onAskGapsAgain,
+                                    )
                                 },
                                 enabled = !syncInProgress,
                             ) { Text(GAP_UNDO_TEXT) }

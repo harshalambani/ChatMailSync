@@ -19,6 +19,19 @@ internal const val GAP_BUTTON_ADD = "Add them"
 internal fun skippedGapsLabel(n: Int): String = "Skipped older messages: $n"
 internal const val GAP_UNDO_TEXT = "Ask again"
 
+/** "Ask again" also ends this chat's "Ask me later", and no other chat's. */
+internal fun unsnoozeGap(snoozed: Set<String>, chatId: String): Set<String> = snoozed - gapQuestionKey(mapOf("chat_id" to chatId))
+
+/**
+ * The click on "Ask again": [clear] forgets the "No, skip" (`CoreApi.clearSkippedGaps`), [recount] reads the new
+ * number, and [ask] runs only when something was forgotten (the core refuses during a sync).
+ */
+internal fun askGapsAgain(clear: () -> Map<String, Any?>, recount: () -> Unit, ask: () -> Unit) {
+    val result = clear()
+    recount()
+    if (result["ok"] == true && gapCount(result, "cleared") > 0) ask()
+}
+
 /** Shown when the answer could not be saved (same wording as the same-chat question). */
 internal const val GAP_ANSWER_FAILED_TEXT = "Couldn't save your answer. Please try again."
 

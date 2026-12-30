@@ -3,7 +3,6 @@
 package com.chatmailsync.app
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -154,9 +153,11 @@ private fun BackupStatusPill(info: BackupPillInfo) {
  * palette.
  */
 @Composable
-private fun AmberPillColors(): Pair<Color, Color> =
-    if (isSystemInDarkTheme()) Color(0xFF5C4300) to Color(0xFFF7E4B8)
-    else Color(0xFFF7E4B8) to Color(0xFF4A3200)
+internal fun AmberPillColors(): Pair<Color, Color> = if (LocalDarkTheme.current) {
+    Color(0xFF5C4300) to Color(0xFFF7E4B8)
+} else {
+    Color(0xFFF7E4B8) to Color(0xFF4A3200)
+}
 
 
 
