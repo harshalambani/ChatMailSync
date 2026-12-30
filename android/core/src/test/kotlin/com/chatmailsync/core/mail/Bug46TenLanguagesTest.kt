@@ -209,9 +209,9 @@ class Bug46TenLanguagesTest {
 
     private fun answer(e: Env, id: String, add: Boolean) = answerGaps(e.repo, e.inbox, null, id, add, false)
 
-    /** The text of every email sent, decoded. */
-    private fun sentBodies(t: FakeMailTransport): String {
-        val part = Regex("Content-Type: text/plain[\\s\\S]*?\\r?\\n\\r?\\n([A-Za-z0-9+/=\\r\\n]+)")
+    /** The decoded text of every part of type [type] of every email sent. */
+    private fun sentParts(t: FakeMailTransport, type: String): String {
+        val part = Regex("Content-Type: $type[\\s\\S]*?\\r?\\n\\r?\\n([A-Za-z0-9+/=\\r\\n]+)")
         return t.inserted.joinToString("\n") { mail ->
             part.findAll(String(mail.bytes, Charsets.ISO_8859_1)).joinToString("\n") {
                 String(java.util.Base64.getMimeDecoder().decode(it.groupValues[1]), Charsets.UTF_8)
@@ -219,8 +219,12 @@ class Bug46TenLanguagesTest {
         }
     }
 
-    /** The emails sent as they are, headers included, and their texts. */
-    private fun sentText(t: FakeMailTransport) = t.inserted.joinToString("\n") { String(it.bytes, Charsets.ISO_8859_1) } + "\n" + sentBodies(t)
+    /** What the reader of the emails sees: their HTML texts. */
+    private fun sentBodies(t: FakeMailTransport) = sentParts(t, "text/html")
+
+    /** The emails sent as they are, headers included, their texts and their index parts. */
+    private fun sentText(t: FakeMailTransport) =
+        t.inserted.joinToString("\n") { String(it.bytes, Charsets.ISO_8859_1) } + "\n" + sentBodies(t) + "\n" + sentParts(t, "application/json")
 
     private fun times(text: String, part: String) = text.split(part).size - 1
 
