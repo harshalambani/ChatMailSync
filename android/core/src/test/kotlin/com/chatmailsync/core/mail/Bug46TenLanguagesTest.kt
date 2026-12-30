@@ -566,6 +566,81 @@ class Bug46TenLanguagesTest {
         }
     }
 
+    /** The same chat as [s] writes it on a phone that puts the month first, which the app up to 3.0.9 read day first. */
+    private fun monthFirst(s: Style) = Style(s.code, "M/d/yy, H:mm", s.before, s.after, s.attached, s.leftOut, s.edited, s.deleted)
+
+    private fun march(day: Int, hour: Int, minute: Int = 0) = LocalDateTime.of(2025, 3, day, hour, minute)
+
+    private fun exchanged(messages: List<M>) = messages.map {
+        M(LocalDateTime.of(2025, it.at.dayOfMonth, it.at.monthValue, it.at.hour, it.at.minute), it.who, it.kind, it.value, it.caption)
+    }
+
+    /** Filed without media: the photo and the left-out photo are one bare line each, and no caption is there. */
+    private fun filedWithDayFirst() = listOf(
+        M(march(2, 9), meera, Kind.TEXT, "one"),
+        M(march(4, 9), rohan, Kind.PHOTO, "IMG-20250304-WA0001.jpg", "the garden"),
+        M(march(5, 9), meera, Kind.EDITED, "See you at six"),
+        M(march(6, 9), rohan, Kind.LEFT_OUT, caption = "an old picture"),
+    )
+
+    @Test
+    fun atTheExchangedDateABareRowExplainsAPhotoButNotACaption() {
+        for (language in ten) {
+            val s = monthFirst(language)
+            val filed = filedWithDayFirst()
+            // A bare row of the next day's minute after: not the photo's own minute.
+            val note = M(march(7, 11), rohan, Kind.LEFT_OUT)
+            val other = M(march(7, 10), rohan, Kind.PHOTO, "IMG-20250307-WA0007.jpg")
+            val e = env()
+            val info = chat310(s)
+            archive(e, info.chatId, info.displayName, rowsOf310(s, exchanged(filed + note), media = false))
+
+            val read = readChat(export(s, messages = filed + other + note), info.chatId)
+            val misread = findMisreadMessages(info.chatId, read.messages, e.repo.archivedRows(info.chatId))
+            assertEquals(s.code, "IMG-20250304-WA0001.jpg", read.messages[1].attachmentFilename)
+            assertEquals(s.code, "IMG-20250307-WA0007.jpg", read.messages[4].attachmentFilename)
+            // The text, the photo and the edited message; not the caption, and not the photo of another minute.
+            assertEquals(s.code, listOf(true, true, true, false, false), read.messages.indices.map { misread.isMisread(it) })
+        }
+    }
+
+    @Test
+    fun aCaptionWhoseBareLineIsAtTheExchangedDateIsAskedAboutAndSentOnce() {
+        for (language in ten) {
+            val s = monthFirst(language)
+            val filed = filedWithDayFirst()
+            val e = env()
+            val info = chat310(s)
+            archive(e, info.chatId, info.displayName, rowsOf310(s, exchanged(filed), media = false))
+            export(s, e.inbox, filed)
+
+            assertAsksForPhotos(s.code, e, info.chatId, 1, withoutPhoto = 0)
+            answer(e, info.chatId, add = true)
+            val t = FakeMailTransport()
+            assertEquals(s.code, 1, sync(e, t).messagesSynced)
+            assertEquals(s.code, 1, times(sentBodies(t), "an old picture"))
+            assertEquals(s.code, 0, times(sentBodies(t), "the garden"))
+
+            export(s, e.inbox, filed)
+            val again = CountingTransport()
+            assertEquals(s.code, 0, sync(e, again).gapsOpen)
+            assertEquals(s.code, 0, again.insertCalls)
+
+            // A chat filed rightly: a bare row that happens to sit at the exchanged date says nothing about the caption.
+            val honest = env()
+            val right = listOf(filed[0], M(LocalDateTime.of(2025, 6, 3, 9, 0), rohan, Kind.LEFT_OUT))
+            archive(honest, info.chatId, info.displayName, rowsOf310(s, right, media = false))
+            val new = listOf(filed[0], filed[3])
+            val read = readChat(export(s, messages = new), info.chatId)
+            val rows = honest.repo.archivedRows(info.chatId)
+            val misread = findMisreadMessages(info.chatId, read.messages, rows)
+            assertEquals(s.code, 0, misread.count)
+            val old = findOldWordingMessages(info.chatId, read.messages, read.oldNotes, rows, misread, listOf(meera, rohan))
+            assertFalse(s.code, old.isHeld(1))
+            assertFalse(s.code, old.isFiled(1))
+        }
+    }
+
     // ---- 6 -------------------------------------------------------------------------------------------------
 
     @Test
