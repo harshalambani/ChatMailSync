@@ -464,6 +464,51 @@ class Bug46TenLanguagesTest {
         }
     }
 
+    @Test
+    fun aChatFiledWithDayAndMonthExchangedUnderTheOldWordingIsSentOnlyWhatIsNew() {
+        for (s in ten) {
+            // Month first, as that phone wrote it. Up to 3.0.9 the app filed it day first and left out the 15th and 16th.
+            val monthFirst = Style(s.code, "M/d/yy, H:mm", s.before, s.after, s.attached, s.leftOut, s.edited, s.deleted)
+            fun on(day: Int, hour: Int) = LocalDateTime.of(2025, 3, day, hour, 0)
+            val filed = listOf(
+                M(on(2, 9), meera, Kind.TEXT, "one"),
+                M(on(4, 9), rohan, Kind.PHOTO, "IMG-20250304-WA0001.jpg", "the garden"),
+                M(on(5, 9), meera, Kind.EDITED, "See you at six"),
+                M(on(6, 9), rohan, Kind.LEFT_OUT, caption = "an old picture"),
+            )
+            val unfiled = listOf(
+                M(on(15, 9), meera, Kind.TEXT, "never filed"),
+                M(on(16, 9), rohan, Kind.PHOTO, "IMG-20250316-WA0002.jpg"),
+            )
+            val e = env()
+            val info = chat310(monthFirst)
+            val exchanged = filed.map {
+                M(LocalDateTime.of(2025, it.at.dayOfMonth, it.at.monthValue, it.at.hour, 0), it.who, it.kind, it.value, it.caption)
+            }
+            archive(e, info.chatId, info.displayName, rowsOf310(monthFirst, exchanged))
+            val f = export(monthFirst, e.inbox, filed + unfiled)
+
+            val rows = e.repo.archivedRows(info.chatId)
+            val read = readChat(f, info.chatId)
+            assertEquals(s.code, 4, findMisreadMessages(info.chatId, read.messages, rows).count)
+            // The renamed-chat search finds the photo and the others by their old wording too.
+            assertEquals(s.code, 4, matchedExchanged(info.chatId, read.messages, rows).size)
+
+            val t = FakeMailTransport()
+            val stats = sync(e, t)
+            assertEquals(s.code, 2, stats.messagesSynced)
+            assertEquals(s.code, 0, stats.gapsOpen)
+            assertTrue(s.code, sentText(t).contains("IMG-20250316-WA0002.jpg"))
+            assertFalse(s.code, sentText(t).contains("IMG-20250304-WA0001.jpg"))
+            assertTrue(s.code, listGapQuestions(e.repo, e.inbox).isEmpty())
+
+            export(monthFirst, e.inbox, filed + unfiled)
+            val again = CountingTransport()
+            assertEquals(s.code, 0, sync(e, again).messagesSynced)
+            assertEquals(s.code, 0, again.insertCalls)
+        }
+    }
+
     // ---- 6 -------------------------------------------------------------------------------------------------
 
     @Test
