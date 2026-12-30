@@ -38,6 +38,7 @@ fun ChatDetailScreen(
     onSyncThisChat: () -> Unit,
     syncInProgress: Boolean,
     onAskGapsAgain: () -> Unit,
+    gapTick: Int,
     selfSenderSource: String? = null,
     selfSenderName: String? = null,
     onOpenMe: () -> Unit = {},
@@ -72,7 +73,8 @@ fun ChatDetailScreen(
 
     // UX-19: how many older messages the user chose to leave out ("No, skip"), and the undo that asks again.
     var skippedGaps by remember { mutableStateOf(0) }
-    LaunchedEffect(chatId, syncInProgress) {
+    // gapTick: an answer given in the dialog over this page changes the count too.
+    LaunchedEffect(chatId, syncInProgress, gapTick) {
         skippedGaps = ChatMailApplication.core(context).skippedGapCount(chatId).long("skipped")?.toInt() ?: 0
     }
 

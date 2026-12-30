@@ -51,4 +51,14 @@ class Ux25Test {
         assertTrue(route.contains("link.linkSnoozed = unsnoozeGap(link.linkSnoozed, chatId)"))
         assertTrue(route.contains("link.gapTick++"))
     }
+
+    @Test
+    fun theChatPageReadsTheSkippedCountAgainAfterAnAnswer() {
+        val route = File(appMainSourceDir(), "NavChatsTab.kt").readText().substringAfter("ChatDetailScreen(")
+        assertTrue(route.contains("gapTick = link.gapTick,"))
+        val screen = File(appMainSourceDir(), "ChatDetailScreen.kt").readText()
+        val effect = Regex("""LaunchedEffect\(([^)]*)\)\s*\{\s*skippedGaps = [^\n]*skippedGapCount""").find(screen)
+        assertTrue("no effect reads the skipped count", effect != null)
+        assertTrue(effect!!.groupValues[1].split(",").map { it.trim() }.contains("gapTick"))
+    }
 }
