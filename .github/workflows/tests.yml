@@ -15,10 +15,14 @@
 # plain python-version step) so another target is one entry away if it's
 # ever needed.
 #
-# Note on failure modes: no step here uses continue-on-error, deliberately.
-# pytest exits non-zero for collection errors (2) and "no tests collected" (5)
-# as well as plain failures (1), so a suite that silently stops existing fails
-# the job instead of passing it.
+# Note on failure modes: three steps use continue-on-error, so that a dependency
+# download Maven Central refuses (rate limit) gets one wait and one retry:
+# "Run Android lint", "Build the unsigned release APK" and "Run Kotlin unit tests".
+# A later step of the same job fails the job on every real failure
+# (tests/test_ci_retry_wait.py watches this). The Python job's steps have no
+# continue-on-error: pytest exits non-zero for collection errors (2) and "no tests
+# collected" (5) as well as plain failures (1), so a suite that silently stops
+# existing fails the job instead of passing it.
 
 name: Tests
 
