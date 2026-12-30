@@ -3,7 +3,6 @@ package com.chatmailsync.core.mail
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -550,8 +549,10 @@ class Bug46TenLanguagesTest {
     fun anEnglishExportHoldingTheWordsKeepsEveryText() {
         val bodies = everyWord()
         val chat = bodies.joinToString("") { english.line(day1, "$meera: $it") + "\n" }
-        for (name in listOf(english.fileName(), "Rohan")) {
-            val got = read(txt(name, chat)).messages
+        val files = listOf(txt(english.fileName(), chat), zip(tmp.newFolder(), "Rohan", english.fileName(), chat, emptyList()))
+        for (f in files) {
+            val name = f.name
+            val got = read(f).messages
             assertEquals(name, bodies, got.map { it.body })
             assertTrue(name, got.all { it.attachmentFilename == null && it.old.body == null })
         }
@@ -651,8 +652,10 @@ class Bug46TenLanguagesTest {
     fun parseFileStillKnowsNothingOfTheWords() {
         for (s in ten) {
             val got = parseFile(export(s), "rohan_mehta").toList()
+            // A dotted date is unknown to it, as before; in the other styles every line is a message, word for word.
+            val lines = if (s === russian || s === polish) emptyList() else rowsOf310(s, chat()).map { it.body }
+            assertEquals(s.code, lines, got.map { it.body })
             assertTrue(s.code, got.all { it.attachmentFilename == null })
-            assertNotEquals(s.code, read(export(english)).messages, got)
         }
     }
 
